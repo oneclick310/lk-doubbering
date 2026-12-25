@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>LK Doubbering — Free AI Khmer Video Dubbing Studio</title>
-  <meta name="description" content="LK Doubbering: Transcribe, translate, and synthesize natural Khmer voices in one click — right in your browser. 100% private and free-tier friendly." />
+  <title>LK Doubbering — AI Khmer Video Dubbing Studio</title>
+  <meta name="description" content="LK Doubbering: Transcribe, translate, and synthesize natural Khmer voices (Piseth & Sreymom) right in your browser. 100% private and free-tier friendly." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Kantumruy+Pro:wght@400;500;600;700&family=Noto+Sans+Khmer:wght@400;500;600;700&family=Battambang:wght@400;700&display=swap" rel="stylesheet" />
@@ -16,7 +16,7 @@
   <div class="bg-glow bg-glow-1" aria-hidden="true"></div>
   <div class="bg-glow bg-glow-2" aria-hidden="true"></div>
 
-  <!-- Top Sticky Header -->
+  <!-- Top Sticky Header: Logo & Brand Name Only -->
   <header class="topbar" id="topbar">
     <div class="topbar-inner">
       <a href="#top" class="brand" id="brandLink" aria-label="LK Doubbering Home">
@@ -56,72 +56,13 @@
         <div class="brand-text">
           <span class="brand-top">LK</span>
           <span class="brand-mid">Doubbering</span>
-          <span class="brand-sub">Free</span>
         </div>
       </a>
-
-      <div class="users-pill" title="Active community dubbing users">
-        <svg class="users-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-          <circle cx="9" cy="7" r="4" />
-          <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-          <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-        </svg>
-        <span class="users-label">users</span>
-        <span class="users-count" id="usersCount">20,634</span>
-      </div>
-
-      <div class="topbar-actions">
-        <button type="button" class="icon-btn icon-btn-telegram" id="telegramBtn" title="Join LK Doubbering Telegram" aria-label="Telegram Community">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21.5 3.5L2.5 11l7 2.5L19 6l-7.5 9.5v5l3.5-3.5 4.5 3.5 2-17z" />
-          </svg>
-        </button>
-        <button type="button" class="icon-btn icon-btn-heart" id="supportBtn" title="About & Support LK Doubbering" aria-label="Support LK Doubbering">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
-          </svg>
-        </button>
-        <button type="button" class="icon-btn icon-btn-theme" id="themeToggleBtn" title="Toggle Light / Dark theme" aria-label="Toggle Theme">
-          <svg id="themeIconSun" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="4" />
-            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
-          </svg>
-          <svg id="themeIconMoon" class="hidden" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
-          </svg>
-        </button>
-      </div>
     </div>
   </header>
 
   <main class="container" id="top">
-    <!-- Hero Section -->
-    <section class="hero">
-      <div class="hero-badge">
-        <span class="dot-live"></span>
-        <span>AI DUBBING STUDIO</span>
-        <span class="badge-sep">·</span>
-        <span class="khmer-text">ភាសាខ្មែរ</span>
-      </div>
-
-      <h1 class="hero-title">
-        Dub any video into <span class="gradient-khmer">Khmer</span>
-      </h1>
-
-      <p class="hero-subtitle">
-        Transcribe, translate, and synthesize natural Khmer voices in one click — right in your browser. Your video never leaves your device.
-      </p>
-
-      <div class="feature-pills">
-        <span class="feature-pill"><span class="sparkle">✦</span> Free-tier friendly</span>
-        <span class="feature-pill"><span class="sparkle">✦</span> Natural Khmer voices</span>
-        <span class="feature-pill"><span class="sparkle">✦</span> 100% private</span>
-        <span class="feature-pill"><span class="sparkle">✦</span> Frame-accurate export</span>
-      </div>
-    </section>
-
-    <!-- Studio Upload & Dubbing Panel -->
+    <!-- ROW 1: Studio Upload + 9:16 Video Preview + Dub Controls -->
     <section class="card studio-card" id="studioCard">
       <!-- File Upload Dropzone -->
       <div class="upload-zone" id="uploadZone" role="button" tabindex="0" aria-label="Upload video file">
@@ -139,11 +80,23 @@
         </div>
       </div>
 
-      <!-- Video Preview Container -->
-      <div class="video-stage hidden" id="videoStage">
-        <video id="videoPlayer" playsinline preload="metadata"></video>
+      <!-- Permanent 9:16 Vertical Video Display Container -->
+      <div class="video-stage video-stage-9-16" id="videoStage">
+        <div class="video-placeholder" id="videoPlaceholder" role="button" tabindex="0" aria-label="Select 9:16 video">
+          <span class="aspect-pill">9 : 16</span>
+          <div class="placeholder-play-ring" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="5" width="14" height="14" rx="2.5" />
+              <path d="M17 10l4-2.5v9L17 14" />
+            </svg>
+          </div>
+          <p class="placeholder-title khmer-text">ប្រអប់បង្ហាញវីដេអូ 9:16</p>
+          <p class="placeholder-sub">Upload MP4, MOV, or WebM above</p>
+        </div>
+
+        <video id="videoPlayer" class="hidden" playsinline preload="metadata"></video>
         <div class="subtitle-overlay hidden" id="subtitleOverlay"></div>
-        <button type="button" class="video-play-btn" id="videoPlayOverlay" aria-label="Play or pause video">
+        <button type="button" class="video-play-btn hidden" id="videoPlayOverlay" aria-label="Play or pause video">
           <svg id="playIconSvg" viewBox="0 0 24 24" width="30" height="30" fill="currentColor">
             <polygon points="7,4 20,12 7,20" />
           </svg>
@@ -152,7 +105,7 @@
             <rect x="13.5" y="4" width="4.5" height="16" rx="1.2" />
           </svg>
         </button>
-        <div class="video-hud">
+        <div class="video-hud hidden" id="videoHud">
           <span id="videoTimeDisplay">00:00 / 00:00</span>
           <span class="hud-badge hidden" id="dubActiveBadge">KHMER DUB ACTIVE</span>
         </div>
@@ -202,7 +155,7 @@
               </button>
               <button type="button" class="mode-option" data-mode="demo">
                 <strong>Load Demo Session</strong>
-                <span>Try LK Doubbering instantly without API key</span>
+                <span>Try Piseth &amp; Sreymom demo without API key</span>
               </button>
             </div>
           </div>
@@ -234,8 +187,51 @@
       </div>
     </section>
 
-    <!-- Khmer Script Card (Photo 4) -->
-    <section class="card script-card" id="scriptCard">
+    <!-- ROW 2: System Diagnostics Terminal Card (Moved to 2nd position) -->
+    <section class="card diagnostics-outer" id="diagnosticsCard">
+      <div class="diagnostics-terminal">
+        <div class="diag-header">
+          <div class="diag-header-left">
+            <div class="mac-dots" aria-hidden="true">
+              <span class="dot-red"></span>
+              <span class="dot-yellow"></span>
+              <span class="dot-green"></span>
+            </div>
+            <span class="diag-title">&gt;_ SYSTEM DIAGNOSTICS</span>
+          </div>
+          <span class="diag-status-pill" id="diagStatusPill">
+            <span class="dot-live"></span> ONLINE
+          </span>
+        </div>
+
+        <!-- Live 3-Stage Pipeline Monitor inside System Diagnostics -->
+        <div class="diag-pipeline-strip" id="diagPipelineStrip">
+          <span class="diag-stage-chip" id="diagStage1">1. Transcribe</span>
+          <span class="diag-stage-arrow">→</span>
+          <span class="diag-stage-chip" id="diagStage2">2. Translate (♂ Piseth / ♀ Sreymom)</span>
+          <span class="diag-stage-arrow">→</span>
+          <span class="diag-stage-chip" id="diagStage3">3. Khmer voice</span>
+        </div>
+
+        <div class="diag-controls">
+          <button type="button" class="diag-btn active" id="diagAutoScrollBtn">⏸ Auto-scroll</button>
+          <button type="button" class="diag-btn" id="diagCopyBtn">📋 Copy</button>
+          <button type="button" class="diag-btn" id="diagClearBtn">🗑 Clear</button>
+        </div>
+
+        <div class="diag-tabs" role="tablist">
+          <button type="button" class="diag-tab active" data-filter="all">All (<span id="diagCountAll">0</span>)</button>
+          <button type="button" class="diag-tab" data-filter="gemini">Gemini AI</button>
+          <button type="button" class="diag-tab" data-filter="voice">Voice &amp; Audio</button>
+          <button type="button" class="diag-tab" data-filter="issues">Issues / Retries</button>
+        </div>
+
+        <div class="diag-log-list" id="diagLogList" role="log" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <!-- ROW 3: Khmer Script Card (Pops up dynamically once diagnostics runs / session ready) -->
+    <section class="card script-card hidden" id="scriptCard">
       <div class="section-header-row">
         <h2 class="section-label">KHMER SCRIPT</h2>
         <div class="script-header-right">
@@ -274,14 +270,14 @@
 
       <div class="script-list-box" id="scriptListBox">
         <div class="script-empty" id="scriptEmpty">
-          <p>No Khmer script yet. Upload a video and press <strong>Dub to Khmer</strong>, or click <strong>+ Add line</strong> / <strong>Load Demo Session</strong> to preview.</p>
+          <p>No Khmer script yet. Upload a video and press <strong>Dub to Khmer</strong>.</p>
           <button type="button" class="mini-btn accent-mini-btn" id="quickDemoBtn">✦ Load Sample Khmer Script</button>
         </div>
         <div class="script-list" id="scriptList"></div>
       </div>
     </section>
 
-    <!-- Configuration Panel: Providers | Pipeline | Subtitles (Photo 5) -->
+    <!-- ROW 4: Configuration Panel: Providers | Pipeline | Subtitles -->
     <section class="card config-card" id="configCard">
       <div class="config-tabs" role="tablist">
         <button type="button" class="config-tab active" role="tab" aria-selected="true" data-tab="providers">Providers</button>
@@ -343,7 +339,7 @@ gemini-flash-lite-latest</textarea>
       <!-- TAB 2: Pipeline -->
       <div class="tab-panel" id="tab-pipeline" role="tabpanel">
         <p class="config-desc">
-          Tune transcription, Khmer translation style, voice synthesis engine, and timeline synchronization.
+          Tune transcription, Khmer translation style, voice synthesis engine (♂ Piseth / ♀ Sreymom), and timeline synchronization.
         </p>
 
         <div class="settings-grid">
@@ -358,11 +354,11 @@ gemini-flash-lite-latest</textarea>
           </div>
 
           <div class="setting-field">
-            <label for="defaultSpeakerSelect">Default Speaker Assignment</label>
+            <label for="defaultSpeakerSelect">Speaker Gender Assignment</label>
             <select id="defaultSpeakerSelect">
-              <option value="auto" selected>Auto-detect Male (Piseth) / Female (Sreymom)</option>
-              <option value="Piseth">Force Male — ♂ Piseth</option>
-              <option value="Sreymom">Force Female — ♀ Sreymom</option>
+              <option value="auto" selected>Auto-detect from video: Male → ♂ Piseth (ពិសិដ្ឋ) / Female → ♀ Sreymom (ស្រីមុំ)</option>
+              <option value="Piseth">Force Male — ♂ Piseth (ពិសិដ្ឋ)</option>
+              <option value="Sreymom">Force Female — ♀ Sreymom (ស្រីមុំ)</option>
             </select>
           </div>
 
@@ -406,7 +402,7 @@ gemini-flash-lite-latest</textarea>
       <!-- TAB 3: Subtitles -->
       <div class="tab-panel" id="tab-subtitles" role="tabpanel">
         <p class="config-desc">
-          Customize live Khmer subtitles on the video preview and burned-in captions during video export.
+          Customize live Khmer subtitles on the 9:16 video preview and burned-in captions during video export.
         </p>
 
         <div class="settings-grid">
@@ -478,55 +474,10 @@ gemini-flash-lite-latest</textarea>
       </div>
     </section>
 
-    <!-- System Diagnostics Terminal Card (Photo 3) -->
-    <section class="card diagnostics-outer" id="diagnosticsCard">
-      <div class="diagnostics-terminal">
-        <div class="diag-header">
-          <div class="diag-header-left">
-            <div class="mac-dots" aria-hidden="true">
-              <span class="dot-red"></span>
-              <span class="dot-yellow"></span>
-              <span class="dot-green"></span>
-            </div>
-            <span class="diag-title">&gt;_ SYSTEM DIAGNOSTICS</span>
-          </div>
-          <span class="diag-status-pill" id="diagStatusPill">
-            <span class="dot-live"></span> ONLINE
-          </span>
-        </div>
-
-        <div class="diag-controls">
-          <button type="button" class="diag-btn active" id="diagAutoScrollBtn">⏸ Auto-scroll</button>
-          <button type="button" class="diag-btn" id="diagCopyBtn">📋 Copy</button>
-          <button type="button" class="diag-btn" id="diagClearBtn">🗑 Clear</button>
-        </div>
-
-        <div class="diag-tabs" role="tablist">
-          <button type="button" class="diag-tab active" data-filter="all">All (<span id="diagCountAll">0</span>)</button>
-          <button type="button" class="diag-tab" data-filter="gemini">Gemini AI</button>
-          <button type="button" class="diag-tab" data-filter="voice">Voice &amp; Audio</button>
-          <button type="button" class="diag-tab" data-filter="issues">Issues / Retries</button>
-        </div>
-
-        <div class="diag-log-list" id="diagLogList" role="log" aria-live="polite"></div>
-      </div>
-    </section>
-
     <footer class="site-footer">
-      <p><strong>LK Doubbering</strong> — Free Browser AI Khmer Dubbing Studio · 100% Local Video Privacy</p>
+      <p><strong>LK Doubbering</strong> — AI Khmer Video Dubbing Studio · 100% Local Video Privacy</p>
     </footer>
   </main>
-
-  <!-- Modal Dialog -->
-  <div class="modal-backdrop hidden" id="modalBackdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-    <div class="modal-card">
-      <div class="modal-header">
-        <h3 id="modalTitle">LK Doubbering</h3>
-        <button type="button" class="modal-close" id="modalCloseBtn" aria-label="Close dialog">×</button>
-      </div>
-      <div class="modal-body" id="modalBody"></div>
-    </div>
-  </div>
 
   <!-- Toast Container -->
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>

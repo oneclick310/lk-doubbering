@@ -1,13 +1,11 @@
 // LK Doubbering — Free Browser AI Khmer Dubbing Studio
-// 100% local video processing · Multi-key Gemini rotation · Free Khmer Neural Voices (Piseth & Sreymom)
+// 100% local video processing · Multi-key Gemini rotation · Free Khmer Neural Voices (♂ Piseth & ♀ Sreymom)
 
 const STORAGE_KEYS = {
-  THEME: 'lk_doubbering_theme',
   KEYS_ENC: 'lk_doubbering_keys_enc_v1',
   SALT: 'lk_doubbering_hw_salt_v1',
   MODELS: 'lk_doubbering_models_v1',
   SETTINGS: 'lk_doubbering_settings_v1',
-  USER_COUNT: 'lk_doubbering_users_v1',
 };
 
 const DEFAULT_MODELS = [
@@ -80,24 +78,19 @@ const state = {
 const $ = (id) => document.getElementById(id);
 
 const els = {
-  usersCount: $('usersCount'),
-  telegramBtn: $('telegramBtn'),
-  supportBtn: $('supportBtn'),
-  themeToggleBtn: $('themeToggleBtn'),
-  themeIconSun: $('themeIconSun'),
-  themeIconMoon: $('themeIconMoon'),
-
   uploadZone: $('uploadZone'),
   videoInput: $('videoInput'),
   uploadTitle: $('uploadTitle'),
   uploadMeta: $('uploadMeta'),
 
   videoStage: $('videoStage'),
+  videoPlaceholder: $('videoPlaceholder'),
   videoPlayer: $('videoPlayer'),
   subtitleOverlay: $('subtitleOverlay'),
   videoPlayOverlay: $('videoPlayOverlay'),
   playIconSvg: $('playIconSvg'),
   pauseIconSvg: $('pauseIconSvg'),
+  videoHud: $('videoHud'),
   videoTimeDisplay: $('videoTimeDisplay'),
   dubActiveBadge: $('dubActiveBadge'),
 
@@ -118,6 +111,11 @@ const els = {
   stepStatus2: $('stepStatus2'),
   stepStatus3: $('stepStatus3'),
 
+  diagStage1: $('diagStage1'),
+  diagStage2: $('diagStage2'),
+  diagStage3: $('diagStage3'),
+
+  scriptCard: $('scriptCard'),
   segmentCounter: $('segmentCounter'),
   addLineBtn: $('addLineBtn'),
   resynthVoiceBtn: $('resynthVoiceBtn'),
@@ -170,10 +168,6 @@ const els = {
   diagCountAll: $('diagCountAll'),
   diagLogList: $('diagLogList'),
 
-  modalBackdrop: $('modalBackdrop'),
-  modalTitle: $('modalTitle'),
-  modalBody: $('modalBody'),
-  modalCloseBtn: $('modalCloseBtn'),
   toastContainer: $('toastContainer'),
 };
 
@@ -292,9 +286,7 @@ const SessionDB = {
         tx.oncomplete = resolve;
         tx.onerror = () => reject(tx.error);
       });
-    } catch {
-      // Ignore storage quota errors gracefully
-    }
+    } catch {}
   },
 
   async load() {
@@ -334,8 +326,8 @@ function addLog(level, category, message) {
   const entry = {
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     time: nowTimeStr(),
-    level: level.toLowerCase(), // info | success | warn | error
-    category, // gemini | voice | issues | system
+    level: level.toLowerCase(),
+    category,
     message,
   };
   state.logs.push(entry);
@@ -406,16 +398,30 @@ function formatSrtTime(sec) {
   return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')},${String(ms).padStart(3, '0')}`;
 }
 
-// ---------- Pipeline Step UI ----------
+function countSpeakers(segments) {
+  let piseth = 0;
+  let sreymom = 0;
+  for (const s of segments) {
+    if (s.speaker === 'Sreymom') sreymom++;
+    else piseth++;
+  }
+  return { piseth, sreymom };
+}
+
+// ---------- Pipeline Step UI (Synced with System Diagnostics Monitor) ----------
 function setStepState(stepNum, status, detail = '') {
   const map = {
-    1: [els.stepTranscribe, els.stepStatus1],
-    2: [els.stepTranslate, els.stepStatus2],
-    3: [els.stepVoice, els.stepStatus3],
+    1: [els.stepTranscribe, els.stepStatus1, els.diagStage1],
+    2: [els.stepTranslate, els.stepStatus2, els.diagStage2],
+    3: [els.stepVoice, els.stepStatus3, els.diagStage3],
   };
-  const [card, label] = map[stepNum];
+  const [card, label, diagChip] = map[stepNum];
   card.classList.remove('active', 'done', 'error');
-  if (status) card.classList.add(status);
+  diagChip?.classList.remove('active', 'done', 'error');
+  if (status) {
+    card.classList.add(status);
+    diagChip?.classList.add(status);
+  }
   label.textContent = detail;
 }
 
@@ -430,14 +436,29 @@ function setProgress(pct) {
   els.pipelineProgress.style.width = `${Math.max(0, Math.min(100, pct))}%`;
 }
 
-// ---------- Script Editor Rendering ----------
+// ---------- Dynamic Khmer Script Card Visibility & Rendering ----------
+function revealScriptCard() {
+  if (els.scriptCard.classList.contains('hidden')) {
+    els.scriptCard.classList.remove('hidden');
+    els.scriptCard.classList.add('pop-in');
+  }
+}
+
+function hideScriptCard() {
+  els.scriptCard.classList.add('hidden');
+  els.scriptCard.classList.remove('pop-in');
+}
+
 function renderScriptList() {
   els.segmentCounter.textContent = `${state.segments.length} line${state.segments.length === 1 ? '' : 's'}`;
   if (state.segments.length === 0) {
+    hideScriptCard();
     els.scriptEmpty.classList.remove('hidden');
     els.scriptList.innerHTML = '';
     return;
   }
+
+  revealScriptCard();
   els.scriptEmpty.classList.add('hidden');
 
   els.scriptList.innerHTML = state.segments
@@ -446,7 +467,7 @@ function renderScriptList() {
       return `
         <div class="script-row" data-index="${idx}" data-id="${escapeHtml(seg.id)}">
           <button type="button" class="ts-pill" data-action="seek" data-index="${idx}" title="Click to jump to ${formatMMSS(seg.start)}">${formatMMSS(seg.start)}</button>
-          <button type="button" class="speaker-pill ${isFemale ? 'sreymom' : 'piseth'}" data-action="toggle-speaker" data-index="${idx}" title="Click to switch between Piseth (Male) and Sreymom (Female)">
+          <button type="button" class="speaker-pill ${isFemale ? 'sreymom' : 'piseth'}" data-action="toggle-speaker" data-index="${idx}" title="Click to switch between ♂ Piseth (ពិសិដ្ឋ) and ♀ Sreymom (ស្រីមុំ)">
             <span>${isFemale ? '♀' : '♂'}</span>
             <span>${isFemale ? 'Sreymom' : 'Piseth'}</span>
           </button>
@@ -565,7 +586,7 @@ async function extractVideoAudioAsWavBase64(file) {
   try {
     const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     const decoded = await audioCtx.decodeAudioData(arrayBuf.slice(0));
-    const targetRate = 16000;
+    const targetRate = decoded.duration > 240 ? 8000 : 16000;
     const frameCount = Math.ceil(decoded.duration * targetRate);
     const offline = new OfflineAudioContext(1, Math.max(1, frameCount), targetRate);
     const src = offline.createBufferSource();
@@ -584,8 +605,8 @@ async function extractVideoAudioAsWavBase64(file) {
       sizeKB: Math.round(wavBuf.byteLength / 1024),
     };
   } catch (err) {
-    if (file.size <= 18 * 1024 * 1024) {
-      addLog('warn', 'voice', `Audio decode fallback: sending video container directly (${(file.size / 1024 / 1024).toFixed(1)} MB).`);
+    if (file.size <= 19 * 1024 * 1024) {
+      addLog('warn', 'voice', `Audio decode fallback: reading uploaded video directly (${(file.size / 1024 / 1024).toFixed(1)} MB).`);
       return {
         mimeType: file.type || 'video/mp4',
         base64: arrayBufferToBase64(arrayBuf),
@@ -636,7 +657,7 @@ async function callGeminiWithRotation(buildBodyFn, label = 'Gemini request') {
           const msg = data?.error?.message || `HTTP ${resp.status}`;
           addLog('warn', 'issues', `${model} key #${kIdx + 1} failed: ${msg}`);
           lastError = new Error(msg);
-          if (resp.status === 404 || resp.status === 400) break; // Try next model
+          if (resp.status === 404 || resp.status === 400) break;
           continue;
         }
 
@@ -670,21 +691,51 @@ function parseJsonFromGemini(raw) {
   return JSON.parse(cleaned);
 }
 
-// ---------- Step 1: Transcribe ----------
-async function runTranscribe(audioPayload) {
-  setStepState(1, 'active', 'Extracting & transcribing...');
-  setProgress(15);
+function normalizeSpeakerGender(genderVal) {
+  if (state.settings.defaultSpeaker === 'Piseth') return 'Piseth';
+  if (state.settings.defaultSpeaker === 'Sreymom') return 'Sreymom';
+  const g = String(genderVal || '').trim().toLowerCase();
+  if (
+    g === 'female' ||
+    g === 'f' ||
+    g === 'woman' ||
+    g === 'girl' ||
+    g === 'sreymom' ||
+    g.includes('fem') ||
+    g.includes('ស្រី')
+  ) {
+    return 'Sreymom';
+  }
+  return 'Piseth';
+}
 
-  const prompt = `Listen carefully to the audio and transcribe all spoken dialogue with accurate timestamps in seconds.
-Detect whether each speaker sounds male or female.
+// ---------- Step 1: Transcribe Directly from Uploaded Video ----------
+async function runTranscribe(audioPayload) {
+  setStepState(1, 'active', 'Listening & detecting voices...');
+  setProgress(15);
+  addLog(
+    'info',
+    'gemini',
+    `[1/3 Transcribe] Capturing speech & detecting speaker gender (Male → Piseth / Female → Sreymom) from "${state.videoFilename}"...`
+  );
+
+  const prompt = `Listen carefully to every spoken line in this uploaded video's audio track and transcribe all dialogue with accurate timestamps in seconds.
+VERY IMPORTANT — Speaker Gender Detection from Audio:
+- Listen to each speaker's voice pitch and vocal timbre directly from the audio.
+- Set "gender": "female" for EVERY female voice (woman/girl) -> will be voiced by Sreymom (ស្រីមុំ).
+- Set "gender": "male" for EVERY male voice (man/boy) -> will be voiced by Piseth (ពិសិដ្ឋ).
+- Always create a new segment whenever the speaker switches between a male voice and a female voice.
+
 Return ONLY a valid JSON array (no markdown, no explanation) with objects of this exact shape:
 [
-  { "start": 0.0, "end": 2.4, "gender": "male", "original": "spoken line in original language" }
+  { "start": 0.0, "end": 2.4, "gender": "male", "original": "spoken line in original language" },
+  { "start": 2.6, "end": 4.8, "gender": "female", "original": "reply from female speaker" }
 ]
+
 Rules:
 - Keep timestamps strictly within 0 and ${Math.ceil(audioPayload.duration)} seconds.
 - Split natural conversational sentences cleanly so each segment is 1 to 6 seconds long.
-- Do not invent dialogue during silence.`;
+- Never invent dialogue during silence or background music.`;
 
   const raw = await callGeminiWithRotation(
     () => ({
@@ -697,16 +748,16 @@ Rules:
         },
       ],
       generationConfig: {
-        temperature: 0.2,
+        temperature: 0.15,
         responseMimeType: 'application/json',
       },
     }),
-    'Transcribe'
+    '[1/3 Transcribe]'
   );
 
   const parsed = parseJsonFromGemini(raw);
   if (!Array.isArray(parsed) || parsed.length === 0) {
-    throw new Error('No speech segments detected in the video.');
+    throw new Error('No speech segments detected in the uploaded video.');
   }
 
   const normalized = parsed
@@ -714,9 +765,7 @@ Rules:
     .map((item, idx) => {
       const start = Math.max(0, Number(item.start) || 0);
       const end = Math.max(start + 0.8, Number(item.end) || start + 2.2);
-      let speaker = String(item.gender || '').toLowerCase().includes('f') ? 'Sreymom' : 'Piseth';
-      if (state.settings.defaultSpeaker === 'Piseth') speaker = 'Piseth';
-      if (state.settings.defaultSpeaker === 'Sreymom') speaker = 'Sreymom';
+      const speaker = normalizeSpeakerGender(item.gender);
       return {
         id: `seg-${Date.now()}-${idx}`,
         start: Number(start.toFixed(2)),
@@ -728,19 +777,27 @@ Rules:
     })
     .sort((a, b) => a.start - b.start);
 
+  const counts = countSpeakers(normalized);
   setStepState(1, 'done', `${normalized.length} lines`);
   setProgress(38);
+  addLog(
+    'success',
+    'gemini',
+    `[1/3 Transcribe] Captured ${normalized.length} lines from uploaded video — ♂ Piseth (ពិសិដ្ឋ): ${counts.piseth}, ♀ Sreymom (ស្រីមុំ): ${counts.sreymom}.`
+  );
   return normalized;
 }
 
-// ---------- Step 2: Translate to Natural Khmer ----------
+// ---------- Step 2: Translate to Natural Khmer (Piseth / Sreymom Aware) ----------
 async function runTranslate(segments) {
   setStepState(2, 'active', 'Translating to Khmer...');
   setProgress(48);
+  addLog('info', 'gemini', `[2/3 Translate] Translating ${segments.length} lines into natural Khmer (♂ Piseth / ♀ Sreymom)...`);
 
   const toneGuide = {
-    natural: 'Natural conversational spoken Khmer suitable for movie/drama voice-over dubbing (use natural pronouns like បង, អូន, ឯង, ខ្ញុំ matching context).',
-    casual: 'Casual, lively everyday Khmer for social media clips and short videos.',
+    natural:
+      'Natural conversational spoken Khmer suitable for movie/drama voice-over dubbing (use natural Khmer pronouns like បង, អូន, ឯង, ខ្ញុំ matching whether the speaker is male Piseth or female Sreymom).',
+    casual: 'Casual, lively everyday Khmer for social media clips and short vertical 9:16 videos.',
     formal: 'Clear, polished formal Khmer suitable for documentaries, tutorials, or news.',
   }[state.settings.translationTone] || 'Natural spoken Khmer.';
 
@@ -748,13 +805,17 @@ async function runTranslate(segments) {
     i,
     start: s.start,
     end: s.end,
-    speaker: s.speaker,
+    gender: s.speaker === 'Sreymom' ? 'female' : 'male',
+    voice: s.speaker,
     text: s.original,
   }));
 
-  const prompt = `Translate every dialogue line below into Khmer (ភាសាខ្មែរ) for voice dubbing.
+  const prompt = `Translate every dialogue line below from the uploaded video into natural Khmer (ភាសាខ្មែរ) for voice dubbing.
 Style: ${toneGuide}
-Keep each Khmer translation concise enough to fit comfortably within its timestamp duration (end - start).
+Voice Assignment:
+- "male" lines are spoken by ♂ Piseth (ពិសិដ្ឋ).
+- "female" lines are spoken by ♀ Sreymom (ស្រីមុំ).
+Keep each Khmer line concise enough to fit comfortably within its timestamp duration (end - start).
 Return ONLY a valid JSON array matching the exact indices:
 [
   { "i": 0, "khmer": "អត្ថបទភាសាខ្មែរ..." }
@@ -767,11 +828,11 @@ ${JSON.stringify(compactInput)}`;
     () => ({
       contents: [{ parts: [{ text: prompt }] }],
       generationConfig: {
-        temperature: 0.35,
+        temperature: 0.3,
         responseMimeType: 'application/json',
       },
     }),
-    'Translate to Khmer'
+    '[2/3 Translate]'
   );
 
   const translated = parseJsonFromGemini(raw);
@@ -791,13 +852,20 @@ ${JSON.stringify(compactInput)}`;
   });
 
   state.segments = segments;
-  renderScriptList();
+  renderScriptList(); // Pops open KHMER SCRIPT card right below System Diagnostics!
+
+  const counts = countSpeakers(segments);
   setStepState(2, 'done', 'Khmer ready');
   setProgress(66);
+  addLog(
+    'success',
+    'gemini',
+    `[2/3 Translate] Khmer script ready (${segments.length} lines · ♂ Piseth: ${counts.piseth}, ♀ Sreymom: ${counts.sreymom}) — KHMER SCRIPT opened.`
+  );
   return segments;
 }
 
-// ---------- Step 3: Free Khmer Voice Synthesis (Edge Neural -> Gemini TTS -> Fallback) ----------
+// ---------- Step 3: Free Khmer Voice Synthesis (♂ Piseth & ♀ Sreymom) ----------
 async function synthViaEdgeApi(text, speaker) {
   const resp = await fetch('/api/tts', {
     method: 'POST',
@@ -853,7 +921,6 @@ async function synthViaGeminiTTS(text, speaker, audioCtx) {
 }
 
 function createSoftSynthPlaceholder(audioCtx, durationSec, isFemale) {
-  // Subtle gentle speech-cadence tone only if both Edge TTS & Gemini TTS are unreachable offline
   const sr = 24000;
   const len = Math.max(Math.floor(sr * 0.6), Math.floor(sr * Math.min(2.5, durationSec)));
   const buf = audioCtx.createBuffer(1, len, sr);
@@ -869,14 +936,20 @@ function createSoftSynthPlaceholder(audioCtx, durationSec, isFemale) {
 
 async function runVoiceSynthesis(segments) {
   if (!segments.length) throw new Error('No Khmer lines to synthesize.');
+  const counts = countSpeakers(segments);
   setStepState(3, 'active', `0 / ${segments.length}`);
   setProgress(70);
+  addLog(
+    'info',
+    'voice',
+    `[3/3 Khmer voice] Synthesizing ${segments.length} clips — ♂ Piseth (${counts.piseth}, km-KH-PisethNeural) & ♀ Sreymom (${counts.sreymom}, km-KH-SreymomNeural)...`
+  );
 
   const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
   const engine = state.settings.voiceEngine;
   const clipBuffers = [];
   let edgeFailed = false;
-  let usedEngine = 'Edge Neural';
+  let usedEngine = 'Edge Neural (Piseth / Sreymom)';
 
   for (let i = 0; i < segments.length; i++) {
     const seg = segments[i];
@@ -893,7 +966,7 @@ async function runVoiceSynthesis(segments) {
         usedEngine = 'Edge Neural (Piseth / Sreymom)';
       } catch (err) {
         edgeFailed = true;
-        addLog('warn', 'voice', `Edge Neural TTS endpoint unavailable (${err.message}) — switching to fallback.`);
+        addLog('warn', 'voice', `Edge Neural TTS unavailable (${err.message}) — switching to fallback.`);
       }
     }
 
@@ -909,7 +982,7 @@ async function runVoiceSynthesis(segments) {
     }
 
     if (!buf) {
-      usedEngine = 'Browser Speech / Offline Sync';
+      usedEngine = 'Offline Timeline Sync';
       const approxDur = Math.max(1.0, Math.min(4.0, lineText.length * 0.065));
       buf = createSoftSynthPlaceholder(audioCtx, approxDur, seg.speaker === 'Sreymom');
     }
@@ -963,7 +1036,7 @@ async function runVoiceSynthesis(segments) {
   addLog(
     'success',
     'voice',
-    `Timeline fit: ${segments.length} clips synced to the video, ${compressedCount} time-compressed. (${usedEngine})`
+    `[3/3 Khmer voice] Timeline fit: ${segments.length} clips synced to the video, ${compressedCount} time-compressed. (${usedEngine})`
   );
 
   await persistCurrentSession();
@@ -988,7 +1061,7 @@ async function handleDubAction() {
 
   if (state.mode === 'voice') {
     if (!state.segments.length) {
-      showToast('Add or transcribe Khmer lines first.');
+      showToast('Upload a video and run Dub to Khmer first.');
       return;
     }
     state.isRunning = true;
@@ -1016,7 +1089,7 @@ async function handleDubAction() {
   }
 
   if (getActiveApiKeys().length === 0) {
-    showToast('Add a free Google Gemini API key under Providers first, or choose "Load Demo Session".');
+    showToast('Add a free Google Gemini API key under Providers first.');
     $('configCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
     return;
   }
@@ -1027,9 +1100,13 @@ async function handleDubAction() {
   resetPipelineUI();
 
   try {
-    addLog('info', 'voice', `Extracting audio locally from ${state.videoFilename}...`);
+    addLog('info', 'voice', `Extracting audio locally from "${state.videoFilename}"...`);
     const audioPayload = await extractVideoAudioAsWavBase64(state.videoFile);
-    addLog('success', 'voice', `Local audio ready (${audioPayload.sizeKB} KB, ${formatMMSS(audioPayload.duration)}). Video stayed 100% on your device.`);
+    addLog(
+      'success',
+      'voice',
+      `Local audio ready (${audioPayload.sizeKB} KB, ${formatMMSS(audioPayload.duration)}). Video stayed 100% on your device.`
+    );
 
     const transcribed = await runTranscribe(audioPayload);
     const translated = await runTranslate(transcribed);
@@ -1055,12 +1132,20 @@ async function handleDubAction() {
 
 // ---------- Demo Session Loader ----------
 async function loadDemoSession() {
+  resetPipelineUI();
   state.segments = SAMPLE_SEGMENTS.map((s) => ({ ...s }));
-  renderScriptList();
+  const counts = countSpeakers(state.segments);
   setStepState(1, 'done', `${state.segments.length} lines`);
+  addLog(
+    'success',
+    'gemini',
+    `[1/3 Transcribe] Demo speech loaded — ♂ Piseth (ពិសិដ្ឋ): ${counts.piseth}, ♀ Sreymom (ស្រីមុំ): ${counts.sreymom}.`
+  );
+
+  renderScriptList();
   setStepState(2, 'done', 'Khmer ready');
   setProgress(66);
-  addLog('info', 'gemini', 'Loaded sample Khmer drama script (Piseth ♂ & Sreymom ♀).');
+  addLog('success', 'gemini', '[2/3 Translate] Khmer script ready — KHMER SCRIPT opened.');
 
   try {
     await runVoiceSynthesis(state.segments);
@@ -1241,9 +1326,9 @@ async function handleExportVideo() {
     });
 
     const maxEdge = 1280;
-    const scale = Math.min(1, maxEdge / Math.max(srcVideo.videoWidth || 1280, srcVideo.videoHeight || 720));
-    const width = Math.max(320, Math.round((srcVideo.videoWidth || 1280) * scale));
-    const height = Math.max(240, Math.round((srcVideo.videoHeight || 720) * scale));
+    const scale = Math.min(1, maxEdge / Math.max(srcVideo.videoWidth || 720, srcVideo.videoHeight || 1280));
+    const width = Math.max(320, Math.round((srcVideo.videoWidth || 720) * scale));
+    const height = Math.max(240, Math.round((srcVideo.videoHeight || 1280) * scale));
 
     const canvas = document.createElement('canvas');
     canvas.width = width;
@@ -1253,14 +1338,12 @@ async function handleExportVideo() {
     const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     const dest = audioCtx.createMediaStreamDestination();
 
-    // Mix original video audio
     const origGain = audioCtx.createGain();
     origGain.gain.value = state.origVolume / 100;
     const vidAudioSrc = audioCtx.createMediaElementSource(srcVideo);
     vidAudioSrc.connect(origGain);
     origGain.connect(dest);
 
-    // Mix Khmer dubbed audio
     const dubBuf = await audioCtx.decodeAudioData(await state.dubbedWavBlob.arrayBuffer());
     const dubSrc = audioCtx.createBufferSource();
     dubSrc.buffer = dubBuf;
@@ -1282,7 +1365,10 @@ async function handleExportVideo() {
       'video/webm',
     ];
     const chosenMime = mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m)) || '';
-    const recorder = new MediaRecorder(combinedStream, chosenMime ? { mimeType: chosenMime, videoBitsPerSecond: 4500000 } : undefined);
+    const recorder = new MediaRecorder(
+      combinedStream,
+      chosenMime ? { mimeType: chosenMime, videoBitsPerSecond: 4500000 } : undefined
+    );
     const chunks = [];
     recorder.ondataavailable = (e) => {
       if (e.data && e.data.size > 0) chunks.push(e.data);
@@ -1334,7 +1420,11 @@ async function handleExportVideo() {
 
     els.exportProgressBar.style.width = '100%';
     els.exportProgressText.textContent = 'Done!';
-    addLog('success', 'voice', `Exported dubbed video: ${baseName}_LK_Doubbering.${ext} (${(outBlob.size / 1024 / 1024).toFixed(2)} MB).`);
+    addLog(
+      'success',
+      'voice',
+      `Exported dubbed video: ${baseName}_LK_Doubbering.${ext} (${(outBlob.size / 1024 / 1024).toFixed(2)} MB).`
+    );
     showToast('Dubbed video exported successfully!');
   } catch (err) {
     addLog('error', 'issues', `Video export error: ${err.message}`);
@@ -1349,7 +1439,7 @@ async function handleExportVideo() {
 
 function drawCanvasSubtitle(ctx, text, width, height) {
   const s = state.settings;
-  const fontSize = Math.round((s.subSize / 22) * Math.max(18, width * 0.032));
+  const fontSize = Math.round((s.subSize / 22) * Math.max(18, width * 0.038));
   ctx.save();
   ctx.font = `600 ${fontSize}px ${s.subFont}`;
   ctx.textAlign = 'center';
@@ -1496,26 +1586,6 @@ async function persistCurrentSession() {
   });
 }
 
-// ---------- Theme Toggle ----------
-function applyTheme(theme) {
-  document.documentElement.setAttribute('data-theme', theme);
-  localStorage.setItem(STORAGE_KEYS.THEME, theme);
-  const isLight = theme === 'light';
-  els.themeIconSun.classList.toggle('hidden', isLight);
-  els.themeIconMoon.classList.toggle('hidden', !isLight);
-}
-
-// ---------- Modals ----------
-function openModal(title, html) {
-  els.modalTitle.textContent = title;
-  els.modalBody.innerHTML = html;
-  els.modalBackdrop.classList.remove('hidden');
-}
-
-function closeModal() {
-  els.modalBackdrop.classList.add('hidden');
-}
-
 // ---------- Video File Handling ----------
 function handleVideoFile(file) {
   if (!file) return;
@@ -1534,59 +1604,43 @@ function handleVideoFile(file) {
   els.uploadTitle.textContent = `✓ ${file.name} · click to change`;
   els.uploadMeta.textContent = `${(file.size / 1024 / 1024).toFixed(1)} MB · MP4/MOV/WebM · the file never leaves your device`;
 
+  els.videoPlaceholder.classList.add('hidden');
   els.videoPlayer.src = state.videoUrl;
   els.videoPlayer.volume = state.origVolume / 100;
-  els.videoStage.classList.remove('hidden');
+  els.videoPlayer.classList.remove('hidden');
+  els.videoPlayOverlay.classList.remove('hidden');
+  els.videoHud.classList.remove('hidden');
 
   els.videoPlayer.onloadedmetadata = () => {
     state.videoDuration = els.videoPlayer.duration || 0;
     els.videoTimeDisplay.textContent = `00:00 / ${formatMMSS(state.videoDuration)}`;
-    addLog('info', 'voice', `Loaded video "${file.name}" (${formatMMSS(state.videoDuration)}). Ready to dub.`);
+    addLog(
+      'info',
+      'voice',
+      `Video uploaded: "${file.name}" (${formatMMSS(state.videoDuration)}) — ready for 1. Transcribe → 2. Translate → 3. Khmer voice (♂ Piseth / ♀ Sreymom).`
+    );
   };
 }
 
 // ---------- Event Wiring ----------
 function bindEvents() {
-  // Theme
-  els.themeToggleBtn.addEventListener('click', () => {
-    const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-    applyTheme(next);
-  });
-
-  // Telegram & Support Modals
-  els.telegramBtn.addEventListener('click', () => {
-    openModal(
-      'LK Doubbering Community',
-      `<p>Welcome to <strong>LK Doubbering</strong>! Connect with Khmer video creators, share tips on free Gemini API quotas, and get updates on new Khmer neural voices.</p>
-       <p>You can customize this button to point directly to your own Telegram channel or group.</p>
-       <a class="modal-cta" href="https://t.me/" target="_blank" rel="noopener noreferrer">Open Telegram ↗</a>`
-    );
-  });
-
-  els.supportBtn.addEventListener('click', () => {
-    openModal(
-      'About LK Doubbering Free',
-      `<p><strong>LK Doubbering</strong> is 100% free and runs directly inside your browser — your video never leaves your device.</p>
-       <p><strong>How to use for free:</strong><br/>
-       1. Get a free Gemini API key from <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a>.<br/>
-       2. Paste 1 or more keys under <strong>Providers</strong> (multi-key auto-rotation included).<br/>
-       3. Upload any MP4/MOV/WebM video and press <strong>Dub to Khmer</strong>!</p>`
-    );
-  });
-
-  els.modalCloseBtn.addEventListener('click', closeModal);
-  els.modalBackdrop.addEventListener('click', (e) => {
-    if (e.target === els.modalBackdrop) closeModal();
-  });
-
-  // Upload Dropzone
-  els.uploadZone.addEventListener('click', () => els.videoInput.click());
+  // Upload Dropzone & 9:16 Placeholder
+  const triggerVideoPicker = () => els.videoInput.click();
+  els.uploadZone.addEventListener('click', triggerVideoPicker);
   els.uploadZone.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      els.videoInput.click();
+      triggerVideoPicker();
     }
   });
+  els.videoPlaceholder.addEventListener('click', triggerVideoPicker);
+  els.videoPlaceholder.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      triggerVideoPicker();
+    }
+  });
+
   els.videoInput.addEventListener('change', (e) => {
     if (e.target.files?.[0]) handleVideoFile(e.target.files[0]);
   });
@@ -1603,6 +1657,7 @@ function bindEvents() {
 
   // Video Player Controls
   els.videoPlayOverlay.addEventListener('click', () => {
+    if (!state.videoUrl) return;
     if (els.videoPlayer.paused) {
       els.videoPlayer.volume = state.origVolume / 100;
       els.videoPlayer.play();
@@ -1678,11 +1733,11 @@ function bindEvents() {
     persistCurrentSession();
   });
 
-  els.quickDemoBtn.addEventListener('click', loadDemoSession);
+  els.quickDemoBtn?.addEventListener('click', loadDemoSession);
 
   els.resynthVoiceBtn.addEventListener('click', async () => {
     if (!state.segments.length) {
-      showToast('Add or transcribe Khmer lines first.');
+      showToast('Transcribe or add Khmer lines first.');
       return;
     }
     const prevMode = state.mode;
@@ -1906,18 +1961,8 @@ function bindEvents() {
 
 // ---------- Initialization ----------
 async function init() {
-  // Theme
-  const savedTheme = localStorage.getItem(STORAGE_KEYS.THEME) || 'dark';
-  applyTheme(savedTheme);
-
-  // Subtle dynamic user counter
-  let count = Number(localStorage.getItem(STORAGE_KEYS.USER_COUNT)) || 20634;
-  if (!sessionStorage.getItem('lk_counted')) {
-    count += 1;
-    localStorage.setItem(STORAGE_KEYS.USER_COUNT, String(count));
-    sessionStorage.setItem('lk_counted', '1');
-  }
-  els.usersCount.textContent = count.toLocaleString();
+  // Always use sleek studio dark theme
+  document.documentElement.setAttribute('data-theme', 'dark');
 
   // Settings & Models
   loadSettings();
@@ -1951,7 +1996,7 @@ async function init() {
 
   addLog('info', 'system', 'LK Doubbering Studio initialized · 100% browser-local video privacy active.');
 
-  // Restore saved session if any
+  // Restore saved session if any (reveals KHMER SCRIPT automatically if restored)
   if (state.settings.sessionPersist) {
     const saved = await SessionDB.load();
     if (saved && Array.isArray(saved.segments) && saved.segments.length > 0) {
@@ -1962,7 +2007,14 @@ async function init() {
         setDubbedAudioBlob(saved.dubbedWavBlob);
       }
       renderScriptList();
-      addLog('success', 'voice', `✓ Restored your dubbed video session (${saved.segments.length} lines). Press ▶ Replay or 🎬 Export dubbed video.`);
+      setStepState(1, 'done', `${saved.segments.length} lines`);
+      setStepState(2, 'done', 'Khmer ready');
+      if (saved.dubbedWavBlob) setStepState(3, 'done', `${saved.segments.length} clips`);
+      addLog(
+        'success',
+        'voice',
+        `✓ Restored your dubbed video session (${saved.segments.length} lines). Press ▶ Replay or 🎬 Export dubbed video.`
+      );
     } else {
       renderScriptList();
     }

@@ -8,6 +8,8 @@ const WIN_EPOCH = 11644473600n;
 const VOICE_MAP = {
   Piseth: 'km-KH-PisethNeural',
   Sreymom: 'km-KH-SreymomNeural',
+  male: 'km-KH-PisethNeural',
+  female: 'km-KH-SreymomNeural',
   'km-KH-PisethNeural': 'km-KH-PisethNeural',
   'km-KH-SreymomNeural': 'km-KH-SreymomNeural',
 };
@@ -71,7 +73,15 @@ export async function synthesizeEdgeTTS({ text, voice = 'Piseth', rate = 1.0, pi
       }
     }, 20000);
 
-    const ws = new WebSocket(wsUrl);
+    const ws = new WebSocket(wsUrl, {
+      headers: {
+        Origin: 'chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold',
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36 Edg/130.0.0.0',
+        Pragma: 'no-cache',
+        'Cache-Control': 'no-cache',
+      },
+    });
 
     ws.binaryType = 'arraybuffer';
 
