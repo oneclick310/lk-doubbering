@@ -1,5 +1,5 @@
 // LK Doubbering — Free Browser AI Khmer Dubbing Studio
-// 100% local video processing · Full-video 0-100% 3-stage pipeline · Multi-key Gemini rotation · Free Khmer Voices (♂ Piseth & ♀ Sreymom)
+// 100% local video processing · Full-video 0-100% 3-stage pipeline · Logo BG Removal · Blur Text Mask · Scrolling Marquee · 3-Channel Audio Mixer
 
 const STORAGE_KEYS = {
   THEME: 'lk_doubbering_theme_v1',
@@ -25,12 +25,39 @@ const I18N = {
     uploadMeta: 'MP4, MOV, WebM · the file never leaves your device',
     videoBoxTitle: '9:16 Video Preview Box',
     videoBoxSub: 'Upload MP4, MOV, or WebM above',
-    originalAudio: 'Original audio',
     dubToKhmer: 'Dub to Khmer',
     dubbingNow: 'Dubbing in progress...',
     stepTranscribe: 'Transcribe',
     stepTranslate: 'Translate',
     stepVoice: 'Khmer voice',
+    toolLogo: 'Logo',
+    toolBlur: 'Blur',
+    toolMarquee: 'Scrolling Text',
+    toolAudio: 'Audio',
+    logoPickTitle: 'Choose Logo Image (Browser / Photo)',
+    logoPickSub: 'Automatically removes background when added to video',
+    logoSize: 'Logo Size',
+    logoBgCut: 'BG Removal Strength',
+    posHorizontal: 'Position Left-Right (X)',
+    posVertical: 'Position Top-Bottom (Y)',
+    blurEnableTitle: 'Blur Original Video Text',
+    blurEnableSub: 'Cover burned-in subtitles by adjusting Top, Bottom, Left & Right edges',
+    edgeTop: 'Top Edge',
+    edgeBottom: 'Bottom Edge',
+    edgeLeft: 'Left Edge',
+    edgeRight: 'Right Edge',
+    blurLevel: 'Blur Intensity',
+    marqueeInputLabel: 'Scrolling Text on Video',
+    dirUp: 'Up',
+    dirDown: 'Down',
+    dirLeft: 'Left',
+    dirRight: 'Right',
+    marqueeSpeed: 'Scroll Speed',
+    marqueeSize: 'Text Size',
+    marqueeColor: 'Text Color',
+    audioAiVoice: 'AI Voice',
+    audioCharVoice: 'Video Character Voice',
+    audioBgSound: 'Video Background Sound',
     khmerScriptTitle: 'KHMER SCRIPT',
     addLine: '+ Add line',
     btnVoice: 'Voice',
@@ -60,12 +87,39 @@ const I18N = {
     uploadMeta: 'MP4, MOV, WebM · វីដេអូរក្សាទុកក្នុងម៉ាស៊ីនអ្នក 100%',
     videoBoxTitle: 'ប្រអប់បង្ហាញវីដេអូ 9:16',
     videoBoxSub: 'សូមដាក់វីដេអូ MP4, MOV ឬ WebM ខាងលើ',
-    originalAudio: 'សំឡេងដើម',
     dubToKhmer: 'បញ្ចូលសំឡេងខ្មែរ',
     dubbingNow: 'កំពុងដំណើរការបញ្ចូលសំឡេង...',
     stepTranscribe: 'ចាប់សំឡេង (Transcribe)',
     stepTranslate: 'បកប្រែខ្មែរ (Translate)',
     stepVoice: 'សំឡេងខ្មែរ (Khmer voice)',
+    toolLogo: 'ឡូហ្គោ',
+    toolBlur: 'Blur',
+    toolMarquee: 'អក្សររត់',
+    toolAudio: 'សំឡេង',
+    logoPickTitle: 'ជ្រើសរើសរូបភាព Logo (Browser / Photo)',
+    logoPickSub: 'លុប Background ដោយស្វ័យប្រវត្តិពេល Upload ចូលវីដេអូ',
+    logoSize: 'ទំហំ Logo (Size)',
+    logoBgCut: 'កម្រិតលុប Background',
+    posHorizontal: 'ទីតាំង ឆ្វេង-ស្តាំ (X)',
+    posVertical: 'ទីតាំង លើ-ក្រោម (Y)',
+    blurEnableTitle: 'បើកការបាំងអក្សរក្នុងវីដេអូ (Blur)',
+    blurEnableSub: 'បាំងតែផ្ទៃអក្សរដើមក្នុងវីដេអូដោយកំណត់គែម លើ ក្រោម ឆ្វេង ស្តាំ',
+    edgeTop: 'គែមខាងលើ (Top)',
+    edgeBottom: 'គែមខាងក្រោម (Bottom)',
+    edgeLeft: 'គែមខាងឆ្វេង (Left)',
+    edgeRight: 'គែមខាងស្តាំ (Right)',
+    blurLevel: 'កម្រិត Blur',
+    marqueeInputLabel: 'សរសេរអក្សររត់លើវីដេអូ',
+    dirUp: 'ឡើងលើ',
+    dirDown: 'ចុះក្រោម',
+    dirLeft: 'ទៅឆ្វេង',
+    dirRight: 'ទៅស្តាំ',
+    marqueeSpeed: 'ល្បឿនអក្សររត់',
+    marqueeSize: 'ទំហំអក្សរ',
+    marqueeColor: 'ពណ៌អក្សរ',
+    audioAiVoice: 'សំឡេង AI',
+    audioCharVoice: 'សំឡេងតួអង្គនៅក្នុងវីដេអូ',
+    audioBgSound: 'សំឡេងផ្ទៃខាងក្រោយនៅក្នុងវីដេអូ',
     khmerScriptTitle: 'អត្ថបទភាសាខ្មែរ (KHMER SCRIPT)',
     addLine: '+ បន្ថែមឃ្លា',
     btnVoice: 'សំឡេង',
@@ -124,8 +178,7 @@ const state = {
   videoUrl: null,
   videoDuration: 0,
   videoFilename: '',
-  origVolume: 0,
-  mode: 'full', // full | script | voice | demo
+  mode: 'full',
   isRunning: false,
   isExporting: false,
   isReplaying: false,
@@ -140,6 +193,45 @@ const state = {
   logs: [],
   diagFilter: 'all',
   autoScroll: true,
+
+  // Tool 1: Logo Overlay (Auto Background Removal)
+  logo: {
+    rawImg: null,
+    cleanCanvas: null,
+    cleanDataUrl: null,
+    filename: '',
+    sizePct: 24,
+    bgTolerance: 45,
+    posX: 82,
+    posY: 12,
+  },
+
+  // Tool 2: Blur Text Mask (4 Edges + Blur Intensity)
+  blur: {
+    enabled: false,
+    top: 74,
+    bottom: 10,
+    left: 6,
+    right: 6,
+    intensity: 14,
+  },
+
+  // Tool 3: Scrolling / Marquee Text (4 Directions + Full-Run Speed 0-100%)
+  marquee: {
+    text: '',
+    direction: 'up', // up | down | left | right
+    speed: 40,
+    size: 20,
+    color: '#fde047',
+  },
+
+  // Tool 4: 3-Channel Audio Mixer
+  audioMix: {
+    aiVoice: 100,
+    charVoice: 0,
+    bgSound: 25,
+  },
+
   settings: {
     geminiEnabled: true,
     voiceEngine: 'auto',
@@ -175,6 +267,10 @@ const els = {
   videoStage: $('videoStage'),
   videoPlaceholder: $('videoPlaceholder'),
   videoPlayer: $('videoPlayer'),
+  videoBlurOverlay: $('videoBlurOverlay'),
+  videoLogoOverlay: $('videoLogoOverlay'),
+  videoMarqueeLayer: $('videoMarqueeLayer'),
+  videoMarqueeText: $('videoMarqueeText'),
   subtitleOverlay: $('subtitleOverlay'),
   videoPlayOverlay: $('videoPlayOverlay'),
   playIconSvg: $('playIconSvg'),
@@ -183,15 +279,55 @@ const els = {
   videoTimeDisplay: $('videoTimeDisplay'),
   dubActiveBadge: $('dubActiveBadge'),
 
-  origSpeakerIcon: $('origSpeakerIcon'),
-  origAudioSlider: $('origAudioSlider'),
-  origAudioValue: $('origAudioValue'),
-
   dubMainBtn: $('dubMainBtn'),
   dubMainBtnText: $('dubMainBtnText'),
   dubModeBtn: $('dubModeBtn'),
   dubModeLabel: $('dubModeLabel'),
   modeDropdown: $('modeDropdown'),
+
+  // 4-Tool Video Studio Controls
+  logoUploadBox: $('logoUploadBox'),
+  logoFileInput: $('logoFileInput'),
+  logoPreviewThumb: $('logoPreviewThumb'),
+  logoThumbPlaceholder: $('logoThumbPlaceholder'),
+  logoUploadTitle: $('logoUploadTitle'),
+  logoUploadSub: $('logoUploadSub'),
+  removeLogoBtn: $('removeLogoBtn'),
+  logoSizeSlider: $('logoSizeSlider'),
+  logoSizeVal: $('logoSizeVal'),
+  logoBgTolSlider: $('logoBgTolSlider'),
+  logoBgTolVal: $('logoBgTolVal'),
+  logoPosXSlider: $('logoPosXSlider'),
+  logoPosXVal: $('logoPosXVal'),
+  logoPosYSlider: $('logoPosYSlider'),
+  logoPosYVal: $('logoPosYVal'),
+
+  blurEnableToggle: $('blurEnableToggle'),
+  blurTopSlider: $('blurTopSlider'),
+  blurTopVal: $('blurTopVal'),
+  blurBottomSlider: $('blurBottomSlider'),
+  blurBottomVal: $('blurBottomVal'),
+  blurLeftSlider: $('blurLeftSlider'),
+  blurLeftVal: $('blurLeftVal'),
+  blurRightSlider: $('blurRightSlider'),
+  blurRightVal: $('blurRightVal'),
+  blurIntensitySlider: $('blurIntensitySlider'),
+  blurIntensityVal: $('blurIntensityVal'),
+
+  marqueeTextInput: $('marqueeTextInput'),
+  marqueeSpeedSlider: $('marqueeSpeedSlider'),
+  marqueeSpeedVal: $('marqueeSpeedVal'),
+  marqueeSizeSlider: $('marqueeSizeSlider'),
+  marqueeSizeVal: $('marqueeSizeVal'),
+  marqueeColorPicker: $('marqueeColorPicker'),
+
+  aiVoiceVolSlider: $('aiVoiceVolSlider'),
+  aiVoiceVolVal: $('aiVoiceVolVal'),
+  charVoiceVolSlider: $('charVoiceVolSlider'),
+  charVoiceVolVal: $('charVoiceVolVal'),
+  bgSoundVolSlider: $('bgSoundVolSlider'),
+  bgSoundVolVal: $('bgSoundVolVal'),
+
   pipelineProgress: $('pipelineProgress'),
   stepTranscribe: $('stepTranscribe'),
   stepTranslate: $('stepTranslate'),
@@ -282,6 +418,7 @@ function applyLanguage(lang) {
     if (!key) return;
     if (key === 'uploadTitle' && state.videoFilename) return;
     if (key === 'uploadMeta' && state.videoFile) return;
+    if (key === 'logoPickTitle' && state.logo.filename) return;
     if (key === 'dubToKhmer' && state.isRunning) return;
     el.textContent = t(key);
   });
@@ -299,6 +436,447 @@ function applyTheme(theme) {
   els.themeDarkBtn.classList.toggle('active', state.theme === 'dark');
   els.themeLightBtn.classList.toggle('active', state.theme === 'light');
 }
+
+// =========================================================================
+// TOOL 1: LOGO OVERLAY + AUTOMATIC BACKGROUND REMOVAL
+// =========================================================================
+function processLogoRemoveBg(img, tolerancePct) {
+  const maxDim = 640;
+  const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+  const w = Math.max(1, Math.round((img.naturalWidth || 200) * scale));
+  const h = Math.max(1, Math.round((img.naturalHeight || 200) * scale));
+
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(img, 0, 0, w, h);
+
+  if (tolerancePct > 0) {
+    const imgData = ctx.getImageData(0, 0, w, h);
+    const data = imgData.data;
+
+    // Sample border pixels to detect background color (and check if already transparent)
+    const borderSamples = [];
+    let transparentBorder = 0;
+    let totalBorder = 0;
+
+    const samplePx = (x, y) => {
+      const idx = (y * w + x) * 4;
+      totalBorder++;
+      if (data[idx + 3] < 40) {
+        transparentBorder++;
+      } else {
+        borderSamples.push([data[idx], data[idx + 1], data[idx + 2]]);
+      }
+    };
+
+    const stepX = Math.max(1, Math.floor(w / 24));
+    const stepY = Math.max(1, Math.floor(h / 24));
+    for (let x = 0; x < w; x += stepX) {
+      samplePx(x, 0);
+      samplePx(x, h - 1);
+    }
+    for (let y = 0; y < h; y += stepY) {
+      samplePx(0, y);
+      samplePx(w - 1, y);
+    }
+
+    // Only run flood-fill removal if border isn't already predominantly transparent
+    if (borderSamples.length > 0 && transparentBorder / Math.max(1, totalBorder) < 0.7) {
+      const sortedR = borderSamples.map((c) => c[0]).sort((a, b) => a - b);
+      const sortedG = borderSamples.map((c) => c[1]).sort((a, b) => a - b);
+      const sortedB = borderSamples.map((c) => c[2]).sort((a, b) => a - b);
+      const mid = Math.floor(borderSamples.length / 2);
+      const bgR = sortedR[mid];
+      const bgG = sortedG[mid];
+      const bgB = sortedB[mid];
+
+      const threshold = 10 + tolerancePct * 2.15;
+      const featherBand = Math.max(16, threshold * 0.35);
+      const visited = new Uint8Array(w * h);
+      const queue = new Int32Array(w * h);
+      let head = 0;
+      let tail = 0;
+
+      const colorDist = (pIdx) => {
+        const i = pIdx * 4;
+        const dr = data[i] - bgR;
+        const dg = data[i + 1] - bgG;
+        const db = data[i + 2] - bgB;
+        return Math.sqrt(dr * dr + dg * dg + db * db);
+      };
+
+      const enqueueIfBg = (x, y) => {
+        const pIdx = y * w + x;
+        if (visited[pIdx]) return;
+        const dist = colorDist(pIdx);
+        if (dist <= threshold) {
+          visited[pIdx] = 1;
+          queue[tail++] = pIdx;
+        }
+      };
+
+      for (let x = 0; x < w; x++) {
+        enqueueIfBg(x, 0);
+        enqueueIfBg(x, h - 1);
+      }
+      for (let y = 0; y < h; y++) {
+        enqueueIfBg(0, y);
+        enqueueIfBg(w - 1, y);
+      }
+
+      while (head < tail) {
+        const pIdx = queue[head++];
+        data[pIdx * 4 + 3] = 0;
+        const x = pIdx % w;
+        const y = (pIdx - x) / w;
+
+        if (x > 0) enqueueIfBg(x - 1, y);
+        if (x < w - 1) enqueueIfBg(x + 1, y);
+        if (y > 0) enqueueIfBg(x, y - 1);
+        if (y < h - 1) enqueueIfBg(x, y + 1);
+      }
+
+      // Soft-edge feathering around removed background boundary for clean edges
+      for (let y = 1; y < h - 1; y++) {
+        for (let x = 1; x < w - 1; x++) {
+          const pIdx = y * w + x;
+          if (visited[pIdx]) continue;
+          const touchesBg =
+            visited[pIdx - 1] || visited[pIdx + 1] || visited[pIdx - w] || visited[pIdx + w];
+          if (touchesBg) {
+            const dist = colorDist(pIdx);
+            if (dist < threshold + featherBand) {
+              const ratio = Math.max(0, Math.min(1, (dist - threshold) / featherBand));
+              data[pIdx * 4 + 3] = Math.round(data[pIdx * 4 + 3] * ratio);
+            }
+          }
+        }
+      }
+
+      ctx.putImageData(imgData, 0, 0);
+    }
+  }
+
+  return canvas;
+}
+
+function updateLogoOverlay() {
+  const L = state.logo;
+  if (!L.cleanDataUrl) {
+    els.videoLogoOverlay.classList.add('hidden');
+    els.logoPreviewThumb.classList.add('hidden');
+    els.logoThumbPlaceholder.classList.remove('hidden');
+    els.removeLogoBtn.classList.add('hidden');
+    return;
+  }
+
+  els.logoPreviewThumb.src = L.cleanDataUrl;
+  els.logoPreviewThumb.classList.remove('hidden');
+  els.logoThumbPlaceholder.classList.add('hidden');
+  els.removeLogoBtn.classList.remove('hidden');
+
+  els.videoLogoOverlay.src = L.cleanDataUrl;
+  els.videoLogoOverlay.classList.remove('hidden');
+  els.videoLogoOverlay.style.width = `${L.sizePct}%`;
+  els.videoLogoOverlay.style.left = `${L.posX}%`;
+  els.videoLogoOverlay.style.top = `${L.posY}%`;
+}
+
+function handleLogoFile(file) {
+  if (!file || !file.type.startsWith('image/')) {
+    showToast('Please select a valid image file (PNG, JPG, WebP).');
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      state.logo.rawImg = img;
+      state.logo.filename = file.name;
+      const cleaned = processLogoRemoveBg(img, state.logo.bgTolerance);
+      state.logo.cleanCanvas = cleaned;
+      state.logo.cleanDataUrl = cleaned.toDataURL('image/png');
+      els.logoUploadTitle.textContent = `✓ ${file.name}`;
+      updateLogoOverlay();
+      addLog('success', 'voice', `Logo "${file.name}" loaded with automatic background removal.`);
+      showToast(state.lang === 'km' ? 'បានបញ្ចូល Logo និងលុប Background រួចរាល់!' : 'Logo added with background removed!');
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function reprocessLogoBg() {
+  if (!state.logo.rawImg) return;
+  const cleaned = processLogoRemoveBg(state.logo.rawImg, state.logo.bgTolerance);
+  state.logo.cleanCanvas = cleaned;
+  state.logo.cleanDataUrl = cleaned.toDataURL('image/png');
+  updateLogoOverlay();
+}
+
+// Drag-to-move Logo directly on 9:16 Video Frame
+function bindLogoDrag() {
+  let dragging = false;
+  const moveAt = (clientX, clientY) => {
+    const rect = els.videoStage.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const xPct = Math.max(5, Math.min(95, Math.round(((clientX - rect.left) / rect.width) * 100)));
+    const yPct = Math.max(5, Math.min(95, Math.round(((clientY - rect.top) / rect.height) * 100)));
+    state.logo.posX = xPct;
+    state.logo.posY = yPct;
+    els.logoPosXSlider.value = xPct;
+    els.logoPosXVal.textContent = `${xPct}%`;
+    els.logoPosYSlider.value = yPct;
+    els.logoPosYVal.textContent = `${yPct}%`;
+    updateLogoOverlay();
+  };
+
+  els.videoLogoOverlay.addEventListener('pointerdown', (e) => {
+    dragging = true;
+    els.videoLogoOverlay.setPointerCapture(e.pointerId);
+    e.stopPropagation();
+  });
+  els.videoLogoOverlay.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    moveAt(e.clientX, e.clientY);
+  });
+  els.videoLogoOverlay.addEventListener('pointerup', () => {
+    dragging = false;
+  });
+}
+
+// =========================================================================
+// TOOL 2: BLUR TEXT MASK (TOP / BOTTOM / LEFT / RIGHT + INTENSITY)
+// =========================================================================
+function updateBlurOverlay() {
+  const B = state.blur;
+  if (!B.enabled) {
+    els.videoBlurOverlay.classList.add('hidden');
+    return;
+  }
+
+  // Clamp opposite edges so box always has visible positive area
+  const top = Math.min(B.top, 96 - B.bottom);
+  const bottom = Math.min(B.bottom, 96 - top);
+  const left = Math.min(B.left, 96 - B.right);
+  const right = Math.min(B.right, 96 - left);
+
+  els.videoBlurOverlay.classList.remove('hidden');
+  els.videoBlurOverlay.style.top = `${top}%`;
+  els.videoBlurOverlay.style.bottom = `${bottom}%`;
+  els.videoBlurOverlay.style.left = `${left}%`;
+  els.videoBlurOverlay.style.right = `${right}%`;
+  els.videoBlurOverlay.style.backdropFilter = `blur(${B.intensity}px)`;
+  els.videoBlurOverlay.style.webkitBackdropFilter = `blur(${B.intensity}px)`;
+}
+
+// =========================================================================
+// TOOL 3: SCROLLING / MARQUEE TEXT ENGINE (4 DIRECTIONS, FULL-RUN LOOP, 0-100%)
+// =========================================================================
+const MarqueeEngine = {
+  rafId: null,
+  lastTs: 0,
+  offsetPx: 0,
+
+  resetPosition() {
+    this.offsetPx = 0;
+    this.lastTs = 0;
+  },
+
+  getVelocityPxPerSec(speedPct, refDim) {
+    if (speedPct <= 0) return 0;
+    const baseScale = Math.max(0.6, refDim / 340);
+    return (18 + (speedPct / 100) * 240) * baseScale;
+  },
+
+  sync() {
+    const M = state.marquee;
+    const text = M.text.trim();
+    if (!text) {
+      els.videoMarqueeLayer.classList.add('hidden');
+      this.stop();
+      return;
+    }
+
+    els.videoMarqueeLayer.classList.remove('hidden');
+    els.videoMarqueeText.textContent = text;
+    els.videoMarqueeText.style.fontSize = `${M.size}px`;
+    els.videoMarqueeText.style.color = M.color;
+
+    const isHoriz = M.direction === 'left' || M.direction === 'right';
+    if (isHoriz) {
+      els.videoMarqueeText.style.whiteSpace = 'nowrap';
+      els.videoMarqueeText.style.width = 'auto';
+      els.videoMarqueeText.style.left = '0px';
+      els.videoMarqueeText.style.top = '12%';
+    } else {
+      els.videoMarqueeText.style.whiteSpace = 'pre-wrap';
+      els.videoMarqueeText.style.width = '86%';
+      els.videoMarqueeText.style.left = '7%';
+      els.videoMarqueeText.style.top = '0px';
+    }
+
+    if (!this.rafId) {
+      this.lastTs = performance.now();
+      this.rafId = requestAnimationFrame((ts) => this.tick(ts));
+    }
+  },
+
+  tick(ts) {
+    const M = state.marquee;
+    if (!M.text.trim()) {
+      this.stop();
+      return;
+    }
+
+    const dt = Math.min(0.1, Math.max(0, (ts - (this.lastTs || ts)) / 1000));
+    this.lastTs = ts;
+
+    const stageW = els.videoMarqueeLayer.clientWidth || 340;
+    const stageH = els.videoMarqueeLayer.clientHeight || 600;
+    const textW = els.videoMarqueeText.offsetWidth || 120;
+    const textH = els.videoMarqueeText.offsetHeight || 32;
+
+    const vel = this.getVelocityPxPerSec(M.speed, stageW);
+    this.offsetPx += vel * dt;
+
+    if (M.direction === 'up') {
+      const totalTravel = stageH + textH;
+      const pos = M.speed === 0 ? stageH * 0.45 : stageH - (this.offsetPx % totalTravel);
+      els.videoMarqueeText.style.transform = `translate3d(0, ${pos.toFixed(1)}px, 0)`;
+    } else if (M.direction === 'down') {
+      const totalTravel = stageH + textH;
+      const pos = M.speed === 0 ? stageH * 0.45 : -textH + (this.offsetPx % totalTravel);
+      els.videoMarqueeText.style.transform = `translate3d(0, ${pos.toFixed(1)}px, 0)`;
+    } else if (M.direction === 'left') {
+      const totalTravel = stageW + textW;
+      const pos = M.speed === 0 ? Math.max(8, (stageW - textW) / 2) : stageW - (this.offsetPx % totalTravel);
+      els.videoMarqueeText.style.transform = `translate3d(${pos.toFixed(1)}px, 0, 0)`;
+    } else {
+      // right
+      const totalTravel = stageW + textW;
+      const pos = M.speed === 0 ? Math.max(8, (stageW - textW) / 2) : -textW + (this.offsetPx % totalTravel);
+      els.videoMarqueeText.style.transform = `translate3d(${pos.toFixed(1)}px, 0, 0)`;
+    }
+
+    this.rafId = requestAnimationFrame((nextTs) => this.tick(nextTs));
+  },
+
+  stop() {
+    if (this.rafId) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+  },
+};
+
+// =========================================================================
+// TOOL 4: 3-CHANNEL AUDIO MIXER (AI Voice | Character Voice | Background Sound)
+// =========================================================================
+const LiveAudioMixer = {
+  ctx: null,
+  videoSource: null,
+  charVoiceGain: null,
+  bgSoundGain: null,
+  initialized: false,
+
+  buildSplitGraph(audioCtx, sourceNode, destinationNode) {
+    // Branch A: Character Voice (Vocal Frequency Band: 280Hz – 3400Hz)
+    const hpVocal = audioCtx.createBiquadFilter();
+    hpVocal.type = 'highpass';
+    hpVocal.frequency.value = 280;
+
+    const lpVocal = audioCtx.createBiquadFilter();
+    lpVocal.type = 'lowpass';
+    lpVocal.frequency.value = 3400;
+
+    const charGain = audioCtx.createGain();
+    charGain.gain.value = state.audioMix.charVoice / 100;
+
+    sourceNode.connect(hpVocal);
+    hpVocal.connect(lpVocal);
+    lpVocal.connect(charGain);
+    charGain.connect(destinationNode);
+
+    // Branch B: Background Sound (Low Bass < 260Hz + High Ambience > 3500Hz + Stereo Side (L-R) Music)
+    const bgGain = audioCtx.createGain();
+    bgGain.gain.value = state.audioMix.bgSound / 100;
+
+    const lpBass = audioCtx.createBiquadFilter();
+    lpBass.type = 'lowpass';
+    lpBass.frequency.value = 260;
+    sourceNode.connect(lpBass);
+    lpBass.connect(bgGain);
+
+    const hpAir = audioCtx.createBiquadFilter();
+    hpAir.type = 'highpass';
+    hpAir.frequency.value = 3500;
+    sourceNode.connect(hpAir);
+    hpAir.connect(bgGain);
+
+    // Stereo Side-Channel Vocal Cancellation (L - R extracts music/SFX panned outside center speech)
+    try {
+      const splitter = audioCtx.createChannelSplitter(2);
+      const invertR = audioCtx.createGain();
+      invertR.gain.value = -1;
+      const sideTrim = audioCtx.createGain();
+      sideTrim.gain.value = 0.55;
+
+      sourceNode.connect(splitter);
+      splitter.connect(sideTrim, 0);
+      splitter.connect(invertR, 1);
+      invertR.connect(sideTrim);
+      sideTrim.connect(bgGain);
+    } catch {
+      // Mono source fallback cleanly uses low + high frequency bands
+    }
+
+    bgGain.connect(destinationNode);
+
+    return { charGain, bgGain };
+  },
+
+  ensureLiveGraph() {
+    if (this.initialized) {
+      if (this.ctx?.state === 'suspended') this.ctx.resume().catch(() => {});
+      this.applyVolumes();
+      return;
+    }
+    try {
+      this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      this.videoSource = this.ctx.createMediaElementSource(els.videoPlayer);
+      const { charGain, bgGain } = this.buildSplitGraph(this.ctx, this.videoSource, this.ctx.destination);
+      this.charVoiceGain = charGain;
+      this.bgSoundGain = bgGain;
+      this.initialized = true;
+      els.videoPlayer.volume = 1.0; // Gain nodes control exact mix
+      this.applyVolumes();
+    } catch {
+      // Fallback if Web Audio element source cannot attach
+      this.applyVolumes();
+    }
+  },
+
+  applyVolumes() {
+    const aiVol = state.audioMix.aiVoice / 100;
+    const charVol = state.audioMix.charVoice / 100;
+    const bgVol = state.audioMix.bgSound / 100;
+
+    if (state.dubbedAudioEl) {
+      state.dubbedAudioEl.volume = aiVol;
+    }
+
+    if (this.initialized && this.charVoiceGain && this.bgSoundGain) {
+      this.charVoiceGain.gain.value = charVol;
+      this.bgSoundGain.gain.value = bgVol;
+      els.videoPlayer.volume = 1.0;
+    } else {
+      els.videoPlayer.volume = Math.max(charVol, bgVol * 0.6);
+    }
+  },
+};
 
 // ---------- Live AI Visualizer Card Controller (Photos 1–5) ----------
 const AIVisualizer = {
@@ -676,7 +1254,6 @@ function setStepProgress(stepNum, status, pct, detail = '') {
   bar.style.width = `${clamped}%`;
   label.textContent = detail ? `${clamped}% · ${detail}` : `${clamped}%`;
 
-  // Sync overall master progress bar across the 3 equal stages
   const overall = Math.min(100, Math.round(((stepNum - 1) * 100 + clamped) / 3));
   els.pipelineProgress.style.width = `${overall}%`;
 }
@@ -899,7 +1476,7 @@ async function extractVideoAudioChunks(file) {
   }
 }
 
-// ---------- Gemini API Caller with Multi-Key Rotation & Photo 2–4 Diagnostic Logs ----------
+// ---------- Gemini API Caller with Multi-Key Rotation ----------
 let keyCursor = 0;
 
 async function callGeminiWithRotation(buildBodyFn) {
@@ -1166,7 +1743,6 @@ ${JSON.stringify(compactInput)}`;
       addLog('info', 'gemini', `[${formatMMSS(seg.start)}] ${spkTag}: ${seg.khmer}`);
     }
 
-    // Pop open & live-update KHMER SCRIPT panel as Khmer translation completes!
     state.segments = segments;
     renderScriptList();
   }
@@ -1181,7 +1757,7 @@ ${JSON.stringify(compactInput)}`;
   return segments;
 }
 
-// ---------- STEP 3: Free Khmer Voice Synthesis (0% → 100% · Edge Neural ♂ Piseth & ♀ Sreymom) ----------
+// ---------- STEP 3: Free Khmer Voice Synthesis (0% → 100%) ----------
 async function synthViaEdgeApi(text, speaker) {
   const resp = await fetch('/api/tts', {
     method: 'POST',
@@ -1312,7 +1888,6 @@ async function runVoiceSynthesis(segments) {
     clipBuffers.push(buf);
   }
 
-  // Timeline Auto-Fit & Mix onto Master OfflineAudioContext
   const lastSeg = segments[segments.length - 1];
   const lastClipDur = clipBuffers[clipBuffers.length - 1]?.duration || 2;
   const totalDuration = Math.max(
@@ -1371,6 +1946,7 @@ function setDubbedAudioBlob(blob) {
   state.dubbedAudioUrl = URL.createObjectURL(blob);
   state.dubbedAudioEl = new Audio(state.dubbedAudioUrl);
   state.dubbedAudioEl.preload = 'auto';
+  state.dubbedAudioEl.volume = state.audioMix.aiVoice / 100;
 }
 
 // ---------- Main Dubbing Orchestrator ----------
@@ -1456,7 +2032,7 @@ async function handleDubAction() {
   }
 }
 
-// ---------- Demo Session Loader (Shows Full Photos 1–6 Live Animation!) ----------
+// ---------- Demo Session Loader ----------
 async function loadDemoSession() {
   if (state.isRunning) return;
   state.isRunning = true;
@@ -1465,22 +2041,20 @@ async function loadDemoSession() {
   resetPipelineUI();
 
   try {
-    // Stage 1: AI Speech Recognition (Photos 1–3)
     AIVisualizer.start('transcribe');
     setStepProgress(1, 'active', 20, '00:00–00:24');
     addLog('apireq', 'gemini', '→ Gemini request: gemini-2.5-flash · key 1/1');
-    await sleep(650);
+    await sleep(600);
     setStepProgress(1, 'active', 65, 'detecting voices');
     addLog('success', 'gemini', '← 200 OK from gemini-2.5-flash · key 1/1 (0.7s)');
-    await sleep(550);
+    await sleep(500);
     setStepProgress(1, 'done', 100, `${SAMPLE_SEGMENTS.length} lines`);
     addLog('success', 'gemini', `✓ Sync-aligned ${SAMPLE_SEGMENTS.length}/${SAMPLE_SEGMENTS.length} line(s) in clip at 00:00 to exact speech timing.`);
 
-    // Stage 2: AI Khmer Translation (Photo 4)
     AIVisualizer.start('translate');
     setStepProgress(2, 'active', 10, `0/${SAMPLE_SEGMENTS.length}`);
     addLog('apireq', 'gemini', '→ Gemini request: gemini-2.5-flash · translating to Khmer');
-    await sleep(500);
+    await sleep(450);
 
     state.segments = [];
     for (let i = 0; i < SAMPLE_SEGMENTS.length; i++) {
@@ -1491,12 +2065,11 @@ async function loadDemoSession() {
       const spkTag = seg.speaker === 'Sreymom' ? '♀ Sreymom (ស្រីមុំ)' : '♂ Piseth (ពិសិដ្ឋ)';
       addLog('info', 'gemini', `[${formatMMSS(seg.start)}] ${spkTag}: ${seg.khmer}`);
       renderScriptList();
-      await sleep(140);
+      await sleep(130);
     }
     setStepProgress(2, 'done', 100, `${SAMPLE_SEGMENTS.length} lines`);
     addLog('success', 'gemini', `Timing matched to the original speech: ${SAMPLE_SEGMENTS.length} of ${SAMPLE_SEGMENTS.length} lines ready.`);
 
-    // Stage 3: AI Khmer Voice Synthesis (Photos 5–6)
     await runVoiceSynthesis(state.segments);
     addLog('success', 'voice', '✓ Restored your dubbed video session. Press ▶ Replay or 🎬 Export dubbed video.');
     showToast('Demo 100% complete! Piseth & Sreymom script ready.');
@@ -1510,7 +2083,7 @@ async function loadDemoSession() {
   }
 }
 
-// ---------- Replay Synced Video + Khmer Audio ----------
+// ---------- Replay Synced Video + 3-Channel Audio ----------
 function stopReplay() {
   state.isReplaying = false;
   els.videoPlayer.pause();
@@ -1541,18 +2114,23 @@ async function toggleReplay() {
   els.dubActiveBadge.classList.remove('hidden');
 
   if (state.videoUrl) {
-    els.videoPlayer.volume = state.origVolume / 100;
+    LiveAudioMixer.ensureLiveGraph();
     els.videoPlayer.currentTime = 0;
     try { await els.videoPlayer.play(); } catch {}
     updatePlayOverlayIcon(true);
   }
 
   if (state.dubbedAudioEl) {
+    state.dubbedAudioEl.volume = state.audioMix.aiVoice / 100;
     state.dubbedAudioEl.currentTime = 0;
     try { await state.dubbedAudioEl.play(); } catch {}
   }
 
-  addLog('audio', 'voice', `Replaying Khmer dub (Original audio: ${state.origVolume}%).`);
+  addLog(
+    'audio',
+    'voice',
+    `Replaying mix — AI: ${state.audioMix.aiVoice}%, Character: ${state.audioMix.charVoice}%, Background: ${state.audioMix.bgSound}%.`
+  );
 }
 
 function updatePlayOverlayIcon(playing) {
@@ -1645,7 +2223,113 @@ function handleDownloadAudio() {
   showToast('Downloaded Khmer dubbed audio (.wav)!');
 }
 
-// ---------- Frame-Accurate Browser Video Export ----------
+// ---------- Frame-Accurate Browser Video Export (Includes Blur, Logo, Marquee, Subtitles & 3-Channel Audio) ----------
+function drawCanvasBlurMask(ctx, srcVideo, width, height) {
+  const B = state.blur;
+  if (!B.enabled || B.intensity <= 0) return;
+  const top = Math.min(B.top, 96 - B.bottom);
+  const bottom = Math.min(B.bottom, 96 - top);
+  const left = Math.min(B.left, 96 - B.right);
+  const right = Math.min(B.right, 96 - left);
+
+  const bx = (left / 100) * width;
+  const by = (top / 100) * height;
+  const bw = Math.max(4, ((100 - left - right) / 100) * width);
+  const bh = Math.max(4, ((100 - top - bottom) / 100) * height);
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(bx, by, bw, bh);
+  ctx.clip();
+  ctx.filter = `blur(${Math.round(B.intensity * (width / 340))}px)`;
+  ctx.drawImage(srcVideo, 0, 0, width, height);
+  ctx.restore();
+}
+
+function drawCanvasLogo(ctx, width, height) {
+  const L = state.logo;
+  if (!L.cleanCanvas) return;
+  const drawW = (L.sizePct / 100) * width;
+  const aspect = (L.cleanCanvas.height || 1) / (L.cleanCanvas.width || 1);
+  const drawH = drawW * aspect;
+  const cx = (L.posX / 100) * width;
+  const cy = (L.posY / 100) * height;
+  ctx.save();
+  ctx.drawImage(L.cleanCanvas, cx - drawW / 2, cy - drawH / 2, drawW, drawH);
+  ctx.restore();
+}
+
+function drawCanvasMarquee(ctx, curSec, width, height) {
+  const M = state.marquee;
+  const text = M.text.trim();
+  if (!text) return;
+
+  const scale = width / 340;
+  const fontSize = Math.round(M.size * scale);
+  ctx.save();
+  ctx.font = `700 ${fontSize}px 'Kantumruy Pro', 'Noto Sans Khmer', sans-serif`;
+  ctx.fillStyle = M.color;
+  ctx.shadowColor = 'rgba(0,0,0,0.9)';
+  ctx.shadowBlur = Math.round(6 * scale);
+  ctx.textBaseline = 'top';
+
+  const vel = MarqueeEngine.getVelocityPxPerSec(M.speed, width);
+  const offset = curSec * vel;
+
+  if (M.direction === 'left' || M.direction === 'right') {
+    const cleanLine = text.replace(/\s+/g, ' ');
+    const textW = ctx.measureText(cleanLine).width;
+    const total = width + textW;
+    const y = height * 0.12;
+    let x;
+    if (M.speed === 0) {
+      x = Math.max(12, (width - textW) / 2);
+    } else if (M.direction === 'left') {
+      x = width - (offset % total);
+    } else {
+      x = -textW + (offset % total);
+    }
+    ctx.textAlign = 'left';
+    ctx.fillText(cleanLine, x, y);
+  } else {
+    // Up or Down — word-wrapped full vertical travel
+    const maxW = width * 0.86;
+    const rawParagraphs = text.split('\n');
+    const lines = [];
+    for (const para of rawParagraphs) {
+      const words = para.split(/\s+/);
+      let line = '';
+      for (const w of words) {
+        const test = line ? `${line} ${w}` : w;
+        if (ctx.measureText(test).width > maxW && line) {
+          lines.push(line);
+          line = w;
+        } else {
+          line = test;
+        }
+      }
+      if (line) lines.push(line);
+    }
+    const lineH = fontSize * 1.45;
+    const textH = lines.length * lineH;
+    const total = height + textH;
+    let startY;
+    if (M.speed === 0) {
+      startY = height * 0.45;
+    } else if (M.direction === 'up') {
+      startY = height - (offset % total);
+    } else {
+      startY = -textH + (offset % total);
+    }
+    ctx.textAlign = 'center';
+    lines.forEach((ln, idx) => {
+      ctx.fillText(ln, width / 2, startY + idx * lineH);
+    });
+  }
+
+  ctx.restore();
+}
+
 async function handleExportVideo() {
   if (state.isExporting) return;
   if (!state.videoUrl) {
@@ -1665,7 +2349,7 @@ async function handleExportVideo() {
   els.exportProgressBar.style.width = '2%';
   els.exportProgressText.textContent = 'Preparing...';
 
-  addLog('audio', 'voice', 'Starting local frame-accurate video export...');
+  addLog('audio', 'voice', 'Starting local frame-accurate video export (Blur + Logo + Marquee + 3-Channel Audio)...');
 
   try {
     const srcVideo = document.createElement('video');
@@ -1690,19 +2374,18 @@ async function handleExportVideo() {
     const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     const dest = audioCtx.createMediaStreamDestination();
 
-    const origGain = audioCtx.createGain();
-    origGain.gain.value = state.origVolume / 100;
+    // 3-Channel Audio Mix: Original Character Voice + Original Background Sound
     const vidAudioSrc = audioCtx.createMediaElementSource(srcVideo);
-    vidAudioSrc.connect(origGain);
-    origGain.connect(dest);
+    LiveAudioMixer.buildSplitGraph(audioCtx, vidAudioSrc, dest);
 
+    // 3-Channel Audio Mix: AI Khmer Voice
     const dubBuf = await audioCtx.decodeAudioData(await state.dubbedWavBlob.arrayBuffer());
     const dubSrc = audioCtx.createBufferSource();
     dubSrc.buffer = dubBuf;
-    const dubGain = audioCtx.createGain();
-    dubGain.gain.value = 1.0;
-    dubSrc.connect(dubGain);
-    dubGain.connect(dest);
+    const aiGain = audioCtx.createGain();
+    aiGain.gain.value = state.audioMix.aiVoice / 100;
+    dubSrc.connect(aiGain);
+    aiGain.connect(dest);
 
     const canvasStream = canvas.captureStream(30);
     const combinedStream = new MediaStream([
@@ -1740,17 +2423,25 @@ async function handleExportVideo() {
 
     const drawFrame = () => {
       if (srcVideo.paused || srcVideo.ended) return;
-      ctx.drawImage(srcVideo, 0, 0, width, height);
+      const cur = srcVideo.currentTime;
 
+      // 1. Base video frame
+      ctx.drawImage(srcVideo, 0, 0, width, height);
+      // 2. Blur text mask
+      drawCanvasBlurMask(ctx, srcVideo, width, height);
+      // 3. Scrolling Marquee Text
+      drawCanvasMarquee(ctx, cur, width, height);
+      // 4. Transparent Logo Overlay
+      drawCanvasLogo(ctx, width, height);
+      // 5. Burned-in Khmer Subtitles
       if (state.settings.subBurn) {
-        const cur = srcVideo.currentTime;
         const seg = state.segments.find((s) => cur >= s.start && cur <= s.end + 0.1);
         if (seg && seg.khmer.trim()) {
           drawCanvasSubtitle(ctx, seg.khmer.trim(), width, height);
         }
       }
 
-      const pct = Math.min(99, Math.round((srcVideo.currentTime / duration) * 100));
+      const pct = Math.min(99, Math.round((cur / duration) * 100));
       els.exportProgressBar.style.width = `${pct}%`;
       els.exportProgressText.textContent = `Rendering ${pct}%`;
       requestAnimationFrame(drawFrame);
@@ -1958,10 +2649,10 @@ function handleVideoFile(file) {
 
   els.videoPlaceholder.classList.add('hidden');
   els.videoPlayer.src = state.videoUrl;
-  els.videoPlayer.volume = state.origVolume / 100;
   els.videoPlayer.classList.remove('hidden');
   els.videoPlayOverlay.classList.remove('hidden');
   els.videoHud.classList.remove('hidden');
+  LiveAudioMixer.applyVolumes();
 
   els.videoPlayer.onloadedmetadata = () => {
     state.videoDuration = els.videoPlayer.duration || 0;
@@ -2019,9 +2710,10 @@ function bindEvents() {
   els.videoPlayOverlay.addEventListener('click', () => {
     if (!state.videoUrl) return;
     if (els.videoPlayer.paused) {
-      els.videoPlayer.volume = state.origVolume / 100;
+      LiveAudioMixer.ensureLiveGraph();
       els.videoPlayer.play();
       if (state.dubbedAudioEl) {
+        state.dubbedAudioEl.volume = state.audioMix.aiVoice / 100;
         state.dubbedAudioEl.currentTime = els.videoPlayer.currentTime;
         state.dubbedAudioEl.play().catch(() => {});
       }
@@ -2044,12 +2736,157 @@ function bindEvents() {
     stopReplay();
   });
 
-  // Original Audio Slider
-  els.origAudioSlider.addEventListener('input', (e) => {
-    state.origVolume = Number(e.target.value);
-    els.origAudioValue.textContent = `${state.origVolume}%`;
-    els.origSpeakerIcon.textContent = state.origVolume === 0 ? '🔇' : state.origVolume < 50 ? '🔉' : '🔊';
-    els.videoPlayer.volume = state.origVolume / 100;
+  // 4-Part Studio Toolbox Tab Switching
+  document.querySelectorAll('.toolbox-tab').forEach((tab) => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.toolbox-tab').forEach((tEl) => {
+        tEl.classList.toggle('active', tEl === tab);
+        tEl.setAttribute('aria-selected', String(tEl === tab));
+      });
+      document.querySelectorAll('.toolbox-panel').forEach((p) => {
+        p.classList.toggle('active', p.id === `tool-panel-${tab.dataset.tool}`);
+      });
+    });
+  });
+
+  // --- TOOL 1: Logo Events ---
+  els.logoUploadBox.addEventListener('click', (e) => {
+    if (e.target === els.removeLogoBtn) return;
+    els.logoFileInput.click();
+  });
+  els.logoUploadBox.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      els.logoFileInput.click();
+    }
+  });
+  els.logoFileInput.addEventListener('change', (e) => {
+    if (e.target.files?.[0]) handleLogoFile(e.target.files[0]);
+  });
+  els.removeLogoBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    state.logo.rawImg = null;
+    state.logo.cleanCanvas = null;
+    state.logo.cleanDataUrl = null;
+    state.logo.filename = '';
+    els.logoFileInput.value = '';
+    els.logoUploadTitle.textContent = t('logoPickTitle');
+    updateLogoOverlay();
+  });
+  els.logoSizeSlider.addEventListener('input', (e) => {
+    state.logo.sizePct = Number(e.target.value);
+    els.logoSizeVal.textContent = `${state.logo.sizePct}%`;
+    updateLogoOverlay();
+  });
+  els.logoBgTolSlider.addEventListener('input', (e) => {
+    state.logo.bgTolerance = Number(e.target.value);
+    els.logoBgTolVal.textContent = `${state.logo.bgTolerance}%`;
+    reprocessLogoBg();
+  });
+  els.logoPosXSlider.addEventListener('input', (e) => {
+    state.logo.posX = Number(e.target.value);
+    els.logoPosXVal.textContent = `${state.logo.posX}%`;
+    updateLogoOverlay();
+  });
+  els.logoPosYSlider.addEventListener('input', (e) => {
+    state.logo.posY = Number(e.target.value);
+    els.logoPosYVal.textContent = `${state.logo.posY}%`;
+    updateLogoOverlay();
+  });
+  bindLogoDrag();
+
+  // --- TOOL 2: Blur Mask Events ---
+  const ensureBlurEnabled = () => {
+    if (!state.blur.enabled) {
+      state.blur.enabled = true;
+      els.blurEnableToggle.checked = true;
+    }
+  };
+  els.blurEnableToggle.addEventListener('change', (e) => {
+    state.blur.enabled = e.target.checked;
+    updateBlurOverlay();
+  });
+  els.blurTopSlider.addEventListener('input', (e) => {
+    ensureBlurEnabled();
+    state.blur.top = Number(e.target.value);
+    els.blurTopVal.textContent = `${state.blur.top}%`;
+    updateBlurOverlay();
+  });
+  els.blurBottomSlider.addEventListener('input', (e) => {
+    ensureBlurEnabled();
+    state.blur.bottom = Number(e.target.value);
+    els.blurBottomVal.textContent = `${state.blur.bottom}%`;
+    updateBlurOverlay();
+  });
+  els.blurLeftSlider.addEventListener('input', (e) => {
+    ensureBlurEnabled();
+    state.blur.left = Number(e.target.value);
+    els.blurLeftVal.textContent = `${state.blur.left}%`;
+    updateBlurOverlay();
+  });
+  els.blurRightSlider.addEventListener('input', (e) => {
+    ensureBlurEnabled();
+    state.blur.right = Number(e.target.value);
+    els.blurRightVal.textContent = `${state.blur.right}%`;
+    updateBlurOverlay();
+  });
+  els.blurIntensitySlider.addEventListener('input', (e) => {
+    ensureBlurEnabled();
+    state.blur.intensity = Number(e.target.value);
+    els.blurIntensityVal.textContent = `${state.blur.intensity}px`;
+    updateBlurOverlay();
+  });
+
+  // --- TOOL 3: Scrolling Marquee Events ---
+  els.marqueeTextInput.addEventListener('input', (e) => {
+    state.marquee.text = e.target.value;
+    MarqueeEngine.sync();
+  });
+  document.querySelectorAll('.dir-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.marquee.direction = btn.dataset.dir;
+      document.querySelectorAll('.dir-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      MarqueeEngine.resetPosition();
+      MarqueeEngine.sync();
+    });
+  });
+  els.marqueeSpeedSlider.addEventListener('input', (e) => {
+    state.marquee.speed = Number(e.target.value);
+    els.marqueeSpeedVal.textContent = `${state.marquee.speed}%`;
+    MarqueeEngine.sync();
+  });
+  els.marqueeSizeSlider.addEventListener('input', (e) => {
+    state.marquee.size = Number(e.target.value);
+    els.marqueeSizeVal.textContent = `${state.marquee.size}px`;
+    MarqueeEngine.sync();
+  });
+  els.marqueeColorPicker.addEventListener('input', (e) => {
+    state.marquee.color = e.target.value;
+    MarqueeEngine.sync();
+  });
+  document.querySelectorAll('.marquee-swatch').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.marquee.color = btn.dataset.mcolor;
+      els.marqueeColorPicker.value = btn.dataset.mcolor;
+      MarqueeEngine.sync();
+    });
+  });
+
+  // --- TOOL 4: 3-Channel Audio Mixer Events ---
+  els.aiVoiceVolSlider.addEventListener('input', (e) => {
+    state.audioMix.aiVoice = Number(e.target.value);
+    els.aiVoiceVolVal.textContent = `${state.audioMix.aiVoice}%`;
+    LiveAudioMixer.applyVolumes();
+  });
+  els.charVoiceVolSlider.addEventListener('input', (e) => {
+    state.audioMix.charVoice = Number(e.target.value);
+    els.charVoiceVolVal.textContent = `${state.audioMix.charVoice}%`;
+    LiveAudioMixer.applyVolumes();
+  });
+  els.bgSoundVolSlider.addEventListener('input', (e) => {
+    state.audioMix.bgSound = Number(e.target.value);
+    els.bgSoundVolVal.textContent = `${state.audioMix.bgSound}%`;
+    LiveAudioMixer.applyVolumes();
   });
 
   // Dub Main Button & Mode Dropdown
@@ -2279,7 +3116,7 @@ function bindEvents() {
     applySubtitleOverlayStyles();
     saveSettings();
   });
-  document.querySelectorAll('.color-swatch').forEach((btn) => {
+  document.querySelectorAll('.color-swatch:not(.marquee-swatch)').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.settings.subColor = btn.dataset.color;
       els.subColorPicker.value = btn.dataset.color;

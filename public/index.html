@@ -107,6 +107,14 @@
         </div>
 
         <video id="videoPlayer" class="hidden" playsinline preload="metadata"></video>
+
+        <!-- Live Studio Overlays inside 9:16 Video Frame -->
+        <div class="video-blur-overlay hidden" id="videoBlurOverlay" aria-hidden="true"></div>
+        <img id="videoLogoOverlay" class="video-logo-overlay hidden" alt="Video Logo Overlay" draggable="false" />
+        <div class="video-marquee-layer hidden" id="videoMarqueeLayer" aria-hidden="true">
+          <div class="video-marquee-text" id="videoMarqueeText"></div>
+        </div>
+
         <div class="subtitle-overlay hidden" id="subtitleOverlay"></div>
         <button type="button" class="video-play-btn hidden" id="videoPlayOverlay" aria-label="Play or pause video">
           <svg id="playIconSvg" viewBox="0 0 24 24" width="30" height="30" fill="currentColor">
@@ -121,18 +129,6 @@
           <span id="videoTimeDisplay">00:00 / 00:00</span>
           <span class="hud-badge hidden" id="dubActiveBadge">KHMER DUB ACTIVE</span>
         </div>
-      </div>
-
-      <!-- Original Audio Slider -->
-      <div class="audio-mix-row">
-        <div class="audio-mix-label">
-          <span class="speaker-emoji" id="origSpeakerIcon">🔇</span>
-          <span data-i18n="originalAudio">Original audio</span>
-        </div>
-        <div class="slider-wrap">
-          <input type="range" id="origAudioSlider" min="0" max="100" value="0" aria-label="Original audio volume percentage" />
-        </div>
-        <span class="audio-mix-val" id="origAudioValue">0%</span>
       </div>
 
       <!-- Split Primary CTA: Dub to Khmer | Full Dub -->
@@ -169,6 +165,169 @@
                 <strong>Load Demo Session</strong>
                 <span>Preview full 1→2→3 animation without API key</span>
               </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4-Part Video Studio Toolbox (Logo | Blur | Scrolling Text | Audio Mixer) -->
+        <div class="studio-toolbox" id="studioToolbox">
+          <div class="toolbox-nav" role="tablist" aria-label="Video overlay and audio tools">
+            <button type="button" class="toolbox-tab active" role="tab" aria-selected="true" data-tool="logo" id="toolTabLogo">
+              <span class="tool-ico">🖼️</span>
+              <span data-i18n="toolLogo">ឡូហ្គោ</span>
+            </button>
+            <button type="button" class="toolbox-tab" role="tab" aria-selected="false" data-tool="blur" id="toolTabBlur">
+              <span class="tool-ico">🌫️</span>
+              <span data-i18n="toolBlur">Blur</span>
+            </button>
+            <button type="button" class="toolbox-tab" role="tab" aria-selected="false" data-tool="marquee" id="toolTabMarquee">
+              <span class="tool-ico">📜</span>
+              <span data-i18n="toolMarquee">អក្សររត់</span>
+            </button>
+            <button type="button" class="toolbox-tab" role="tab" aria-selected="false" data-tool="audio" id="toolTabAudio">
+              <span class="tool-ico">🔊</span>
+              <span data-i18n="toolAudio">សំឡេង</span>
+            </button>
+          </div>
+
+          <!-- TOOL 1: Logo Upload + Auto Background Removal + Size & Position -->
+          <div class="toolbox-panel active" id="tool-panel-logo" role="tabpanel">
+            <div class="logo-upload-box" id="logoUploadBox" role="button" tabindex="0">
+              <input type="file" id="logoFileInput" accept="image/*" hidden />
+              <div class="logo-thumb-wrap" id="logoThumbWrap">
+                <img id="logoPreviewThumb" class="hidden" alt="Logo preview" />
+                <span class="logo-thumb-placeholder" id="logoThumbPlaceholder">🖼️</span>
+              </div>
+              <div class="logo-upload-copy">
+                <div class="logo-upload-title" id="logoUploadTitle" data-i18n="logoPickTitle">ជ្រើសរើសរូបភាព Logo (Browser / Photo)</div>
+                <div class="logo-upload-sub" id="logoUploadSub" data-i18n="logoPickSub">លុប Background ដោយស្វ័យប្រវត្តិពេល Upload ចូលវីដេអូ</div>
+              </div>
+              <button type="button" class="mini-btn danger-btn hidden" id="removeLogoBtn" title="Remove logo">×</button>
+            </div>
+
+            <div class="tool-controls-grid">
+              <div class="setting-field">
+                <label for="logoSizeSlider"><span data-i18n="logoSize">ទំហំ Logo (Size)</span>: <strong id="logoSizeVal">24%</strong></label>
+                <input type="range" id="logoSizeSlider" min="8" max="80" value="24" />
+              </div>
+              <div class="setting-field">
+                <label for="logoBgTolSlider"><span data-i18n="logoBgCut">កម្រិតលុប Background</span>: <strong id="logoBgTolVal">45%</strong></label>
+                <input type="range" id="logoBgTolSlider" min="0" max="100" value="45" />
+              </div>
+              <div class="setting-field">
+                <label for="logoPosXSlider"><span data-i18n="posHorizontal">ទីតាំង ឆ្វេង-ស្តាំ (X)</span>: <strong id="logoPosXVal">82%</strong></label>
+                <input type="range" id="logoPosXSlider" min="5" max="95" value="82" />
+              </div>
+              <div class="setting-field">
+                <label for="logoPosYSlider"><span data-i18n="posVertical">ទីតាំង លើ-ក្រោម (Y)</span>: <strong id="logoPosYVal">12%</strong></label>
+                <input type="range" id="logoPosYSlider" min="5" max="95" value="12" />
+              </div>
+            </div>
+          </div>
+
+          <!-- TOOL 2: Blur Text Mask (Top, Bottom, Left, Right + Blur Level) -->
+          <div class="toolbox-panel" id="tool-panel-blur" role="tabpanel">
+            <label class="toggle-row compact-toggle">
+              <div>
+                <strong data-i18n="blurEnableTitle">បើកការបាំងអក្សរក្នុងវីដេអូ (Blur Text Mask)</strong>
+                <span data-i18n="blurEnableSub">បាំងតែផ្ទៃអក្សរដើមក្នុងវីដេអូដោយកំណត់គែមទាំង 4 ទិស</span>
+              </div>
+              <input type="checkbox" id="blurEnableToggle" />
+            </label>
+
+            <div class="tool-controls-grid">
+              <div class="setting-field">
+                <label for="blurTopSlider"><span data-i18n="edgeTop">គែមខាងលើ (Top)</span>: <strong id="blurTopVal">74%</strong></label>
+                <input type="range" id="blurTopSlider" min="0" max="95" value="74" />
+              </div>
+              <div class="setting-field">
+                <label for="blurBottomSlider"><span data-i18n="edgeBottom">គែមខាងក្រោម (Bottom)</span>: <strong id="blurBottomVal">10%</strong></label>
+                <input type="range" id="blurBottomSlider" min="0" max="95" value="10" />
+              </div>
+              <div class="setting-field">
+                <label for="blurLeftSlider"><span data-i18n="edgeLeft">គែមខាងឆ្វេង (Left)</span>: <strong id="blurLeftVal">6%</strong></label>
+                <input type="range" id="blurLeftSlider" min="0" max="90" value="6" />
+              </div>
+              <div class="setting-field">
+                <label for="blurRightSlider"><span data-i18n="edgeRight">គែមខាងស្តាំ (Right)</span>: <strong id="blurRightVal">6%</strong></label>
+                <input type="range" id="blurRightSlider" min="0" max="90" value="6" />
+              </div>
+            </div>
+
+            <div class="setting-field" style="margin-top: 10px;">
+              <label for="blurIntensitySlider"><span data-i18n="blurLevel">កម្រិត Blur</span>: <strong id="blurIntensityVal">14px</strong></label>
+              <input type="range" id="blurIntensitySlider" min="0" max="40" value="14" />
+            </div>
+          </div>
+
+          <!-- TOOL 3: Scrolling / Marquee Text (Input + Up/Down/Left/Right + Speed 0-100%) -->
+          <div class="toolbox-panel" id="tool-panel-marquee" role="tabpanel">
+            <div class="setting-field">
+              <label for="marqueeTextInput" data-i18n="marqueeInputLabel">សរសេរអក្សររត់លើវីដេអូ</label>
+              <textarea
+                id="marqueeTextInput"
+                class="marquee-textarea khmer-text"
+                rows="2"
+                placeholder="វាយអក្សរដែលចង់ឱ្យរត់លើវីដេអូនៅទីនេះ... (ឧ. សូមស្វាគមន៍មកកាន់ LK Doubbering)"
+              ></textarea>
+            </div>
+
+            <div class="direction-grid" role="group" aria-label="Scrolling text direction">
+              <button type="button" class="dir-btn active" data-dir="up" id="dirUpBtn">⬆️ <span data-i18n="dirUp">ឡើងលើ</span></button>
+              <button type="button" class="dir-btn" data-dir="down" id="dirDownBtn">⬇️ <span data-i18n="dirDown">ចុះក្រោម</span></button>
+              <button type="button" class="dir-btn" data-dir="left" id="dirLeftBtn">⬅️ <span data-i18n="dirLeft">ទៅឆ្វេង</span></button>
+              <button type="button" class="dir-btn" data-dir="right" id="dirRightBtn">➡️ <span data-i18n="dirRight">ទៅស្តាំ</span></button>
+            </div>
+
+            <div class="tool-controls-grid" style="margin-top: 12px;">
+              <div class="setting-field">
+                <label for="marqueeSpeedSlider"><span data-i18n="marqueeSpeed">ល្បឿនអក្សររត់ (Speed)</span>: <strong id="marqueeSpeedVal">40%</strong></label>
+                <input type="range" id="marqueeSpeedSlider" min="0" max="100" value="40" />
+              </div>
+              <div class="setting-field">
+                <label for="marqueeSizeSlider"><span data-i18n="marqueeSize">ទំហំអក្សរ</span>: <strong id="marqueeSizeVal">20px</strong></label>
+                <input type="range" id="marqueeSizeSlider" min="12" max="44" value="20" />
+              </div>
+            </div>
+
+            <div class="marquee-style-row">
+              <label for="marqueeColorPicker" data-i18n="marqueeColor">ពណ៌អក្សរ</label>
+              <div class="color-picker-row">
+                <input type="color" id="marqueeColorPicker" value="#fde047" />
+                <button type="button" class="color-swatch marquee-swatch" data-mcolor="#ffffff" style="background:#ffffff" title="White"></button>
+                <button type="button" class="color-swatch marquee-swatch" data-mcolor="#fde047" style="background:#fde047" title="Yellow"></button>
+                <button type="button" class="color-swatch marquee-swatch" data-mcolor="#38bdf8" style="background:#38bdf8" title="Cyan"></button>
+                <button type="button" class="color-swatch marquee-swatch" data-mcolor="#f472b6" style="background:#f472b6" title="Pink"></button>
+              </div>
+            </div>
+          </div>
+
+          <!-- TOOL 4: 3-Channel Audio Mixer (AI Voice | Character Voice | Background Sound) -->
+          <div class="toolbox-panel" id="tool-panel-audio" role="tabpanel">
+            <div class="audio-channel-list">
+              <div class="audio-channel-card">
+                <div class="audio-channel-top">
+                  <span class="audio-channel-name">🎙️ <span data-i18n="audioAiVoice">សំឡេង AI</span></span>
+                  <strong class="audio-channel-pct" id="aiVoiceVolVal">100%</strong>
+                </div>
+                <input type="range" id="aiVoiceVolSlider" min="0" max="100" value="100" aria-label="AI Voice volume" />
+              </div>
+
+              <div class="audio-channel-card">
+                <div class="audio-channel-top">
+                  <span class="audio-channel-name">🗣️ <span data-i18n="audioCharVoice">សំឡេងតួអង្គនៅក្នុងវីដេអូ</span></span>
+                  <strong class="audio-channel-pct" id="charVoiceVolVal">0%</strong>
+                </div>
+                <input type="range" id="charVoiceVolSlider" min="0" max="100" value="0" aria-label="Original video character voice volume" />
+              </div>
+
+              <div class="audio-channel-card">
+                <div class="audio-channel-top">
+                  <span class="audio-channel-name">🎵 <span data-i18n="audioBgSound">សំឡេងផ្ទៃខាងក្រោយនៅក្នុងវីដេអូ</span></span>
+                  <strong class="audio-channel-pct" id="bgSoundVolVal">25%</strong>
+                </div>
+                <input type="range" id="bgSoundVolSlider" min="0" max="100" value="25" aria-label="Original video background sound volume" />
+              </div>
             </div>
           </div>
         </div>

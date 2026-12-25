@@ -2096,6 +2096,328 @@ input[type="range"]::-webkit-slider-thumb:hover {
   to { opacity: 1; transform: translateY(0); }
 }
 
+/* =========================================================
+   9:16 Video Live Overlays (Logo, Blur Mask, Marquee Text)
+   ========================================================= */
+.video-blur-overlay {
+  position: absolute;
+  z-index: 4;
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.12);
+  border: 1px dashed rgba(56, 189, 248, 0.65);
+  pointer-events: none;
+  transition: border-color 0.2s ease;
+}
+
+.video-stage.is-playing .video-blur-overlay {
+  border-color: transparent;
+}
+
+.video-logo-overlay {
+  position: absolute;
+  z-index: 6;
+  transform: translate(-50%, -50%);
+  object-fit: contain;
+  user-select: none;
+  cursor: grab;
+  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.45));
+  touch-action: none;
+}
+
+.video-logo-overlay:active {
+  cursor: grabbing;
+}
+
+.video-marquee-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.video-marquee-text {
+  position: absolute;
+  font-family: var(--font-khmer);
+  font-weight: 700;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  text-align: center;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.92), 0 0 12px rgba(0, 0, 0, 0.7);
+  will-change: transform;
+}
+
+.video-play-btn {
+  z-index: 8;
+}
+
+.subtitle-overlay {
+  z-index: 7;
+}
+
+.video-hud {
+  z-index: 9;
+}
+
+/* =========================================================
+   4-Part Video Studio Toolbox (Logo | Blur | Marquee | Audio)
+   ========================================================= */
+.studio-toolbox {
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--bg-card-inner);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.toolbox-nav {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+}
+
+.toolbox-tab {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 9px 6px;
+  border-radius: 10px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.toolbox-tab .tool-ico {
+  font-size: 16px;
+  line-height: 1;
+}
+
+.toolbox-tab.active {
+  background: linear-gradient(135deg, #8b5cf6 0%, #38bdf8 100%);
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(139, 92, 246, 0.35);
+}
+
+.toolbox-tab:hover:not(.active) {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.toolbox-panel {
+  display: none;
+}
+
+.toolbox-panel.active {
+  display: block;
+  animation: toastIn 0.18s ease;
+}
+
+/* Tool 1: Logo Upload Box */
+.logo-upload-box {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1.5px dashed rgba(148, 163, 184, 0.32);
+  background: var(--bg-input);
+  cursor: pointer;
+  margin-bottom: 14px;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.logo-upload-box:hover {
+  border-color: rgba(168, 85, 247, 0.65);
+  background: var(--bg-hover);
+}
+
+.logo-thumb-wrap {
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background-image:
+    linear-gradient(45deg, rgba(148, 163, 184, 0.16) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(148, 163, 184, 0.16) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(148, 163, 184, 0.16) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(148, 163, 184, 0.16) 75%);
+  background-size: 12px 12px;
+  background-position: 0 0, 0 6px, 6px -6px, -6px 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.logo-thumb-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.logo-thumb-placeholder {
+  font-size: 22px;
+}
+
+.logo-upload-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.logo-upload-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.logo-upload-sub {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+.tool-controls-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 480px) {
+  .tool-controls-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.compact-toggle {
+  margin-bottom: 12px;
+}
+
+/* Tool 3: Marquee Text & 4 Direction Buttons */
+.marquee-textarea {
+  width: 100%;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 12px;
+  color: var(--text-primary);
+  font-family: var(--font-khmer);
+  font-size: 14px;
+  line-height: 1.6;
+  resize: vertical;
+  outline: none;
+}
+
+.marquee-textarea:focus {
+  border-color: rgba(168, 85, 247, 0.65);
+}
+
+.direction-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 10px;
+}
+
+@media (max-width: 480px) {
+  .direction-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.dir-btn {
+  border: 1px solid var(--border);
+  background: var(--bg-input);
+  color: var(--text-secondary);
+  border-radius: 10px;
+  padding: 9px 8px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  transition: all 0.16s ease;
+}
+
+.dir-btn.active {
+  background: rgba(139, 92, 246, 0.2);
+  border-color: rgba(168, 85, 247, 0.7);
+  color: var(--text-primary);
+  box-shadow: 0 0 12px rgba(139, 92, 246, 0.25);
+}
+
+.dir-btn:hover:not(.active) {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.marquee-style-row {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.marquee-style-row label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+/* Tool 4: 3-Channel Audio Mixer */
+.audio-channel-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.audio-channel-card {
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 11px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.audio-channel-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.audio-channel-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.audio-channel-pct {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: #38bdf8;
+  font-variant-numeric: tabular-nums;
+}
+
 /* Custom Scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
