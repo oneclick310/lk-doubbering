@@ -2,9 +2,10 @@ import http from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import ttsHandler from './api/tts.js';
+import ttsHandler from '../api/tts.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const PUBLIC_DIR = path.resolve(__dirname, '../public');
 const PORT = Number(process.env.PORT || 3000);
 
 const MIME_TYPES = {
@@ -33,11 +34,11 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  let filePath = url.pathname === '/' ? '/index.html' : url.pathname;
+  const filePath = url.pathname === '/' ? '/index.html' : url.pathname;
   const safePath = path.normalize(filePath).replace(/^(\.\.[/\\])+/, '');
-  const fullPath = path.join(__dirname, safePath);
+  const fullPath = path.join(PUBLIC_DIR, safePath);
 
-  if (!fullPath.startsWith(__dirname)) {
+  if (!fullPath.startsWith(PUBLIC_DIR)) {
     res.writeHead(403);
     res.end('Forbidden');
     return;
