@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>LK Doubbering — AI Khmer Video Dubbing Studio</title>
-  <meta name="description" content="LK Doubbering: កម្មវិធីបញ្ចូលសំឡេងខ្មែរ AI (Piseth & Sreymom) 100% ក្នុង Browser ដោយឥតគិតថ្លៃ។" />
+  <meta name="description" content="LK Doubbering: កម្មវិធីបញ្ចូលសំឡេងខ្មែរ AI (Piseth & Sreymom / Kiri TTS) 100% ក្នុង Browser ដោយឥតគិតថ្លៃ។" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Kantumruy+Pro:wght@400;500;600;700&family=Noto+Sans+Khmer:wght@400;500;600;700&family=Battambang:wght@400;700&display=swap" rel="stylesheet" />
@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <!-- Slim Top Bar: Brand (Left) | AI Dub CTA + Lang + Theme (Right) -->
+  <!-- Clean Top Bar: Logo + Brand (Left) | EN/ខ្មែរ + Night🌙/Light☀️ (Right) -->
   <header class="topbar" id="topbar">
     <div class="topbar-inner">
       <a href="#top" class="brand" id="brandLink" aria-label="LK Doubbering Home">
@@ -45,61 +45,25 @@
         </div>
       </a>
 
-      <div class="header-right">
-        <!-- Compact Primary AI Dub Split Button -->
-        <div class="dub-split-mini" id="dubSplitBtn">
-          <button type="button" class="dub-main-mini" id="dubMainBtn">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z" />
-            </svg>
-            <span id="dubMainBtnText" data-i18n="dubToKhmer">បកប្រែជាខ្មែរ</span>
-          </button>
-          <div class="dub-mode-wrap">
-            <button type="button" class="dub-mode-mini" id="dubModeBtn" aria-haspopup="listbox" aria-expanded="false" title="Mode">
-              <span id="dubModeLabel" class="sr-only-sm">Full Dub</span>
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="6 9 12 15 18 9" />
-              </svg>
-            </button>
-            <div class="mode-dropdown hidden" id="modeDropdown" role="listbox">
-              <button type="button" class="mode-option active" data-mode="full">
-                <strong>Full Dub</strong>
-                <span>Transcribe → Translate → Khmer Voice</span>
-              </button>
-              <button type="button" class="mode-option" data-mode="script">
-                <strong>Script Only</strong>
-                <span>Transcribe &amp; translate to Khmer script</span>
-              </button>
-              <button type="button" class="mode-option" data-mode="voice">
-                <strong>Voice Only</strong>
-                <span>Re-synthesize existing Khmer script</span>
-              </button>
-              <button type="button" class="mode-option" data-mode="demo">
-                <strong>Load Demo Session</strong>
-                <span>សាកល្បងគំរូដោយមិនបាច់មាន API Key</span>
-              </button>
-            </div>
-          </div>
+      <div class="header-controls">
+        <div class="seg-pill" role="group" aria-label="Language switch">
+          <button type="button" class="seg-btn" id="langEnBtn" data-lang="en">EN</button>
+          <button type="button" class="seg-btn khmer-text active" id="langKmBtn" data-lang="km">ខ្មែរ</button>
         </div>
-
-        <div class="header-controls">
-          <div class="seg-pill" role="group" aria-label="Language switch">
-            <button type="button" class="seg-btn" id="langEnBtn" data-lang="en">EN</button>
-            <button type="button" class="seg-btn khmer-text active" id="langKmBtn" data-lang="km">ខ្មែរ</button>
-          </div>
-          <div class="seg-pill theme-pill" role="group" aria-label="Theme switch">
-            <button type="button" class="seg-btn active" id="themeDarkBtn" data-theme-pick="dark" title="Night mode 🌙" aria-label="Night mode">🌙</button>
-            <button type="button" class="seg-btn" id="themeLightBtn" data-theme-pick="light" title="Light mode ☀️" aria-label="Light mode">☀️</button>
-          </div>
+        <div class="seg-pill theme-pill" role="group" aria-label="Theme switch">
+          <button type="button" class="seg-btn active" id="themeDarkBtn" data-theme-pick="dark" title="Night mode 🌙" aria-label="Night mode">🌙</button>
+          <button type="button" class="seg-btn" id="themeLightBtn" data-theme-pick="light" title="Light mode ☀️" aria-label="Light mode">☀️</button>
         </div>
       </div>
     </div>
   </header>
 
   <!-- ORDERED STUDIO WORKSPACE:
-       1. កន្លែងមើលវីដេអូ (Video Preview + Clean Play Button Only)
-       2. តួអង្គ | ប្តូរអក្សរ | សំឡេង | នាំចេញ (Photo 1 — directly under Video)
-       3. តារាងអក្សររត់ និងពាក្យសន្ទនា (Directly under Photo 1) -->
+       1. កន្លែងមើលវីដេអូ (Video Preview + Play Button)
+       2. ប៊ូតុង «✨ បកប្រែជាខ្មែរ» (Moved directly below Video box per Photo 2)
+       3. តួអង្គ | ប្តូរអក្សរ | សំឡេង | នាំចេញ (Voice Cards with Preview Play buttons per Photo 4)
+       4. តារាងអក្សររត់ និងពាក្យសន្ទនា (Clean empty state without extra buttons per Photo 3)
+       5. 🔑 Google Gemini API Key & ការកំណត់ AI (Standalone panel at the very bottom per Photo 1) -->
   <main class="studio-workspace" id="top">
     <input type="file" id="videoInput" accept="video/mp4,video/quicktime,video/webm,video/*" hidden />
 
@@ -141,7 +105,7 @@
         <span class="hud-badge hidden" id="dubActiveBadge">KHMER DUB</span>
       </div>
 
-      <!-- Clean Player Controls: Timeline + Play Button ONLY (Volume/Mute/Blur/Text buttons removed per Photo 2) -->
+      <!-- Clean Player Controls: Timeline + Play Button ONLY -->
       <div class="player-controls">
         <div class="player-time-row">
           <span id="playerCurTime">00:00</span>
@@ -165,8 +129,47 @@
     </section>
 
     <!-- ================================================================ -->
-    <!-- SECTION 2 (Directly Below Video): 4-Tab Studio Controls (Photo 1) -->
-    <!-- តួអង្គ | ប្តូរអក្សរ | សំឡេង | នាំចេញ                              -->
+    <!-- PRIMARY ACTION BAR (Directly Under Video Box per Photo 2)        -->
+    <!-- ================================================================ -->
+    <div class="dub-action-bar" id="dubActionBar">
+      <div class="dub-split-full" id="dubSplitBtn">
+        <button type="button" class="dub-main-full" id="dubMainBtn">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z" />
+          </svg>
+          <span id="dubMainBtnText" data-i18n="dubToKhmer">បកប្រែជាខ្មែរ</span>
+        </button>
+        <div class="dub-mode-wrap">
+          <button type="button" class="dub-mode-full" id="dubModeBtn" aria-haspopup="listbox" aria-expanded="false" title="Mode">
+            <span id="dubModeLabel">Full Dub</span>
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
+          </button>
+          <div class="mode-dropdown hidden" id="modeDropdown" role="listbox">
+            <button type="button" class="mode-option active" data-mode="full">
+              <strong>Full Dub</strong>
+              <span>Transcribe → Translate → Khmer Voice</span>
+            </button>
+            <button type="button" class="mode-option" data-mode="script">
+              <strong>Script Only</strong>
+              <span>Transcribe &amp; translate to Khmer script</span>
+            </button>
+            <button type="button" class="mode-option" data-mode="voice">
+              <strong>Voice Only</strong>
+              <span>Re-synthesize existing Khmer script</span>
+            </button>
+            <button type="button" class="mode-option" data-mode="demo">
+              <strong>Load Demo Session</strong>
+              <span>សាកល្បងគំរូដោយមិនបាច់មាន API Key</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================================================================ -->
+    <!-- SECTION 2: 4-Tab Studio Controls (តួអង្គ | ប្តូរអក្សរ | សំឡេង | នាំចេញ) -->
     <!-- ================================================================ -->
     <aside class="studio-panel panel-inspector" id="inspectorPanel">
       <div class="inspector-tabs" role="tablist" aria-label="Studio settings">
@@ -177,34 +180,52 @@
       </div>
 
       <div class="inspector-body">
-        <!-- TAB 1: តួអង្គ (Character Voice Selection — Exact Photo 1) -->
+        <!-- TAB 1: តួអង្គ (Voice Cards + Sample Preview Play Buttons per Photo 4) -->
         <div class="tab-panel active" id="tab-voice" role="tabpanel">
-          <div class="inspector-section-label" data-i18n="selectAiVoiceLabel">ជ្រើសរើសសំឡេងតួអង្គ AI (Edge-TTS ខ្មែរ)</div>
+          <div class="inspector-section-label" data-i18n="selectAiVoiceLabel">ជ្រើសរើសសំឡេងតួអង្គ AI (Edge-TTS ខ្មែរ / Kiri TTS)</div>
 
           <div class="voice-card-list" id="voiceCardList">
-            <button type="button" class="voice-card" data-voice-pick="Piseth" id="voiceCardPiseth">
+            <div class="voice-card" role="button" tabindex="0" data-voice-pick="Piseth" id="voiceCardPiseth">
               <div class="voice-card-info">
                 <div class="voice-card-name">Piseth</div>
                 <div class="voice-card-meta">ប្រុស · km-KH-PisethNeural</div>
               </div>
-              <span class="voice-card-badge" id="voiceBadgePiseth" data-i18n="voiceSelect">ជ្រើសរើស</span>
-            </button>
+              <div class="voice-card-actions">
+                <button type="button" class="voice-preview-btn" data-preview-voice="Piseth" id="previewPisethBtn" title="ស្តាប់សំឡេង Piseth (ប្រុស)">
+                  <span class="vp-ico">▶</span>
+                  <span data-i18n="voiceListenBtn">ស្តាប់</span>
+                </button>
+                <span class="voice-card-badge" id="voiceBadgePiseth" data-i18n="voiceSelect">ជ្រើសរើស</span>
+              </div>
+            </div>
 
-            <button type="button" class="voice-card" data-voice-pick="Sreymom" id="voiceCardSreymom">
+            <div class="voice-card" role="button" tabindex="0" data-voice-pick="Sreymom" id="voiceCardSreymom">
               <div class="voice-card-info">
                 <div class="voice-card-name">Sreymom</div>
                 <div class="voice-card-meta">ស្រី · km-KH-SreymomNeural</div>
               </div>
-              <span class="voice-card-badge" id="voiceBadgeSreymom" data-i18n="voiceSelect">ជ្រើសរើស</span>
-            </button>
+              <div class="voice-card-actions">
+                <button type="button" class="voice-preview-btn" data-preview-voice="Sreymom" id="previewSreymomBtn" title="ស្តាប់សំឡេង Sreymom (ស្រី)">
+                  <span class="vp-ico">▶</span>
+                  <span data-i18n="voiceListenBtn">ស្តាប់</span>
+                </button>
+                <span class="voice-card-badge" id="voiceBadgeSreymom" data-i18n="voiceSelect">ជ្រើសរើស</span>
+              </div>
+            </div>
 
-            <button type="button" class="voice-card active" data-voice-pick="auto" id="voiceCardAuto">
+            <div class="voice-card active" role="button" tabindex="0" data-voice-pick="auto" id="voiceCardAuto">
               <div class="voice-card-info">
                 <div class="voice-card-name">Auto (ប្រុស / ស្រី)</div>
                 <div class="voice-card-meta">ស្វ័យប្រវត្តិ · Piseth &amp; Sreymom</div>
               </div>
-              <span class="voice-card-badge" id="voiceBadgeAuto" data-i18n="voiceInUse">កំពុងប្រើ</span>
-            </button>
+              <div class="voice-card-actions">
+                <button type="button" class="voice-preview-btn" data-preview-voice="auto" id="previewAutoBtn" title="ស្តាប់សំឡេង Auto (ប្រុស + ស្រី)">
+                  <span class="vp-ico">▶</span>
+                  <span data-i18n="voiceListenBtn">ស្តាប់</span>
+                </button>
+                <span class="voice-card-badge" id="voiceBadgeAuto" data-i18n="voiceInUse">កំពុងប្រើ</span>
+              </div>
+            </div>
           </div>
 
           <!-- Hidden select kept synced for state compatibility -->
@@ -213,64 +234,6 @@
             <option value="Sreymom">Sreymom</option>
             <option value="auto" selected>auto</option>
           </select>
-
-          <!-- Collapsible Gemini API Keys & AI Engine Configuration -->
-          <details class="inspector-details" id="apiConfigDetails">
-            <summary class="inspector-summary">
-              <span>🔑 <span data-i18n="apiSettingsSummary">Google Gemini API Key &amp; ការកំណត់ AI</span></span>
-            </summary>
-
-            <div class="inspector-details-body">
-              <div class="provider-header">
-                <label class="provider-check">
-                  <input type="checkbox" id="geminiEnabled" checked />
-                  <span>Gemini AI</span>
-                </label>
-                <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="free-key-link" data-i18n="getFreeKey">យក Key ហ្វ្រី ↗</a>
-              </div>
-
-              <div class="api-keys-list" id="apiKeysList"></div>
-
-              <div class="keys-toolbar">
-                <button type="button" class="tool-btn" id="addKeyBtn" data-i18n="addKey">+ បន្ថែម Key</button>
-                <button type="button" class="tool-btn" id="toggleKeysVisBtn">👁 Show</button>
-                <button type="button" class="tool-btn" id="checkKeysBtn" data-i18n="checkKeys">✓ ពិនិត្យ</button>
-                <span class="keys-count" id="keysCountLabel">1 key</span>
-              </div>
-
-              <div class="setting-field">
-                <label for="voiceEngineSelect" data-i18n="voiceEngineLabel">ប្រព័ន្ធសំឡេងខ្មែរ (Free)</label>
-                <select id="voiceEngineSelect">
-                  <option value="auto" selected>Auto (Edge Neural → Khmer TTS → Gemini)</option>
-                  <option value="edge">Microsoft Edge Neural (Khmer)</option>
-                  <option value="gemini">Google Gemini Native TTS</option>
-                  <option value="browser">Browser SpeechSynthesis</option>
-                </select>
-              </div>
-
-              <div class="setting-field">
-                <label for="translationToneSelect" data-i18n="translationStyleLabel">រចនាប័ទ្មបកប្រែភាសាខ្មែរ</label>
-                <select id="translationToneSelect">
-                  <option value="natural" selected>Natural Spoken Khmer (Movie / Drama)</option>
-                  <option value="casual">Casual Everyday Khmer (Reels / TikTok)</option>
-                  <option value="formal">Formal Khmer (Documentary / News)</option>
-                </select>
-              </div>
-
-              <div class="models-section">
-                <div class="models-header">
-                  <span class="models-label">MODELS</span>
-                  <button type="button" class="tool-btn" id="loadModelsBtn" data-i18n="loadModels">↻ ទាញយក</button>
-                </div>
-                <textarea id="modelsTextarea" class="models-textarea" rows="4" spellcheck="false" aria-label="Gemini models">gemini-2.5-flash
-gemini-2.5-flash-lite
-gemini-2.0-flash
-gemini-2.0-flash-lite
-gemini-flash-latest
-gemini-flash-lite-latest</textarea>
-              </div>
-            </div>
-          </details>
         </div>
 
         <!-- TAB 2: ប្តូរអក្សរ (Blur, Scrolling Text, Logo, Custom SRT & Subtitle Style) -->
@@ -603,7 +566,7 @@ gemini-flash-lite-latest</textarea>
     </aside>
 
     <!-- ================================================================ -->
-    <!-- SECTION 3 (Directly Below Photo 1): តារាងអក្សររត់ និងពាក្យសន្ទនា   -->
+    <!-- SECTION 3: តារាងអក្សររត់ និងពាក្យសន្ទនា (Clean Empty State per Photo 3) -->
     <!-- ================================================================ -->
     <section class="studio-panel panel-script" id="scriptCard">
       <div class="panel-header">
@@ -648,7 +611,7 @@ gemini-flash-lite-latest</textarea>
         </button>
       </div>
 
-      <!-- Script Panel Body: Empty State OR Editable Dialogue Rows -->
+      <!-- Script Panel Body: Clean Empty State (Photo 3 buttons removed!) OR Editable Dialogue Rows -->
       <div class="script-panel-body">
         <div class="script-empty" id="scriptEmpty">
           <button type="button" class="empty-plus-box" id="emptyStartBtn" aria-label="Start AI Khmer Dubbing">+</button>
@@ -656,14 +619,90 @@ gemini-flash-lite-latest</textarea>
           <p class="empty-guide" data-i18n="emptyGuide">
             ១. Upload វីដេអូ → ២. ចុច «បកប្រែជាខ្មែរ» (ស្តាប់សំឡេងតួអង្គដើមដោយមិនរំខានបទចម្រៀង) → ៣. កែសម្រួល និង Export MP4
           </p>
-          <div class="empty-cta-row">
-            <button type="button" class="empty-dub-btn" id="emptyDubBtn" data-i18n="emptyDubCta">✨ បកប្រែជាខ្មែរ</button>
-            <button type="button" class="empty-demo-btn" id="quickDemoBtn" data-i18n="emptyDemoCta">✦ សាកល្បងគំរូ (Demo)</button>
-          </div>
         </div>
 
         <div class="script-list" id="scriptList"></div>
       </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- SECTION 4 (VERY BOTTOM — Moved out of Voice Tab per Photo 1):    -->
+    <!-- 🔑 Google Gemini API Key, Kiri TTS & AI Settings Standalone Card  -->
+    <!-- ================================================================ -->
+    <section class="studio-panel panel-api" id="apiSettingsCard">
+      <details class="api-card-details" id="apiConfigDetails">
+        <summary class="api-card-summary">
+          <span class="api-card-title">🔑 <span data-i18n="apiSettingsSummary">Google Gemini API Key &amp; ការកំណត់ AI</span></span>
+        </summary>
+
+        <div class="api-card-body">
+          <div class="provider-header">
+            <label class="provider-check">
+              <input type="checkbox" id="geminiEnabled" checked />
+              <span>Gemini AI</span>
+            </label>
+            <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="free-key-link" data-i18n="getFreeKey">យក Key ហ្វ្រី ↗</a>
+          </div>
+
+          <div class="api-keys-list" id="apiKeysList"></div>
+
+          <div class="keys-toolbar">
+            <button type="button" class="tool-btn" id="addKeyBtn" data-i18n="addKey">+ បន្ថែម Key</button>
+            <button type="button" class="tool-btn" id="toggleKeysVisBtn">👁 Show</button>
+            <button type="button" class="tool-btn" id="checkKeysBtn" data-i18n="checkKeys">✓ ពិនិត្យ</button>
+            <span class="keys-count" id="keysCountLabel">1 key</span>
+          </div>
+
+          <!-- Optional Kiri TTS API Key (https://kiritts.com) -->
+          <div class="kiri-key-box">
+            <div class="provider-header">
+              <label for="kiriApiKeyInput" class="kiri-label">🎙️ <span data-i18n="kiriKeyLabel">Kiri TTS API Key (ជាជម្រើស · kiritts.com)</span></label>
+              <a href="https://kiritts.com/?locale=km" target="_blank" rel="noopener noreferrer" class="free-key-link">kiritts.com ↗</a>
+            </div>
+            <input
+              type="password"
+              id="kiriApiKeyInput"
+              class="api-key-input"
+              placeholder="kiri_... (សំឡេងខ្មែរធម្មជាតិ Chanda ប្រុស / Maly ស្រី)"
+              autocomplete="off"
+              spellcheck="false"
+            />
+          </div>
+
+          <div class="setting-field">
+            <label for="voiceEngineSelect" data-i18n="voiceEngineLabel">ប្រព័ន្ធសំឡេងខ្មែរ (Free / Kiri TTS)</label>
+            <select id="voiceEngineSelect">
+              <option value="auto" selected>Auto (Edge Neural Piseth/Sreymom → Kiri → Gemini)</option>
+              <option value="edge">Microsoft Edge Neural (km-KH-PisethNeural / SreymomNeural)</option>
+              <option value="kiri">Kiri TTS (kiritts.com · Chanda ប្រុស / Maly ស្រី)</option>
+              <option value="gemini">Google Gemini Native TTS</option>
+              <option value="browser">Browser SpeechSynthesis</option>
+            </select>
+          </div>
+
+          <div class="setting-field">
+            <label for="translationToneSelect" data-i18n="translationStyleLabel">រចនាប័ទ្មបកប្រែភាសាខ្មែរ</label>
+            <select id="translationToneSelect">
+              <option value="natural" selected>Natural Spoken Khmer (Movie / Drama)</option>
+              <option value="casual">Casual Everyday Khmer (Reels / TikTok)</option>
+              <option value="formal">Formal Khmer (Documentary / News)</option>
+            </select>
+          </div>
+
+          <div class="models-section">
+            <div class="models-header">
+              <span class="models-label">MODELS</span>
+              <button type="button" class="tool-btn" id="loadModelsBtn" data-i18n="loadModels">↻ ទាញយក</button>
+            </div>
+            <textarea id="modelsTextarea" class="models-textarea" rows="4" spellcheck="false" aria-label="Gemini models">gemini-2.5-flash
+gemini-2.5-flash-lite
+gemini-2.0-flash
+gemini-2.0-flash-lite
+gemini-flash-latest
+gemini-flash-lite-latest</textarea>
+          </div>
+        </div>
+      </details>
     </section>
   </main>
 

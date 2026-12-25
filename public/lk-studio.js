@@ -37,10 +37,12 @@ const I18N = {
     tabText: 'Text',
     tabAudio: 'Audio',
     tabExport: 'Export',
-    selectAiVoiceLabel: 'Select AI Character Voice (Edge-TTS Khmer)',
+    selectAiVoiceLabel: 'Select AI Character Voice (Edge-TTS Khmer / Kiri TTS)',
+    voiceListenBtn: 'Listen',
     voiceInUse: 'Active',
     voiceSelect: 'Select',
     apiSettingsSummary: 'Google Gemini API Key & AI Settings',
+    kiriKeyLabel: 'Kiri TTS API Key (Optional · kiritts.com)',
     audioMixerTitle: '3-Channel Audio Mixer',
     exportSectionLabel: 'Export Video & Files',
     exportQualityLabel: 'Select Video Quality',
@@ -87,7 +89,7 @@ const I18N = {
     addKey: '+ Add key',
     checkKeys: '✓ Check',
     loadModels: '↻ Load',
-    voiceEngineLabel: 'Khmer Voice Engine (Free)',
+    voiceEngineLabel: 'Khmer Voice Engine (Free / Kiri TTS)',
     translationStyleLabel: 'Khmer Translation Style',
     clearSession: '🗑 Clear Saved Session',
     customSrtHeading: 'CUSTOM SRT SUBTITLES (OPTIONAL)',
@@ -109,16 +111,16 @@ const I18N = {
     addLine: '+ បន្ថែមបន្ទាត់ថ្មី',
     emptyHeading: 'ចាប់ផ្ដើមបញ្ចូលសំឡេងខ្មែរ AI',
     emptyGuide: '១. Upload វីដេអូ → ២. ចុច «បកប្រែជាខ្មែរ» (ស្តាប់សំឡេងតួអង្គដើមដោយមិនរំខានបទចម្រៀង) → ៣. កែសម្រួល និង Export MP4',
-    emptyDubCta: '✨ បកប្រែជាខ្មែរ',
-    emptyDemoCta: '✦ សាកល្បងគំរូ (Demo)',
     tabCharacter: 'តួអង្គ',
     tabText: 'ប្តូរអក្សរ',
     tabAudio: 'សំឡេង',
     tabExport: 'នាំចេញ',
-    selectAiVoiceLabel: 'ជ្រើសរើសសំឡេងតួអង្គ AI (Edge-TTS ខ្មែរ)',
+    selectAiVoiceLabel: 'ជ្រើសរើសសំឡេងតួអង្គ AI (Edge-TTS ខ្មែរ / Kiri TTS)',
+    voiceListenBtn: 'ស្តាប់',
     voiceInUse: 'កំពុងប្រើ',
     voiceSelect: 'ជ្រើសរើស',
     apiSettingsSummary: 'Google Gemini API Key & ការកំណត់ AI',
+    kiriKeyLabel: 'Kiri TTS API Key (ជាជម្រើស · kiritts.com)',
     audioMixerTitle: 'កំណត់កម្រិតសំឡេង ៣ ឆានែល',
     exportSectionLabel: 'នាំចេញវីដេអូ និងឯកសារ',
     exportQualityLabel: 'ជ្រើសរើសកម្រិតគុណភាពវីដេអូ',
@@ -165,7 +167,7 @@ const I18N = {
     addKey: '+ បន្ថែម Key',
     checkKeys: '✓ ពិនិត្យ',
     loadModels: '↻ ទាញយក',
-    voiceEngineLabel: 'ប្រព័ន្ធសំឡេងខ្មែរ (Free)',
+    voiceEngineLabel: 'ប្រព័ន្ធសំឡេងខ្មែរ (Free / Kiri TTS)',
     translationStyleLabel: 'រចនាប័ទ្មបកប្រែភាសាខ្មែរ',
     clearSession: '🗑 លុបទិន្នន័យដែលបានរក្សាទុក',
     customSrtHeading: 'អក្សររត់ SRT ផ្ទាល់ខ្លួន (ជាជម្រើស)',
@@ -270,6 +272,7 @@ const state = {
     defaultSpeaker: 'auto',
     translationTone: 'natural',
     exportQuality: '1080p',
+    kiriApiKey: '',
     maxCompress: 1.35,
     timelineFit: true,
     sessionPersist: true,
@@ -380,7 +383,6 @@ const els = {
   downloadSrtBtn: $('downloadSrtBtn'),
   quickExportJumpBtn: $('quickExportJumpBtn'),
   emptyStartBtn: $('emptyStartBtn'),
-  emptyDubBtn: $('emptyDubBtn'),
   qualityGrid: $('qualityGrid'),
   exportVideoBtn: $('exportVideoBtn'),
   exportVideoLabel: $('exportVideoLabel'),
@@ -394,7 +396,6 @@ const els = {
   exportAudioCardBtn: $('exportAudioCardBtn'),
   exportSrtCardBtn: $('exportSrtCardBtn'),
   scriptEmpty: $('scriptEmpty'),
-  quickDemoBtn: $('quickDemoBtn'),
   scriptList: $('scriptList'),
 
   inspectorPanel: $('inspectorPanel'),
@@ -405,7 +406,9 @@ const els = {
   voiceBadgePiseth: $('voiceBadgePiseth'),
   voiceBadgeSreymom: $('voiceBadgeSreymom'),
   voiceBadgeAuto: $('voiceBadgeAuto'),
+  apiSettingsCard: $('apiSettingsCard'),
   apiConfigDetails: $('apiConfigDetails'),
+  kiriApiKeyInput: $('kiriApiKeyInput'),
 
   geminiEnabled: $('geminiEnabled'),
   apiKeysList: $('apiKeysList'),
@@ -1945,18 +1948,177 @@ ${JSON.stringify(compactInput)}`;
   return segments;
 }
 
-// ---------- STEP 3: Free Khmer Voice Synthesis (0% → 100%) ----------
-async function synthViaEdgeApi(text, speaker) {
+// ---------- STEP 3: Authentic Khmer Voice Synthesis (Edge Neural / Kiri TTS / Gemini) ----------
+async function synthViaEdgeApi(text, speaker, forceEngine = null) {
+  const engine = forceEngine || state.settings.voiceEngine || 'auto';
   const resp = await fetch('/api/tts', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text, voice: speaker, rate: 1.0 }),
+    body: JSON.stringify({
+      text,
+      voice: speaker,
+      rate: 1.0,
+      engine,
+      kiriApiKey: (state.settings.kiriApiKey || '').trim(),
+    }),
   });
   if (!resp.ok) {
-    throw new Error(`Edge TTS API HTTP ${resp.status}`);
+    throw new Error(`TTS API HTTP ${resp.status}`);
   }
-  return await resp.arrayBuffer();
+  const provider = resp.headers.get('X-TTS-Provider') || 'edge-neural';
+  const voiceUsed = resp.headers.get('X-TTS-Voice') || speaker;
+  const arrayBuffer = await resp.arrayBuffer();
+  return { arrayBuffer, provider, voiceUsed };
 }
+
+// Voice Card Preview Player (▶ ស្តាប់ on Piseth / Sreymom / Auto)
+const VoicePreviewPlayer = {
+  ctx: null,
+  activeSource: null,
+  activeVoiceKey: null,
+  runToken: 0,
+
+  SAMPLES: {
+    Piseth: [{ speaker: 'Piseth', text: 'សួស្តី! ខ្ញុំឈ្មោះ ពិសិដ្ឋ សំឡេងប្រុសភាសាខ្មែរ។' }],
+    Sreymom: [{ speaker: 'Sreymom', text: 'សួស្តី! នាងខ្ញុំឈ្មោះ ស្រីមុំ សំឡេងស្រីភាសាខ្មែរ។' }],
+    auto: [
+      { speaker: 'Piseth', text: 'សួស្តីស្រីមុំ! តើថ្ងៃនេះសុខសប្បាយជាទេ?' },
+      { speaker: 'Sreymom', text: 'ចាស ពិសិដ្ឋ! ខ្ញុំសុខសប្បាយទេ អរគុណច្រើន។' },
+    ],
+  },
+
+  setBtnState(voiceKey, mode) {
+    document.querySelectorAll('.voice-preview-btn').forEach((btn) => {
+      const isMatch = btn.dataset.previewVoice === voiceKey;
+      const ico = btn.querySelector('.vp-ico');
+      btn.classList.remove('is-playing', 'is-loading');
+      if (!isMatch || mode === 'idle') {
+        if (ico) ico.textContent = '▶';
+      } else if (mode === 'loading') {
+        btn.classList.add('is-loading');
+        if (ico) ico.textContent = '⏳';
+      } else if (mode === 'playing') {
+        btn.classList.add('is-playing');
+        if (ico) ico.textContent = '⏹';
+      }
+    });
+  },
+
+  stop() {
+    this.runToken++;
+    if (this.activeSource) {
+      try { this.activeSource.stop(); } catch {}
+      try { this.activeSource.disconnect(); } catch {}
+      this.activeSource = null;
+    }
+    window.speechSynthesis?.cancel();
+    this.activeVoiceKey = null;
+    this.setBtnState(null, 'idle');
+  },
+
+  async preview(voiceKey) {
+    // Tapping the same preview button while playing stops it cleanly
+    if (this.activeVoiceKey === voiceKey) {
+      this.stop();
+      return;
+    }
+
+    this.stop();
+    const myToken = this.runToken;
+    this.activeVoiceKey = voiceKey;
+    this.setBtnState(voiceKey, 'loading');
+
+    // Synchronously unlock WebAudio inside user click gesture (iOS Safari safe)
+    const AudioCtxClass = window.AudioContext || window.webkitAudioContext;
+    if (!this.ctx) this.ctx = new AudioCtxClass();
+    if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+
+    const turns = this.SAMPLES[voiceKey] || this.SAMPLES.Piseth;
+    const decodeSafe = (buf) =>
+      new Promise((resolve, reject) => {
+        try {
+          const p = this.ctx.decodeAudioData(buf.slice(0), resolve, reject);
+          if (p && typeof p.then === 'function') p.then(resolve, reject);
+        } catch (e) {
+          reject(e);
+        }
+      });
+
+    try {
+      const buffers = [];
+      let providerUsed = '';
+
+      for (const turn of turns) {
+        if (this.runToken !== myToken) return;
+        let audioBuf = null;
+        try {
+          const res = await synthViaEdgeApi(turn.text, turn.speaker);
+          providerUsed = res.provider;
+          audioBuf = await decodeSafe(res.arrayBuffer);
+        } catch {
+          // Try Gemini TTS if user has a Gemini API key
+          try {
+            audioBuf = await synthViaGeminiTTS(turn.text, turn.speaker, this.ctx);
+            providerUsed = 'gemini-tts';
+          } catch {
+            // Fallback to browser SpeechSynthesis or soft chime so preview never crashes
+            audioBuf = null;
+          }
+        }
+        buffers.push({ turn, audioBuf });
+      }
+
+      if (this.runToken !== myToken) return;
+      this.setBtnState(voiceKey, 'playing');
+
+      for (const item of buffers) {
+        if (this.runToken !== myToken) return;
+        if (item.audioBuf) {
+          if (this.ctx.state === 'suspended') await this.ctx.resume();
+          await new Promise((resolve) => {
+            const src = this.ctx.createBufferSource();
+            src.buffer = item.audioBuf;
+            src.connect(this.ctx.destination);
+            src.onended = () => {
+              if (this.activeSource === src) this.activeSource = null;
+              resolve();
+            };
+            this.activeSource = src;
+            src.start(0);
+          });
+        } else if ('speechSynthesis' in window) {
+          await new Promise((resolve) => {
+            const u = new SpeechSynthesisUtterance(item.turn.text);
+            u.lang = 'km-KH';
+            u.pitch = item.turn.speaker === 'Sreymom' ? 1.25 : 0.85;
+            u.onend = resolve;
+            u.onerror = resolve;
+            window.speechSynthesis.speak(u);
+          });
+        }
+      }
+
+      if (providerUsed && this.runToken === myToken) {
+        const label =
+          providerUsed === 'kiri-tts'
+            ? 'Kiri TTS'
+            : providerUsed.startsWith('edge')
+              ? 'Edge Neural (Piseth/Sreymom)'
+              : providerUsed === 'gemini-tts'
+                ? 'Gemini TTS'
+                : 'Khmer TTS';
+        showToast(state.lang === 'km' ? `🔊 កំពុងប្រើសំឡេង៖ ${label}` : `🔊 Voice source: ${label}`);
+      }
+    } catch (err) {
+      showToast(state.lang === 'km' ? 'មិនអាចសាកល្បងសំឡេងបានទេ សូមពិនិត្យអ៊ីនធឺណិត។' : `Preview failed: ${err.message}`);
+    } finally {
+      if (this.runToken === myToken) {
+        this.activeVoiceKey = null;
+        this.setBtnState(null, 'idle');
+      }
+    }
+  },
+};
 
 async function synthViaGeminiTTS(text, speaker, audioCtx) {
   const keys = getActiveApiKeys();
@@ -2019,13 +2181,12 @@ async function runVoiceSynthesis(segments) {
 
   AIVisualizer.start('voice');
   setStepProgress(3, 'active', 2, `0/${segments.length}`);
-  addLog('audio', 'voice', 'Waking up the voice server... (the first request can take up to a minute)');
 
   const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
   const engine = state.settings.voiceEngine;
   const clipBuffers = [];
   let edgeFailed = false;
-  let usedEngine = 'Edge';
+  let usedEngine = 'Edge Neural';
 
   for (let i = 0; i < segments.length; i++) {
     const seg = segments[i];
@@ -2040,15 +2201,13 @@ async function runVoiceSynthesis(segments) {
 
     let buf = null;
 
-    if ((engine === 'auto' || engine === 'edge') && !edgeFailed) {
+    if ((engine === 'auto' || engine === 'edge' || engine === 'kiri') && !edgeFailed) {
       try {
-        addLog('audio', 'voice', `Generating Khmer voice with Edge... ${i + 1}/${segments.length} (${seg.speaker})`);
-        const mp3Buf = await synthViaEdgeApi(lineText, seg.speaker);
-        buf = await audioCtx.decodeAudioData(mp3Buf.slice(0));
-        usedEngine = 'Edge Neural (Piseth / Sreymom)';
-      } catch (err) {
+        const res = await synthViaEdgeApi(lineText, seg.speaker, engine);
+        buf = await audioCtx.decodeAudioData(res.arrayBuffer.slice(0));
+        usedEngine = res.provider === 'kiri-tts' ? 'Kiri TTS (kiritts.com)' : 'Edge Neural (Piseth / Sreymom)';
+      } catch {
         edgeFailed = true;
-        addLog('warn', 'voice', `Edge Neural TTS unavailable (${err.message}) — switching to fallback.`);
       }
     }
 
@@ -2230,10 +2389,9 @@ async function handleDubAction() {
   }
 
   if (getActiveApiKeys().length === 0) {
-    showToast(state.lang === 'km' ? 'សូមបញ្ចូល Google Gemini API Key ជាមុនសិន!' : 'Add a free Google Gemini API key first.');
-    switchInspectorTab('voice');
+    showToast(state.lang === 'km' ? 'សូមបញ្ចូល Google Gemini API Key នៅប្រអប់ខាងក្រោមជាមុនសិន!' : 'Add a free Google Gemini API key in the bottom panel first.');
     if (els.apiConfigDetails) els.apiConfigDetails.open = true;
-    els.apiConfigDetails?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    els.apiSettingsCard?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     return;
   }
 
@@ -3328,13 +3486,12 @@ function bindEvents() {
     if (state.videoFile) handleDubAction();
     else triggerVideoPicker();
   });
-  els.emptyDubBtn?.addEventListener('click', handleDubAction);
   els.quickExportJumpBtn?.addEventListener('click', () => {
     switchInspectorTab('export');
     els.inspectorPanel?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   });
 
-  // Right Panel 4-Tab Inspector Switching (តួអង្គ | ប្តូរអក្សរ | សំឡេង | នាំចេញ)
+  // 4-Tab Inspector Switching (តួអង្គ | ប្តូរអក្សរ | សំឡេង | នាំចេញ)
   document.querySelectorAll('.inspector-tab').forEach((tab) => {
     tab.addEventListener('click', () => switchInspectorTab(tab.dataset.tab));
   });
@@ -3344,16 +3501,40 @@ function bindEvents() {
     btn.addEventListener('click', () => switchSubtool(btn.dataset.subtool));
   });
 
-  // Right Panel Voice Cards (Piseth / Sreymom / Auto)
+  // Voice Preview Play Buttons (▶ ស្តាប់ on Piseth / Sreymom / Auto)
+  document.querySelectorAll('.voice-preview-btn').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      VoicePreviewPlayer.preview(btn.dataset.previewVoice);
+    });
+  });
+
+  // Voice Cards (Piseth / Sreymom / Auto)
   document.querySelectorAll('.voice-card').forEach((card) => {
-    card.addEventListener('click', () => {
+    const selectThisVoice = () => {
       const voice = card.dataset.voicePick;
       state.settings.defaultSpeaker = voice;
       updateVoiceCardUI(voice);
       saveSettings();
       const label = voice === 'auto' ? 'Auto (Piseth & Sreymom)' : voice;
       showToast(state.lang === 'km' ? `បានជ្រើសរើសសំឡេង ${label}` : `Selected voice: ${label}`);
+    };
+    card.addEventListener('click', (e) => {
+      if (e.target.closest('.voice-preview-btn')) return;
+      selectThisVoice();
     });
+    card.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        selectThisVoice();
+      }
+    });
+  });
+
+  // Optional Kiri TTS API Key (kiritts.com)
+  els.kiriApiKeyInput?.addEventListener('input', (e) => {
+    state.settings.kiriApiKey = e.target.value.trim();
+    saveSettings();
   });
 
   // Export Secondary Cards inside Tab 4 (នាំចេញ)
@@ -3540,8 +3721,6 @@ function bindEvents() {
     renderScriptList();
     persistCurrentSession();
   });
-
-  els.quickDemoBtn?.addEventListener('click', loadDemoSession);
 
   els.resynthVoiceBtn.addEventListener('click', async () => {
     if (!state.segments.length) {
@@ -3762,6 +3941,7 @@ async function init() {
   applyLanguage(localStorage.getItem(STORAGE_KEYS.LANG) || 'km');
 
   els.geminiEnabled.checked = state.settings.geminiEnabled;
+  if (els.kiriApiKeyInput) els.kiriApiKeyInput.value = state.settings.kiriApiKey || '';
   els.voiceEngineSelect.value = state.settings.voiceEngine;
   updateVoiceCardUI(state.settings.defaultSpeaker);
   updateQualityUI(state.settings.exportQuality);

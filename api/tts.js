@@ -5,13 +5,27 @@ const CHROMIUM_FULL_VERSION = '143.0.3650.75';
 const SEC_MS_GEC_VERSION = `1-${CHROMIUM_FULL_VERSION}`;
 const WIN_EPOCH = 11644473600n;
 
-const VOICE_MAP = {
+const EDGE_VOICE_MAP = {
   Piseth: 'km-KH-PisethNeural',
   Sreymom: 'km-KH-SreymomNeural',
   male: 'km-KH-PisethNeural',
   female: 'km-KH-SreymomNeural',
   'km-KH-PisethNeural': 'km-KH-PisethNeural',
   'km-KH-SreymomNeural': 'km-KH-SreymomNeural',
+};
+
+const KIRI_VOICE_MAP = {
+  Piseth: 'Chanda',
+  Sreymom: 'Maly',
+  male: 'Chanda',
+  female: 'Maly',
+  'km-KH-PisethNeural': 'Chanda',
+  'km-KH-SreymomNeural': 'Maly',
+  Chanda: 'Chanda',
+  Bora: 'Bora',
+  Arun: 'Arun',
+  Maly: 'Maly',
+  Nita: 'Nita',
 };
 
 function generateSecMsGec() {
@@ -67,49 +81,47 @@ function splitTextForFallbackTts(text, maxLen = 160) {
   return parts;
 }
 
-// Reliable server-side Khmer MP3 fallback if Edge Neural WebSocket is rate-limited on cloud IPs
-async function synthesizeGoogleKhmerFallback(text) {
-  const chunks = splitTextForFallbackTts(text, 160);
-  const buffers = [];
-  for (const part of chunks) {
-    const url =
-      `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=km&ttsspeed=1&q=` +
-      encodeURIComponent(part);
-    const resp = await fetch(url, {
-      headers: {
-        'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36',
-        Referer: 'https://translate.google.com/',
-      },
-    });
-    if (!resp.ok) {
-      throw new Error(`Fallback Khmer TTS HTTP ${resp.status}`);
-    }
-    const arrBuf = await resp.arrayBuffer();
-    if (arrBuf.byteLength < 128) {
-      throw new Error('Fallback Khmer TTS returned empty audio');
-    }
-    buffers.push(Buffer.from(arrBuf));
+// Kiri TTS (https://kiritts.com) official API synthesis (Chanda Male / Maly Female)
+export async function synthesizeKiriTTS({ text, voice = 'Piseth', kiriApiKey }) {
+  const apiKey = String(kiriApiKey || process.env.KIRI_API_KEY || '').trim();
+  if (!apiKey) {
+    throw new Error('Kiri TTS API key not configured');
   }
-  return Buffer.concat(buffers);
+  const cleanText = String(text || '').trim();
+  if (!cleanText) throw new Error('Text is required');
+  const kiriVoice = KIRI_VOICE_MAP[voice] || 'Chanda';
+
+  const resp = await fetch('https://api.kiritts.com/v1/audio/speech', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: 'kiritts',
+      voice: kiriVoice,
+      input: cleanText,
+    }),
+  });
+
+  if (!resp.ok) {
+    const errTxt = await resp.text().catch(() => '');
+    throw new Error(`Kiri TTS HTTP ${resp.status}: ${errTxt.slice(0, 120)}`);
+  }
+
+  const arrBuf = await resp.arrayBuffer();
+  if (arrBuf.byteLength < 128) {
+    throw new Error('Kiri TTS returned empty audio');
+  }
+  return {
+    audio: Buffer.from(arrBuf),
+    contentType: resp.headers.get('content-type') || 'audio/mpeg',
+    voiceUsed: kiriVoice,
+  };
 }
 
-export async function synthesizeEdgeTTS({ text, voice = 'Piseth', rate = 1.0, pitch = 0 }) {
-  const neuralVoice = VOICE_MAP[voice] || 'km-KH-PisethNeural';
-  const cleanText = String(text || '').trim();
-  if (!cleanText) {
-    throw new Error('Text is required');
-  }
-
-  const connectionId = crypto.randomUUID().replace(/-/g, '');
-  const secMsGec = generateSecMsGec();
-  const wsUrl =
-    `wss://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1` +
-    `?TrustedClientToken=${TRUSTED_CLIENT_TOKEN}` +
-    `&Sec-MS-GEC=${secMsGec}` +
-    `&Sec-MS-GEC-Version=${SEC_MS_GEC_VERSION}` +
-    `&ConnectionId=${connectionId}`;
-
+// Authentic Microsoft Edge Neural WebSocket synthesis (km-KH-PisethNeural & km-KH-SreymomNeural)
+function synthesizeEdgeWsEndpoint(wsUrl, { text, neuralVoice, rate, pitch }) {
   return new Promise((resolve, reject) => {
     const audioChunks = [];
     let settled = false;
@@ -119,7 +131,7 @@ export async function synthesizeEdgeTTS({ text, voice = 'Piseth', rate = 1.0, pi
         try { ws.close(); } catch {}
         reject(new Error('Edge TTS timeout'));
       }
-    }, 15000);
+    }, 14000);
 
     const ws = new WebSocket(wsUrl, {
       headers: {
@@ -160,7 +172,7 @@ export async function synthesizeEdgeTTS({ text, voice = 'Piseth', rate = 1.0, pi
         `<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='km-KH'>` +
         `<voice name='${neuralVoice}'>` +
         `<prosody pitch='${formatPitch(pitch)}' rate='${formatRate(rate)}' volume='+0%'>` +
-        `${escapeXml(cleanText)}` +
+        `${escapeXml(text)}` +
         `</prosody></voice></speak>`;
 
       const ssmlMsg =
@@ -220,10 +232,76 @@ export async function synthesizeEdgeTTS({ text, voice = 'Piseth', rate = 1.0, pi
   });
 }
 
+export async function synthesizeEdgeTTS({ text, voice = 'Piseth', rate = 1.0, pitch = 0 }) {
+  const neuralVoice = EDGE_VOICE_MAP[voice] || 'km-KH-PisethNeural';
+  const cleanText = String(text || '').trim();
+  if (!cleanText) throw new Error('Text is required');
+
+  const connectionId = crypto.randomUUID().replace(/-/g, '');
+  const secMsGec = generateSecMsGec();
+
+  // 1) Primary migrated Microsoft Edge Services endpoint (fixes Oct 2026 HTTP 403)
+  const msedgeservicesUrl =
+    `wss://api.msedgeservices.com/tts/cognitiveservices/websocket/v1` +
+    `?Ocp-Apim-Subscription-Key=${TRUSTED_CLIENT_TOKEN}` +
+    `&ConnectionId=${connectionId}` +
+    `&Sec-MS-GEC=${secMsGec}` +
+    `&Sec-MS-GEC-Version=${SEC_MS_GEC_VERSION}`;
+
+  try {
+    const audio = await synthesizeEdgeWsEndpoint(msedgeservicesUrl, {
+      text: cleanText,
+      neuralVoice,
+      rate,
+      pitch,
+    });
+    return { audio, provider: 'edge-neural-v2', voiceUsed: neuralVoice };
+  } catch {
+    // 2) Legacy Bing ReadAloud endpoint (still active in some Azure regions)
+    const legacyUrl =
+      `wss://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1` +
+      `?TrustedClientToken=${TRUSTED_CLIENT_TOKEN}` +
+      `&ConnectionId=${crypto.randomUUID().replace(/-/g, '')}` +
+      `&Sec-MS-GEC=${secMsGec}` +
+      `&Sec-MS-GEC-Version=${SEC_MS_GEC_VERSION}`;
+
+    const audio = await synthesizeEdgeWsEndpoint(legacyUrl, {
+      text: cleanText,
+      neuralVoice,
+      rate,
+      pitch,
+    });
+    return { audio, provider: 'edge-neural', voiceUsed: neuralVoice };
+  }
+}
+
+async function synthesizeGoogleKhmerFallback(text) {
+  const chunks = splitTextForFallbackTts(text, 160);
+  const buffers = [];
+  for (const part of chunks) {
+    const url =
+      `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=km&ttsspeed=1&q=` +
+      encodeURIComponent(part);
+    const resp = await fetch(url, {
+      headers: {
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36',
+        Referer: 'https://translate.google.com/',
+      },
+    });
+    if (!resp.ok) throw new Error(`Fallback Khmer TTS HTTP ${resp.status}`);
+    const arrBuf = await resp.arrayBuffer();
+    if (arrBuf.byteLength < 128) throw new Error('Fallback Khmer TTS returned empty audio');
+    buffers.push(Buffer.from(arrBuf));
+  }
+  return Buffer.concat(buffers);
+}
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Expose-Headers', 'X-TTS-Provider, X-TTS-Voice');
 
   if (req.method === 'OPTIONS') {
     res.statusCode = 204;
@@ -247,24 +325,50 @@ export default async function handler(req, res) {
       body = raw ? JSON.parse(raw) : {};
     }
 
+    const text = body.text;
+    const voice = body.voice || 'Piseth';
+    const rate = body.rate ?? 1.0;
+    const pitch = body.pitch ?? 0;
+    const engine = body.engine || 'auto';
+    const kiriApiKey = body.kiriApiKey || '';
+
     let audio;
-    let provider = 'edge-neural';
-    try {
-      audio = await synthesizeEdgeTTS({
-        text: body.text,
-        voice: body.voice,
-        rate: body.rate ?? 1.0,
-        pitch: body.pitch ?? 0,
-      });
-    } catch (edgeErr) {
-      // Automatic fallback to free Khmer MP3 TTS so Khmer speech is never silent
-      audio = await synthesizeGoogleKhmerFallback(body.text);
-      provider = 'khmer-fallback';
+    let contentType = 'audio/mpeg';
+    let provider = 'edge-neural-v2';
+    let voiceUsed = EDGE_VOICE_MAP[voice] || 'km-KH-PisethNeural';
+
+    // Option A: Kiri TTS (https://kiritts.com) when explicitly requested or when Kiri API key is provided
+    if ((engine === 'kiri' || (engine === 'auto' && kiriApiKey)) && (kiriApiKey || process.env.KIRI_API_KEY)) {
+      try {
+        const kiriRes = await synthesizeKiriTTS({ text, voice, kiriApiKey });
+        audio = kiriRes.audio;
+        contentType = kiriRes.contentType;
+        provider = 'kiri-tts';
+        voiceUsed = kiriRes.voiceUsed;
+      } catch (kiriErr) {
+        if (engine === 'kiri') throw kiriErr;
+      }
+    }
+
+    // Option B: Authentic Microsoft Edge Neural (km-KH-PisethNeural Male / km-KH-SreymomNeural Female)
+    if (!audio) {
+      try {
+        const edgeRes = await synthesizeEdgeTTS({ text, voice, rate, pitch });
+        audio = edgeRes.audio;
+        provider = edgeRes.provider;
+        voiceUsed = edgeRes.voiceUsed;
+      } catch {
+        // Option C: Emergency Khmer fallback so synthesis never fails silently
+        audio = await synthesizeGoogleKhmerFallback(text);
+        provider = 'khmer-fallback';
+        voiceUsed = 'google-km';
+      }
     }
 
     res.statusCode = 200;
-    res.setHeader('Content-Type', 'audio/mpeg');
+    res.setHeader('Content-Type', contentType);
     res.setHeader('X-TTS-Provider', provider);
+    res.setHeader('X-TTS-Voice', voiceUsed);
     res.setHeader('Cache-Control', 'no-store');
     res.end(audio);
   } catch (err) {

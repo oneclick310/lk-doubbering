@@ -144,37 +144,44 @@ textarea {
   color: transparent;
 }
 
-.header-right {
+/* Primary AI Dub Split Bar (Directly under Video Preview per Photo 2) */
+.dub-action-bar {
+  width: 100%;
   display: flex;
-  align-items: center;
-  gap: 8px;
+  justify-content: center;
 }
 
-/* Compact Primary AI Dub Split Button in Topbar */
-.dub-split-mini {
-  display: inline-flex;
+.dub-split-full {
+  width: 100%;
+  display: flex;
   align-items: stretch;
-  border-radius: 10px;
+  border-radius: 13px;
   background: linear-gradient(90deg, #6366f1 0%, #2563eb 55%, #0ea5e9 100%);
-  box-shadow: 0 4px 16px rgba(37, 99, 235, 0.35);
+  box-shadow: 0 8px 24px rgba(37, 99, 235, 0.36);
   position: relative;
 }
 
-.dub-main-mini {
+.dub-main-full {
+  flex: 1;
   border: none;
   background: transparent;
   color: #ffffff;
-  font-size: 12.5px;
+  font-size: 14.5px;
   font-weight: 700;
-  padding: 7px 12px;
+  padding: 12px 16px;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
+  gap: 8px;
   cursor: pointer;
   white-space: nowrap;
 }
 
-.dub-main-mini:disabled {
+.dub-main-full:hover {
+  filter: brightness(1.06);
+}
+
+.dub-main-full:disabled {
   opacity: 0.72;
   cursor: wait;
 }
@@ -184,23 +191,23 @@ textarea {
   display: flex;
 }
 
-.dub-mode-mini {
+.dub-mode-full {
   border: none;
   border-left: 1px solid rgba(255, 255, 255, 0.24);
   background: rgba(0, 0, 0, 0.14);
   color: #ffffff;
-  padding: 0 9px;
-  border-radius: 0 10px 10px 0;
+  padding: 0 14px;
+  border-radius: 0 13px 13px 0;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  font-size: 11.5px;
+  gap: 6px;
+  font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
 }
 
-.dub-mode-mini:hover {
-  background: rgba(0, 0, 0, 0.24);
+.dub-mode-full:hover {
+  background: rgba(0, 0, 0, 0.25);
 }
 
 .mode-dropdown {
@@ -1039,6 +1046,49 @@ textarea {
   text-overflow: ellipsis;
 }
 
+.voice-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.voice-preview-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  background: rgba(14, 165, 233, 0.12);
+  color: #38bdf8;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s, border-color 0.15s, transform 0.1s;
+}
+
+.voice-preview-btn:hover {
+  background: rgba(14, 165, 233, 0.24);
+  border-color: #38bdf8;
+}
+
+.voice-preview-btn:active {
+  transform: scale(0.96);
+}
+
+.voice-preview-btn.is-playing {
+  background: rgba(16, 185, 129, 0.22);
+  border-color: #10b981;
+  color: #34d399;
+}
+
+.voice-preview-btn.is-loading {
+  opacity: 0.72;
+  cursor: wait;
+}
+
 .voice-card-badge {
   flex-shrink: 0;
   font-size: 11.5px;
@@ -1054,7 +1104,66 @@ textarea {
   color: #38bdf8;
 }
 
-/* Collapsible Inspector Details (API Keys & Subtitle Style) */
+/* Standalone Bottom API Settings Panel (Moved out of Voice Tab per Photo 1) */
+.panel-api {
+  padding: 0;
+}
+
+.api-card-details {
+  width: 100%;
+}
+
+.api-card-summary {
+  padding: 13px 16px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.api-card-summary::-webkit-details-marker {
+  display: none;
+}
+
+.api-card-summary::after {
+  content: '▾';
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.api-card-details[open] .api-card-summary::after {
+  content: '▴';
+}
+
+.api-card-body {
+  padding: 4px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  border-top: 1px solid rgba(148, 163, 184, 0.08);
+}
+
+.kiri-key-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+}
+
+.kiri-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+/* Collapsible Inspector Details (Subtitle Style) */
 .inspector-details {
   margin-top: 6px;
   border: 1px solid var(--border-subtle);
