@@ -280,17 +280,16 @@ textarea {
 }
 
 /* ==========================================================================
-   3-COLUMN STUDIO WORKSPACE (Exact Photo 1 Pro Layout)
+   ORDERED STUDIO WORKSPACE:
+   1. Video Preview -> 2. 4-Tab Controls (Photo 1) -> 3. Script Table
    ========================================================================== */
 .studio-workspace {
-  max-width: 1680px;
+  max-width: 760px;
   margin: 0 auto;
   padding: 12px;
-  display: grid;
-  grid-template-columns: 280px minmax(0, 1fr) 310px;
+  display: flex;
+  flex-direction: column;
   gap: 12px;
-  min-height: calc(100vh - 54px);
-  align-items: stretch;
 }
 
 .studio-panel {
@@ -319,6 +318,7 @@ textarea {
   align-items: center;
   gap: 8px;
   min-width: 0;
+  flex-wrap: wrap;
 }
 
 .cyan-dot {
@@ -338,6 +338,22 @@ textarea {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.audio-mode-pill {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.14);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.audio-mode-pill.is-khmer {
+  background: rgba(16, 185, 129, 0.2);
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  color: #34d399;
 }
 
 .row-count-badge {
@@ -366,21 +382,22 @@ textarea {
 }
 
 /* ==========================================================================
-   COLUMN 1: LEFT VIDEO PREVIEW & TRANSPORT BAR (Photo 1 Left Panel)
+   SECTION 1: VIDEO PREVIEW & PLAY-ONLY TRANSPORT BAR
    ========================================================================== */
 .panel-video {
-  padding-bottom: 12px;
+  padding-bottom: 14px;
 }
 
 .video-stage {
   position: relative;
-  margin: 10px 12px 10px;
-  width: calc(100% - 24px);
+  margin: 12px auto 10px;
+  width: 68%;
+  max-width: 245px;
+  min-width: 190px;
   aspect-ratio: 9 / 16;
-  max-height: 460px;
   background: #04060d;
-  border-radius: 10px;
-  border: 1px solid rgba(148, 163, 184, 0.12);
+  border-radius: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.14);
   overflow: hidden;
   display: flex;
   align-items: center;
@@ -512,13 +529,12 @@ textarea {
   letter-spacing: 0.04em;
 }
 
-/* Player Transport Controls below Video Frame (Photo 1 Exact) */
+/* Clean Player Controls: Timeline + Play Button ONLY */
 .player-controls {
-  padding: 2px 12px 0;
+  padding: 2px 16px 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-top: auto;
 }
 
 .player-time-row {
@@ -529,8 +545,7 @@ textarea {
   color: var(--text-secondary);
 }
 
-.seek-slider,
-.vol-slider {
+.seek-slider {
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
@@ -541,28 +556,28 @@ textarea {
   cursor: pointer;
 }
 
-.seek-slider::-webkit-slider-thumb,
-.vol-slider::-webkit-slider-thumb {
+.seek-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 13px;
-  height: 13px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
   background: #ffffff;
   box-shadow: 0 1px 5px rgba(0, 0, 0, 0.55);
   cursor: pointer;
 }
 
-.player-transport-row {
+.player-play-only-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  justify-content: center;
+  padding-top: 4px;
 }
 
 .play-sq-btn {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
+  width: 48px;
+  height: 38px;
+  border-radius: 10px;
   border: none;
   background: #2563eb;
   color: #ffffff;
@@ -571,7 +586,7 @@ textarea {
   justify-content: center;
   cursor: pointer;
   flex-shrink: 0;
-  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.4);
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.45);
   transition: background 0.15s, transform 0.1s;
 }
 
@@ -580,78 +595,7 @@ textarea {
 }
 
 .play-sq-btn:active {
-  transform: scale(0.96);
-}
-
-.mute-ico-btn {
-  border: none;
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: 14px;
-  padding: 2px 4px;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
-.vol-slider {
-  flex: 1;
-}
-
-.vol-pct {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--text-secondary);
-  min-width: 30px;
-  text-align: right;
-}
-
-.quick-bottom-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin-top: 2px;
-}
-
-.quick-btn {
-  border-radius: 9px;
-  padding: 9px 10px;
-  font-size: 12.5px;
-  font-weight: 700;
-  cursor: pointer;
-  border: 1px solid transparent;
-  transition: filter 0.15s, transform 0.1s, box-shadow 0.15s;
-}
-
-.quick-btn:hover {
-  filter: brightness(1.12);
-}
-
-.quick-blur-btn {
-  background: #1c1f40;
-  border-color: rgba(99, 102, 241, 0.34);
-  color: #c7d2fe;
-}
-
-[data-theme="light"] .quick-blur-btn {
-  background: #e0e7ff;
-  color: #312e81;
-}
-
-.quick-blur-btn.is-active {
-  background: #3730a3;
-  border-color: #818cf8;
-  color: #ffffff;
-  box-shadow: 0 0 12px rgba(99, 102, 241, 0.45);
-}
-
-.quick-sub-btn {
-  background: linear-gradient(180deg, #b8580a 0%, #9a4506 100%);
-  border-color: rgba(245, 158, 11, 0.45);
-  color: #ffffff;
-}
-
-.quick-sub-btn.is-active {
-  box-shadow: 0 0 14px rgba(245, 158, 11, 0.5);
+  transform: scale(0.95);
 }
 
 /* ==========================================================================
@@ -1620,6 +1564,53 @@ textarea {
 }
 
 /* Export Tab (Tab 4: នាំចេញ) */
+.quality-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.quality-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 9px 6px;
+  border-radius: 10px;
+  background: var(--bg-surface);
+  border: 1.5px solid var(--border-subtle);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+}
+
+.quality-pill strong {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.quality-pill span {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.quality-pill:hover {
+  border-color: rgba(56, 189, 248, 0.5);
+}
+
+.quality-pill.active {
+  border-color: #0ea5e9;
+  background: rgba(14, 165, 233, 0.14);
+  box-shadow: 0 0 0 1px rgba(14, 165, 233, 0.25);
+}
+
+.quality-pill.active strong {
+  color: #38bdf8;
+}
+
 .export-video-btn {
   width: 100%;
   border: 1.5px solid rgba(56, 189, 248, 0.7);
@@ -1664,7 +1655,7 @@ textarea {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   padding: 12px;
   border-radius: 12px;
   background: rgba(16, 185, 129, 0.12);
@@ -1673,21 +1664,31 @@ textarea {
 
 .export-save-link {
   width: 100%;
+  border: none;
   text-align: center;
   text-decoration: none;
-  padding: 10px 14px;
+  padding: 11px 14px;
   border-radius: 10px;
   background: linear-gradient(90deg, #10b981, #059669);
   color: #ffffff;
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 700;
+  cursor: pointer;
   box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35);
+}
+
+.export-dl-sublink {
+  font-size: 12px;
+  font-weight: 600;
+  color: #6ee7b7;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 .export-ready-meta {
   font-family: var(--font-mono);
   font-size: 11px;
-  color: #6ee7b7;
+  color: #a7f3d0;
   word-break: break-all;
 }
 
@@ -1765,28 +1766,31 @@ textarea {
 }
 
 /* ==========================================================================
-   RESPONSIVE BREAKPOINTS (Tablet & iPhone Portrait)
+   RESPONSIVE BREAKPOINTS (Mobile Portrait Polish)
    ========================================================================== */
-@media (max-width: 1040px) {
-  .studio-workspace {
-    grid-template-columns: 260px minmax(0, 1fr);
-    min-height: auto;
-  }
-
-  .panel-inspector {
-    grid-column: 1 / -1;
-  }
-}
-
 @media (max-width: 720px) {
   .topbar-inner {
-    padding: 7px 10px;
-    gap: 6px;
+    padding: 6px 8px;
+    gap: 5px;
+  }
+
+  .brand {
+    gap: 5px;
+  }
+
+  .brand-icon svg {
+    width: 26px;
+    height: 26px;
   }
 
   .brand-top,
   .brand-mid {
-    font-size: 14px;
+    font-size: 12.5px;
+  }
+
+  .header-right,
+  .header-controls {
+    gap: 4px;
   }
 
   .sr-only-sm {
@@ -1794,24 +1798,28 @@ textarea {
   }
 
   .dub-main-mini {
-    font-size: 11.5px;
-    padding: 6px 9px;
+    font-size: 11px;
+    padding: 5px 7px;
+    gap: 4px;
+  }
+
+  .dub-mode-mini {
+    padding: 0 6px;
   }
 
   .seg-btn {
-    padding: 4px 7px;
-    font-size: 11px;
+    padding: 3px 6px;
+    font-size: 10.5px;
   }
 
   .studio-workspace {
-    grid-template-columns: 1fr;
     padding: 10px;
     gap: 10px;
   }
 
   .video-stage {
-    width: 70%;
-    max-width: 240px;
+    width: 68%;
+    max-width: 235px;
     min-width: 185px;
   }
 

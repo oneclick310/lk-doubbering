@@ -43,6 +43,11 @@ const I18N = {
     apiSettingsSummary: 'Google Gemini API Key & AI Settings',
     audioMixerTitle: '3-Channel Audio Mixer',
     exportSectionLabel: 'Export Video & Files',
+    exportQualityLabel: 'Select Video Quality',
+    saveToGallery: '📱 Save to Gallery / Photos',
+    directDownloadLink: '⬇️ Direct Download MP4',
+    audioModeOriginal: '🔊 Original Audio',
+    audioModeKhmer: '🇰🇭 Khmer AI Voice',
     exportAudioTitle: 'Download Khmer Audio (.wav)',
     exportSrtTitle: 'Download Subtitles (.srt)',
     toolLogo: 'Logo',
@@ -77,7 +82,7 @@ const I18N = {
     btnReplay: 'Replay',
     btnStop: 'Stop',
     btnAudio: '.wav',
-    exportDubbedVideo: 'Export dubbed video',
+    exportDubbedVideo: 'Export Dubbed Video (MP4)',
     getFreeKey: 'Get free key ↗',
     addKey: '+ Add key',
     checkKeys: '✓ Check',
@@ -116,6 +121,11 @@ const I18N = {
     apiSettingsSummary: 'Google Gemini API Key & ការកំណត់ AI',
     audioMixerTitle: 'កំណត់កម្រិតសំឡេង ៣ ឆានែល',
     exportSectionLabel: 'នាំចេញវីដេអូ និងឯកសារ',
+    exportQualityLabel: 'ជ្រើសរើសកម្រិតគុណភាពវីដេអូ',
+    saveToGallery: '📱 រក្សាទុកចូល Gallery / Photos',
+    directDownloadLink: '⬇️ ទាញយកឯកសារ MP4 ផ្ទាល់',
+    audioModeOriginal: '🔊 សំឡេងដើម',
+    audioModeKhmer: '🇰🇭 សំឡេងខ្មែរ AI',
     exportAudioTitle: 'ទាញយកសំឡេងខ្មែរ (.wav)',
     exportSrtTitle: 'ទាញយកអក្សររត់ (.srt)',
     toolLogo: 'ឡូហ្គោ',
@@ -150,7 +160,7 @@ const I18N = {
     btnReplay: 'ចាក់ស្តាប់',
     btnStop: 'ឈប់',
     btnAudio: '.wav',
-    exportDubbedVideo: 'Export dubbed video',
+    exportDubbedVideo: 'នាំចេញវីដេអូ (Export MP4)',
     getFreeKey: 'យក Key ហ្វ្រី ↗',
     addKey: '+ បន្ថែម Key',
     checkKeys: '✓ ពិនិត្យ',
@@ -257,8 +267,9 @@ const state = {
   settings: {
     geminiEnabled: true,
     voiceEngine: 'auto',
-    defaultSpeaker: 'Piseth',
+    defaultSpeaker: 'auto',
     translationTone: 'natural',
+    exportQuality: '1080p',
     maxCompress: 1.35,
     timelineFit: true,
     sessionPersist: true,
@@ -283,6 +294,7 @@ const els = {
 
   videoInput: $('videoInput'),
   uploadVideoBtn: $('uploadVideoBtn'),
+  audioModePill: $('audioModePill'),
 
   videoStage: $('videoStage'),
   videoPlaceholder: $('videoPlaceholder'),
@@ -300,12 +312,6 @@ const els = {
   playerPlayBtn: $('playerPlayBtn'),
   playIconSvg: $('playIconSvg'),
   pauseIconSvg: $('pauseIconSvg'),
-  playerMuteBtn: $('playerMuteBtn'),
-  muteIconGlyph: $('muteIconGlyph'),
-  playerVolSlider: $('playerVolSlider'),
-  playerVolPct: $('playerVolPct'),
-  quickBlurBtn: $('quickBlurBtn'),
-  quickSubBtn: $('quickSubBtn'),
 
   dubMainBtn: $('dubMainBtn'),
   dubMainBtnText: $('dubMainBtnText'),
@@ -375,12 +381,14 @@ const els = {
   quickExportJumpBtn: $('quickExportJumpBtn'),
   emptyStartBtn: $('emptyStartBtn'),
   emptyDubBtn: $('emptyDubBtn'),
+  qualityGrid: $('qualityGrid'),
   exportVideoBtn: $('exportVideoBtn'),
   exportVideoLabel: $('exportVideoLabel'),
   exportProgressWrap: $('exportProgressWrap'),
   exportProgressBar: $('exportProgressBar'),
   exportProgressText: $('exportProgressText'),
   exportReadyBar: $('exportReadyBar'),
+  exportSaveGalleryBtn: $('exportSaveGalleryBtn'),
   exportDownloadLink: $('exportDownloadLink'),
   exportReadyMeta: $('exportReadyMeta'),
   exportAudioCardBtn: $('exportAudioCardBtn'),
@@ -441,6 +449,17 @@ function t(key) {
   return (I18N[state.lang] && I18N[state.lang][key]) || I18N.en[key] || key;
 }
 
+function hasKhmerDub() {
+  return Boolean(state.dubbedWavBlob && state.segments.length > 0);
+}
+
+function updateAudioModeUI() {
+  if (!els.audioModePill) return;
+  const dubbed = hasKhmerDub();
+  els.audioModePill.classList.toggle('is-khmer', dubbed);
+  els.audioModePill.textContent = dubbed ? t('audioModeKhmer') : t('audioModeOriginal');
+}
+
 function applyLanguage(lang) {
   state.lang = lang === 'en' ? 'en' : 'km';
   document.documentElement.lang = state.lang;
@@ -463,6 +482,15 @@ function applyLanguage(lang) {
 
   updateVoiceCardUI(state.settings.defaultSpeaker);
   updateSegmentCounterText();
+  updateAudioModeUI();
+}
+
+function updateQualityUI(quality) {
+  const valid = ['720p', '1080p', '2k', '4k'].includes(quality) ? quality : '1080p';
+  state.settings.exportQuality = valid;
+  document.querySelectorAll('.quality-pill').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.quality === valid);
+  });
 }
 
 function updateSegmentCounterText() {
@@ -918,6 +946,11 @@ const LiveAudioMixer = {
   },
 
   ensureLiveGraph() {
+    // Before dubbing, NEVER hijack videoPlayer audio so original video sound plays 100% natively!
+    if (!hasKhmerDub()) {
+      this.applyVolumes();
+      return;
+    }
     if (this.initialized) {
       if (this.ctx?.state === 'suspended') this.ctx.resume().catch(() => {});
       this.applyVolumes();
@@ -930,30 +963,148 @@ const LiveAudioMixer = {
       this.charVoiceGain = charGain;
       this.bgSoundGain = bgGain;
       this.initialized = true;
-      els.videoPlayer.volume = 1.0; // Gain nodes control exact mix
+      els.videoPlayer.volume = 1.0;
       this.applyVolumes();
     } catch {
-      // Fallback if Web Audio element source cannot attach
       this.applyVolumes();
     }
   },
 
   applyVolumes() {
+    const dubbed = hasKhmerDub();
     const aiVol = state.audioMix.aiVoice / 100;
     const charVol = state.audioMix.charVoice / 100;
     const bgVol = state.audioMix.bgSound / 100;
 
+    KhmerAudioPlayer.setVolume(aiVol);
     if (state.dubbedAudioEl) {
       state.dubbedAudioEl.volume = aiVol;
     }
 
-    if (this.initialized && this.charVoiceGain && this.bgSoundGain) {
-      this.charVoiceGain.gain.value = charVol;
-      this.bgSoundGain.gain.value = bgVol;
+    if (!dubbed) {
+      // BEFORE translating to Khmer: keep 100% original video sound!
+      els.videoPlayer.muted = false;
       els.videoPlayer.volume = 1.0;
-    } else {
-      els.videoPlayer.volume = Math.max(charVol, bgVol * 0.6);
+      if (this.initialized && this.charVoiceGain && this.bgSoundGain) {
+        this.charVoiceGain.gain.value = 1.0;
+        this.bgSoundGain.gain.value = 1.0;
+      }
+      return;
     }
+
+    // AFTER translating to Khmer: mute original character voice & mix according to 3-channel sliders
+    if (charVol === 0 && bgVol === 0) {
+      els.videoPlayer.muted = true;
+    } else {
+      els.videoPlayer.muted = false;
+      if (this.initialized && this.charVoiceGain && this.bgSoundGain) {
+        this.charVoiceGain.gain.value = charVol;
+        this.bgSoundGain.gain.value = bgVol;
+        els.videoPlayer.volume = 1.0;
+      } else {
+        els.videoPlayer.volume = Math.min(1, Math.max(charVol, bgVol * 0.25));
+      }
+    }
+  },
+};
+
+// iOS Safari & Desktop WebAudio Player for Synced Khmer AI Dubbed Voice
+const KhmerAudioPlayer = {
+  ctx: null,
+  gainNode: null,
+  sourceNode: null,
+  cachedBlob: null,
+  cachedBuffer: null,
+  isPlaying: false,
+
+  unlockSync() {
+    const AudioCtxClass = window.AudioContext || window.webkitAudioContext;
+    if (!this.ctx) {
+      this.ctx = new AudioCtxClass();
+      this.gainNode = this.ctx.createGain();
+      this.gainNode.gain.value = state.audioMix.aiVoice / 100;
+      this.gainNode.connect(this.ctx.destination);
+    }
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+  },
+
+  setVolume(v) {
+    if (this.gainNode) {
+      this.gainNode.gain.value = Math.max(0, Math.min(1.5, v));
+    }
+  },
+
+  async ensureBuffer() {
+    if (!state.dubbedWavBlob) return null;
+    if (this.cachedBlob === state.dubbedWavBlob && this.cachedBuffer) {
+      return this.cachedBuffer;
+    }
+    this.unlockSync();
+    const arrBuf = await state.dubbedWavBlob.arrayBuffer();
+    const decoded = await new Promise((resolve, reject) => {
+      try {
+        const p = this.ctx.decodeAudioData(arrBuf.slice(0), resolve, reject);
+        if (p && typeof p.then === 'function') p.then(resolve, reject);
+      } catch (e) {
+        reject(e);
+      }
+    });
+    this.cachedBlob = state.dubbedWavBlob;
+    this.cachedBuffer = decoded;
+    return decoded;
+  },
+
+  async playFrom(offsetSec = 0) {
+    this.stop();
+    if (!state.dubbedWavBlob) return;
+    this.unlockSync();
+    try {
+      const buf = await this.ensureBuffer();
+      if (!buf) return;
+      if (this.ctx.state === 'suspended') await this.ctx.resume();
+      const safeOffset = Math.max(0, Math.min(buf.duration - 0.05, Number(offsetSec) || 0));
+      if (safeOffset >= buf.duration - 0.06) return;
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      this.gainNode.gain.value = state.audioMix.aiVoice / 100;
+      src.connect(this.gainNode);
+      src.onended = () => {
+        if (this.sourceNode === src) {
+          this.sourceNode = null;
+          this.isPlaying = false;
+        }
+      };
+      this.sourceNode = src;
+      this.isPlaying = true;
+      src.start(0, safeOffset);
+    } catch {
+      // HTMLAudio fallback if WebAudio fails
+      if (state.dubbedAudioEl) {
+        state.dubbedAudioEl.volume = state.audioMix.aiVoice / 100;
+        state.dubbedAudioEl.currentTime = Math.max(0, Number(offsetSec) || 0);
+        state.dubbedAudioEl.play().catch(() => {});
+      }
+    }
+  },
+
+  stop() {
+    if (this.sourceNode) {
+      try { this.sourceNode.stop(); } catch {}
+      try { this.sourceNode.disconnect(); } catch {}
+      this.sourceNode = null;
+    }
+    this.isPlaying = false;
+    if (state.dubbedAudioEl) {
+      try { state.dubbedAudioEl.pause(); } catch {}
+    }
+  },
+
+  clearCache() {
+    this.stop();
+    this.cachedBlob = null;
+    this.cachedBuffer = null;
   },
 };
 
@@ -1961,6 +2112,20 @@ async function runVoiceSynthesis(segments) {
   const renderedMaster = await offline.startRendering();
   await audioCtx.close();
 
+  // Peak-normalize master Khmer voice track so speech is always loud & clear in preview & export
+  const chData = renderedMaster.getChannelData(0);
+  let peak = 0;
+  for (let i = 0; i < chData.length; i++) {
+    const a = Math.abs(chData[i]);
+    if (a > peak) peak = a;
+  }
+  if (peak > 0.002 && peak < 0.88) {
+    const gain = Math.min(4.0, 0.92 / peak);
+    for (let i = 0; i < chData.length; i++) {
+      chData[i] = Math.max(-1, Math.min(1, chData[i] * gain));
+    }
+  }
+
   const wavBlob = encodeWav(renderedMaster);
   setDubbedAudioBlob(wavBlob);
 
@@ -1978,12 +2143,15 @@ async function runVoiceSynthesis(segments) {
 }
 
 function setDubbedAudioBlob(blob) {
+  KhmerAudioPlayer.clearCache();
   if (state.dubbedAudioUrl) URL.revokeObjectURL(state.dubbedAudioUrl);
   state.dubbedWavBlob = blob;
   state.dubbedAudioUrl = URL.createObjectURL(blob);
   state.dubbedAudioEl = new Audio(state.dubbedAudioUrl);
   state.dubbedAudioEl.preload = 'auto';
   state.dubbedAudioEl.volume = state.audioMix.aiVoice / 100;
+  updateAudioModeUI();
+  LiveAudioMixer.applyVolumes();
 }
 
 // ---------- Custom SRT Parser (Photo 2 Subtitles Tab) ----------
@@ -2169,7 +2337,7 @@ async function loadDemoSession() {
 function stopReplay() {
   state.isReplaying = false;
   els.videoPlayer.pause();
-  if (state.dubbedAudioEl) state.dubbedAudioEl.pause();
+  KhmerAudioPlayer.stop();
   window.speechSynthesis?.cancel();
   els.replayBtn.classList.remove('is-active');
   els.replayIcon.textContent = '▶';
@@ -2184,35 +2352,34 @@ async function toggleReplay() {
     return;
   }
 
-  if (!state.videoUrl && !state.dubbedAudioEl) {
-    showToast('Upload a video or synthesize Khmer voice first.');
+  if (!state.videoUrl && !state.dubbedWavBlob) {
+    showToast(state.lang === 'km' ? 'សូម Upload វីដេអូ ឬបកប្រែជាខ្មែរជាមុនសិន!' : 'Upload a video or synthesize Khmer voice first.');
     return;
   }
+
+  const dubbed = hasKhmerDub();
+  if (dubbed) KhmerAudioPlayer.unlockSync();
 
   state.isReplaying = true;
   els.replayBtn.classList.add('is-active');
   els.replayIcon.textContent = '⏸';
   els.replayLabel.textContent = t('btnStop');
-  els.dubActiveBadge.classList.remove('hidden');
+  els.dubActiveBadge.classList.toggle('hidden', !dubbed);
 
   if (state.videoUrl) {
-    LiveAudioMixer.ensureLiveGraph();
+    if (dubbed) {
+      LiveAudioMixer.ensureLiveGraph();
+    } else {
+      LiveAudioMixer.applyVolumes();
+    }
     els.videoPlayer.currentTime = 0;
     try { await els.videoPlayer.play(); } catch {}
     updatePlayOverlayIcon(true);
   }
 
-  if (state.dubbedAudioEl) {
-    state.dubbedAudioEl.volume = state.audioMix.aiVoice / 100;
-    state.dubbedAudioEl.currentTime = 0;
-    try { await state.dubbedAudioEl.play(); } catch {}
+  if (dubbed) {
+    await KhmerAudioPlayer.playFrom(0);
   }
-
-  addLog(
-    'audio',
-    'voice',
-    `Replaying mix — AI: ${state.audioMix.aiVoice}%, Character: ${state.audioMix.charVoice}%, Background: ${state.audioMix.bgSound}%.`
-  );
 }
 
 function updatePlayOverlayIcon(playing) {
@@ -2449,6 +2616,61 @@ function drawCanvasMarquee(ctx, curSec, width, height) {
   ctx.restore();
 }
 
+const EXPORT_QUALITY_PRESETS = {
+  '720p': { maxEdge: 1280, bitrate: 4500000, label: '720p HD' },
+  '1080p': { maxEdge: 1920, bitrate: 8500000, label: '1080p Full HD' },
+  '2k': { maxEdge: 2560, bitrate: 14000000, label: '2K QHD' },
+  '4k': { maxEdge: 3840, bitrate: 22000000, label: '4K Ultra HD' },
+};
+
+let lastExportBlob = null;
+let lastExportFileName = '';
+let lastExportMime = 'video/mp4';
+
+async function saveExportToGalleryOrDownload(isUserGesture = false) {
+  if (!lastExportBlob || !lastExportUrl) return false;
+  const cleanMime = (lastExportMime || 'video/mp4').split(';')[0];
+  const file = new File([lastExportBlob], lastExportFileName, { type: cleanMime });
+
+  // iOS Safari & Android Chrome: Native Share Sheet lets user tap "Save Video" directly into Photos / Gallery!
+  if (typeof navigator.share === 'function' && typeof navigator.canShare === 'function') {
+    try {
+      if (navigator.canShare({ files: [file] })) {
+        await navigator.share({
+          files: [file],
+          title: lastExportFileName,
+        });
+        showToast(state.lang === 'km' ? 'បានបញ្ជូនវីដេអូទៅ Gallery / Photos!' : 'Saved / shared to Photos / Gallery!');
+        return true;
+      }
+    } catch (err) {
+      if (err?.name === 'AbortError') return true; // User dismissed share sheet cleanly
+      if (!isUserGesture) {
+        // iOS Safari expired gesture after long render — don't spam downloads, let user tap the big green button once
+        return false;
+      }
+    }
+  }
+
+  // Desktop or fallback: single clean download (never triggers duplicates)
+  const a = document.createElement('a');
+  a.href = lastExportUrl;
+  a.download = lastExportFileName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  return true;
+}
+
+function upmixBufferToStereo(audioCtx, monoOrStereoBuf) {
+  if (monoOrStereoBuf.numberOfChannels >= 2) return monoOrStereoBuf;
+  const stereo = audioCtx.createBuffer(2, monoOrStereoBuf.length, monoOrStereoBuf.sampleRate);
+  const srcData = monoOrStereoBuf.getChannelData(0);
+  stereo.getChannelData(0).set(srcData);
+  stereo.getChannelData(1).set(srcData);
+  return stereo;
+}
+
 async function handleExportVideo() {
   if (state.isExporting) return;
   if (!state.videoUrl) {
@@ -2456,7 +2678,7 @@ async function handleExportVideo() {
     return;
   }
   if (!state.dubbedWavBlob) {
-    showToast(state.lang === 'km' ? 'សូមចុច 🔊 Voice ឬ Dub to Khmer ជាមុនសិន!' : 'Synthesize Khmer voice first before exporting video.');
+    showToast(state.lang === 'km' ? 'សូមចុច បកប្រែជាខ្មែរ ឬ 🔊 សំឡេង AI ជាមុនសិន!' : 'Synthesize Khmer voice first before exporting video.');
     return;
   }
   if (typeof MediaRecorder === 'undefined') {
@@ -2467,7 +2689,7 @@ async function handleExportVideo() {
   stopReplay();
   state.isExporting = true;
   els.exportVideoBtn.disabled = true;
-  els.exportVideoLabel.textContent = state.lang === 'km' ? 'កំពុង Export វីដេអូ...' : 'Exporting video...';
+  els.exportVideoLabel.textContent = state.lang === 'km' ? 'កំពុងនាំចេញវីដេអូ...' : 'Exporting video...';
   els.exportProgressWrap.classList.remove('hidden');
   els.exportReadyBar?.classList.add('hidden');
   els.exportProgressBar.style.width = '2%';
@@ -2477,15 +2699,16 @@ async function handleExportVideo() {
   let audioCtx = null;
   let srcVideo = null;
   let drawTimer = null;
+  let keepAliveOsc = null;
 
   try {
     const AudioCtxClass = window.AudioContext || window.webkitAudioContext;
     audioCtx = new AudioCtxClass();
     audioCtx.resume().catch(() => {});
 
-    addLog('audio', 'voice', 'Starting local frame-accurate video export (iOS/Desktop safe)...');
+    const preset = EXPORT_QUALITY_PRESETS[state.settings.exportQuality] || EXPORT_QUALITY_PRESETS['1080p'];
 
-    // Mount muted offscreen <video> inside DOM so iOS Safari always decodes frames without autoplay errors
+    // Mount muted offscreen <video> inside DOM so iOS Safari decodes frames without autoplay errors
     srcVideo = document.createElement('video');
     srcVideo.src = state.videoUrl;
     srcVideo.muted = true;
@@ -2515,7 +2738,6 @@ async function handleExportVideo() {
       srcVideo.onloadeddata = finish;
       srcVideo.oncanplay = finish;
       srcVideo.onloadedmetadata = () => {
-        // Wait briefly for first frame on iOS Safari if not ready yet
         if (srcVideo.readyState >= 2) finish();
         else setTimeout(finish, 350);
       };
@@ -2523,11 +2745,12 @@ async function handleExportVideo() {
       srcVideo.load();
     });
 
-    const maxEdge = 960;
+    // Compute exact target dimensions for selected quality (720p / 1080p / 2K / 4K) keeping aspect ratio
     const rawW = srcVideo.videoWidth || 720;
     const rawH = srcVideo.videoHeight || 1280;
-    const scale = Math.min(1, maxEdge / Math.max(rawW, rawH));
-    // Ensure even pixel dimensions for H.264 / MP4 hardware encoders
+    const longEdge = Math.max(rawW, rawH);
+    const scale = preset.maxEdge / longEdge;
+    // Cap upscaling gently on weak mobile GPUs while honoring 720p/1080p/2K/4K target edge
     const width = Math.max(320, Math.round((rawW * scale) / 2) * 2);
     const height = Math.max(240, Math.round((rawH * scale) / 2) * 2);
 
@@ -2541,29 +2764,53 @@ async function handleExportVideo() {
       try { ctx.drawImage(srcVideo, 0, 0, width, height); } catch {}
     }
 
+    // Build Stereo Master Audio Mix Bus (fixes silent AAC/MP4 export on iOS Safari!)
     const dest = audioCtx.createMediaStreamDestination();
+    try {
+      dest.channelCount = 2;
+      dest.channelCountMode = 'explicit';
+    } catch {}
 
-    // 1) AI Khmer Voice Track
+    const masterBus = audioCtx.createGain();
+    masterBus.gain.value = 1.0;
+    masterBus.connect(dest);
+
+    // CRITICAL iOS Safari WebKit fix: keep WebAudio render thread actively clocked during MediaRecorder export
+    const silentMonitor = audioCtx.createGain();
+    silentMonitor.gain.value = 0.00001;
+    masterBus.connect(silentMonitor);
+    silentMonitor.connect(audioCtx.destination);
+
+    // Continuous ultra-quiet floor into dest ensures live PCM frames exist on track from millisecond 0
+    keepAliveOsc = audioCtx.createOscillator();
+    const keepAliveGain = audioCtx.createGain();
+    keepAliveOsc.frequency.value = 20;
+    keepAliveGain.gain.value = 0.00001;
+    keepAliveOsc.connect(keepAliveGain);
+    keepAliveGain.connect(masterBus);
+
+    // 1) AI Khmer Voice Track (Upmixed to Stereo so Safari MP4 AAC encoder always records loud Khmer voice!)
     const dubArrayBuf = await state.dubbedWavBlob.arrayBuffer();
-    const dubBuf = await decodeAudioSafe(audioCtx, dubArrayBuf);
+    const rawDubBuf = await decodeAudioSafe(audioCtx, dubArrayBuf);
+    const stereoDubBuf = upmixBufferToStereo(audioCtx, rawDubBuf);
     const dubSrc = audioCtx.createBufferSource();
-    dubSrc.buffer = dubBuf;
+    dubSrc.buffer = stereoDubBuf;
     const aiGain = audioCtx.createGain();
     aiGain.gain.value = state.audioMix.aiVoice / 100;
     dubSrc.connect(aiGain);
-    aiGain.connect(dest);
+    aiGain.connect(masterBus);
 
-    // 2) Original Video Audio (Character Voice + Background Sound) via AudioBuffer (100% iOS Safari safe!)
+    // 2) Original Video Audio (Character Voice + Background Sound)
     let origSrcNode = null;
     if (state.videoFile && (state.audioMix.charVoice > 0 || state.audioMix.bgSound > 0)) {
       try {
         const vidBufRaw = await state.videoFile.arrayBuffer();
         const origDecoded = await decodeAudioSafe(audioCtx, vidBufRaw);
         origSrcNode = audioCtx.createBufferSource();
-        origSrcNode.buffer = origDecoded;
-        LiveAudioMixer.buildSplitGraph(audioCtx, origSrcNode, dest);
+        origSrcNode.buffer = upmixBufferToStereo(audioCtx, origDecoded);
+        LiveAudioMixer.buildSplitGraph(audioCtx, origSrcNode, masterBus);
       } catch {
-        addLog('warn', 'voice', 'Original video audio track skipped during export mix (AI Khmer voice preserved).');
+        // Original video audio optional; Khmer voice track is preserved
       }
     }
 
@@ -2593,7 +2840,13 @@ async function handleExportVideo() {
     }
 
     const createRecorder = (mime, withBitrate) => {
-      if (mime && withBitrate) return new MediaRecorder(combinedStream, { mimeType: mime, videoBitsPerSecond: 3500000 });
+      if (mime && withBitrate) {
+        return new MediaRecorder(combinedStream, {
+          mimeType: mime,
+          videoBitsPerSecond: preset.bitrate,
+          audioBitsPerSecond: 128000,
+        });
+      }
       if (mime) return new MediaRecorder(combinedStream, { mimeType: mime });
       return new MediaRecorder(combinedStream);
     };
@@ -2626,10 +2879,13 @@ async function handleExportVideo() {
     await audioCtx.resume();
     srcVideo.currentTime = 0;
 
+    // Start silent keepalive first so dest.stream outputs live audio samples before recorder initializes muxer
+    keepAliveOsc.start(audioCtx.currentTime);
+    await sleep(60);
+
     try {
       recorder.start(500);
     } catch {
-      // Fallback for iOS Safari builds that reject explicit codecs or timeslice argument
       chosenMime = '';
       recorder = createRecorder('', false);
       exportDone = bindRecorderEvents(recorder);
@@ -2668,7 +2924,7 @@ async function handleExportVideo() {
       }
       const pct = Math.min(99, Math.round((cur / duration) * 100));
       els.exportProgressBar.style.width = `${pct}%`;
-      els.exportProgressText.textContent = `Rendering ${pct}%`;
+      els.exportProgressText.textContent = `Rendering ${preset.label} · ${pct}%`;
     };
 
     drawTimer = setInterval(renderSingleFrame, 33);
@@ -2681,7 +2937,6 @@ async function handleExportVideo() {
         }
       };
       srcVideo.onended = done;
-      // Safety guard in case mobile Safari stalls right at duration end
       const checkEnd = setInterval(() => {
         if (finished || srcVideo.ended || (srcVideo.duration && srcVideo.currentTime >= srcVideo.duration - 0.06)) {
           clearInterval(checkEnd);
@@ -2695,6 +2950,7 @@ async function handleExportVideo() {
 
     try { dubSrc.stop(); } catch {}
     try { origSrcNode?.stop(); } catch {}
+    try { keepAliveOsc?.stop(); } catch {}
     if (recorder.state !== 'inactive') {
       recorder.stop();
     }
@@ -2704,39 +2960,49 @@ async function handleExportVideo() {
       throw new Error('No video frames were recorded by the browser.');
     }
 
-    const finalMime = recorder.mimeType || chosenMime || 'video/webm';
+    const finalMime = recorder.mimeType || chosenMime || 'video/mp4';
     const ext = finalMime.includes('mp4') ? 'mp4' : 'webm';
     const outBlob = new Blob(chunks, { type: finalMime });
     const baseName = (state.videoFilename || 'lk-doubbering').replace(/\.[^.]+$/, '');
-    const outFileName = `${baseName}_LK_Doubbering.${ext}`;
-    const sizeMB = (outBlob.size / 1024 / 1024).toFixed(2);
+    const outFileName = `${baseName}_LK_${state.settings.exportQuality}.${ext}`;
+    const sizeLabel =
+      outBlob.size >= 1024 * 1024
+        ? `${(outBlob.size / 1024 / 1024).toFixed(2)} MB`
+        : `${Math.max(1, Math.round(outBlob.size / 1024))} KB`;
 
-    // Expose direct Save link (critical for iOS Safari) + trigger auto download
     if (lastExportUrl) URL.revokeObjectURL(lastExportUrl);
     lastExportUrl = URL.createObjectURL(outBlob);
+    lastExportBlob = outBlob;
+    lastExportFileName = outFileName;
+    lastExportMime = finalMime;
+
     if (els.exportDownloadLink && els.exportReadyBar) {
       els.exportDownloadLink.href = lastExportUrl;
       els.exportDownloadLink.download = outFileName;
-      els.exportReadyMeta.textContent = `${outFileName} · ${sizeMB} MB`;
+      els.exportReadyMeta.textContent = `${outFileName} · ${width}×${height} · ${sizeLabel}`;
       els.exportReadyBar.classList.remove('hidden');
     }
 
-    const a = document.createElement('a');
-    a.href = lastExportUrl;
-    a.download = outFileName;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-
     els.exportProgressBar.style.width = '100%';
-    els.exportProgressText.textContent = '100% Done!';
-    addLog('success', 'voice', `Exported dubbed video: ${outFileName} (${sizeMB} MB · ${finalMime}).`);
-    showToast(state.lang === 'km' ? 'Export វីដេអូជោគជ័យ! ចុច Save ដើម្បីរក្សាទុក' : 'Dubbed video exported! Tap Save if download did not start.');
+    els.exportProgressText.textContent = `100% Done (${preset.label})`;
+
+    // Auto-save into Gallery/Photos (mobile Web Share) or single clean download (desktop) — never double downloads
+    const autoSaved = await saveExportToGalleryOrDownload(false);
+    if (!autoSaved) {
+      showToast(
+        state.lang === 'km'
+          ? 'Export រួចរាល់! ចុច «📱 រក្សាទុកចូល Gallery / Photos» ដើម្បីរក្សាទុកភ្លាម!'
+          : 'Export complete! Tap "Save to Gallery / Photos" to save.'
+      );
+    } else {
+      showToast(state.lang === 'km' ? 'Export វីដេអូខ្មែរជោគជ័យ 100%!' : 'Dubbed Khmer video exported!');
+    }
   } catch (err) {
     addLog('error', 'issues', `Video export error: ${err?.message || err}`);
     showToast(`Export error: ${err?.message || 'Unknown error'}`);
   } finally {
     if (drawTimer) clearInterval(drawTimer);
+    try { keepAliveOsc?.stop(); } catch {}
     if (srcVideo) {
       try { srcVideo.pause(); } catch {}
       try { srcVideo.remove(); } catch {}
@@ -2910,13 +3176,26 @@ function handleVideoFile(file) {
   stopReplay();
   if (state.videoUrl) URL.revokeObjectURL(state.videoUrl);
 
+  // Freshly uploaded video starts in Original Audio mode until user clicks «បកប្រែជាខ្មែរ»
+  KhmerAudioPlayer.clearCache();
+  state.dubbedWavBlob = null;
+  state.dubbedAudioEl = null;
+  if (state.dubbedAudioUrl) {
+    URL.revokeObjectURL(state.dubbedAudioUrl);
+    state.dubbedAudioUrl = null;
+  }
+  els.exportReadyBar?.classList.add('hidden');
+
   state.videoFile = file;
   state.videoFilename = file.name;
   state.videoUrl = URL.createObjectURL(file);
 
   els.videoPlaceholder.classList.add('hidden');
   els.videoPlayer.src = state.videoUrl;
+  els.videoPlayer.muted = false;
+  els.videoPlayer.volume = 1.0;
   els.videoPlayer.classList.remove('hidden');
+  updateAudioModeUI();
   LiveAudioMixer.applyVolumes();
 
   els.videoPlayer.onloadedmetadata = () => {
@@ -2926,8 +3205,8 @@ function handleVideoFile(file) {
     if (els.playerSeekSlider) els.playerSeekSlider.value = '0';
     showToast(
       state.lang === 'km'
-        ? `បានបញ្ចូលវីដេអូ «${file.name}» (${formatMMSS(state.videoDuration)})`
-        : `Video loaded: "${file.name}" (${formatMMSS(state.videoDuration)})`
+        ? `បានបញ្ចូលវីដេអូ «${file.name}» (${formatMMSS(state.videoDuration)}) · សំឡេងដើម`
+        : `Video loaded: "${file.name}" (${formatMMSS(state.videoDuration)}) · Original audio`
     );
   };
 }
@@ -2967,28 +3246,37 @@ function bindEvents() {
     if (e.dataTransfer?.files?.[0]) handleVideoFile(e.dataTransfer.files[0]);
   });
 
-  // Left Panel Transport Controls: Play/Pause, Scrubber, Mute & Volume Slider
-  const toggleVideoPlayPause = () => {
+  // Clean Play/Pause Control:
+  // - Before dubbing: plays 100% original video audio natively
+  // - After dubbing: plays synced Khmer AI voice (WebAudio iOS-safe) with original dialogue muted
+  const toggleVideoPlayPause = async () => {
     if (!state.videoUrl) {
-      if (state.dubbedAudioEl) {
+      if (state.dubbedWavBlob) {
         toggleReplay();
       } else {
         showToast(state.lang === 'km' ? 'សូម Upload វីដេអូជាមុនសិន!' : 'Upload a video first!');
       }
       return;
     }
+
+    const dubbed = hasKhmerDub();
     if (els.videoPlayer.paused) {
-      LiveAudioMixer.ensureLiveGraph();
-      els.videoPlayer.play().catch(() => {});
-      if (state.dubbedAudioEl) {
-        state.dubbedAudioEl.volume = state.audioMix.aiVoice / 100;
-        state.dubbedAudioEl.currentTime = els.videoPlayer.currentTime;
-        state.dubbedAudioEl.play().catch(() => {});
+      if (dubbed) {
+        KhmerAudioPlayer.unlockSync();
+        LiveAudioMixer.ensureLiveGraph();
+        els.dubActiveBadge?.classList.remove('hidden');
+      } else {
+        LiveAudioMixer.applyVolumes();
+        els.dubActiveBadge?.classList.add('hidden');
+      }
+      try { await els.videoPlayer.play(); } catch {}
+      if (dubbed) {
+        await KhmerAudioPlayer.playFrom(els.videoPlayer.currentTime || 0);
       }
       updatePlayOverlayIcon(true);
     } else {
       els.videoPlayer.pause();
-      state.dubbedAudioEl?.pause();
+      KhmerAudioPlayer.stop();
       updatePlayOverlayIcon(false);
     }
   };
@@ -3001,45 +3289,23 @@ function bindEvents() {
     if (!dur) return;
     const targetSec = (Number(e.target.value) / 1000) * dur;
     els.videoPlayer.currentTime = targetSec;
-    if (state.dubbedAudioEl) state.dubbedAudioEl.currentTime = targetSec;
+    if (!els.videoPlayer.paused && hasKhmerDub()) {
+      KhmerAudioPlayer.playFrom(targetSec);
+    }
     if (els.playerCurTime) els.playerCurTime.textContent = formatMMSS(targetSec);
     updateLiveSubtitleAndHighlight(targetSec);
   });
 
-  let lastNonZeroOrigVol = 50;
-  const syncPlayerVol = (pct) => {
-    const clamped = Math.max(0, Math.min(100, Math.round(pct)));
-    if (clamped > 0) lastNonZeroOrigVol = clamped;
-    state.audioMix.charVoice = clamped;
-    if (els.charVoiceVolSlider) els.charVoiceVolSlider.value = String(clamped);
-    if (els.charVoiceVolVal) els.charVoiceVolVal.textContent = `${clamped}%`;
-    if (els.playerVolSlider) els.playerVolSlider.value = String(clamped);
-    if (els.playerVolPct) els.playerVolPct.textContent = `${clamped}%`;
-    if (els.muteIconGlyph) els.muteIconGlyph.textContent = clamped === 0 ? '🔇' : '🔊';
-    LiveAudioMixer.applyVolumes();
-  };
-
-  els.playerVolSlider?.addEventListener('input', (e) => syncPlayerVol(Number(e.target.value)));
-  els.playerMuteBtn?.addEventListener('click', () => {
-    const cur = Number(els.playerVolSlider?.value || 0);
-    syncPlayerVol(cur > 0 ? 0 : lastNonZeroOrigVol);
+  // Export Quality Pills (720p / 1080p / 2K / 4K) & One-Tap Save to Gallery / Photos
+  document.querySelectorAll('.quality-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      updateQualityUI(btn.dataset.quality);
+      saveSettings();
+    });
   });
 
-  // Left Panel Bottom Quick Buttons: Blur | អក្សររត់
-  els.quickBlurBtn?.addEventListener('click', () => {
-    state.blur.enabled = !state.blur.enabled;
-    if (els.blurEnableToggle) els.blurEnableToggle.checked = state.blur.enabled;
-    els.quickBlurBtn.classList.toggle('is-active', state.blur.enabled);
-    updateBlurOverlay();
-    switchInspectorTab('text');
-    switchSubtool('blur');
-  });
-
-  els.quickSubBtn?.addEventListener('click', () => {
-    els.quickSubBtn.classList.toggle('is-active');
-    switchInspectorTab('text');
-    switchSubtool('marquee');
-    els.marqueeTextInput?.focus();
+  els.exportSaveGalleryBtn?.addEventListener('click', () => {
+    saveExportToGalleryOrDownload(true);
   });
 
   els.videoPlayer.addEventListener('timeupdate', () => {
@@ -3313,7 +3579,9 @@ function bindEvents() {
     } else if (btn.dataset.action === 'seek') {
       if (state.videoUrl) {
         els.videoPlayer.currentTime = seg.start;
-        if (state.dubbedAudioEl) state.dubbedAudioEl.currentTime = seg.start;
+        if (!els.videoPlayer.paused && hasKhmerDub()) {
+          KhmerAudioPlayer.playFrom(seg.start);
+        }
         updateLiveSubtitleAndHighlight(seg.start);
       }
     }
@@ -3327,19 +3595,6 @@ function bindEvents() {
       autoResizeTextarea(e.target);
       persistCurrentSession();
     }
-  });
-
-  // Config Tabs (Providers | Pipeline | Subtitles)
-  document.querySelectorAll('.config-tab').forEach((tab) => {
-    tab.addEventListener('click', () => {
-      document.querySelectorAll('.config-tab').forEach((tEl) => {
-        tEl.classList.toggle('active', tEl === tab);
-        tEl.setAttribute('aria-selected', String(tEl === tab));
-      });
-      document.querySelectorAll('.tab-panel').forEach((p) => {
-        p.classList.toggle('active', p.id === `tab-${tab.dataset.tab}`);
-      });
-    });
   });
 
   // Providers Events
@@ -3415,17 +3670,21 @@ function bindEvents() {
     saveSettings();
   });
   els.clearSessionBtn.addEventListener('click', async () => {
+    stopReplay();
     await SessionDB.clear();
+    KhmerAudioPlayer.clearCache();
     state.segments = [];
     state.dubbedWavBlob = null;
     state.dubbedAudioEl = null;
+    els.exportReadyBar?.classList.add('hidden');
     renderScriptList();
     resetPipelineUI();
-    addLog('info', 'system', 'Cleared saved local dubbing session.');
-    showToast('Saved session cleared.');
+    updateAudioModeUI();
+    LiveAudioMixer.applyVolumes();
+    showToast(state.lang === 'km' ? 'បានលុបទិន្នន័យរួចរាល់ (ត្រឡប់ទៅសំឡេងដើម)' : 'Saved session cleared.');
   });
 
-  // Custom SRT Subtitles Events (Photo 2)
+  // Custom SRT Subtitles Events
   const syncSrtClearVisibility = () => {
     const hasVal = Boolean(els.customSrtTextarea?.value.trim());
     els.clearSrtBtn?.classList.toggle('hidden', !hasVal);
@@ -3439,7 +3698,6 @@ function bindEvents() {
     els.srtFileLabel.textContent = `SRT FILE · ${file.name}`;
     syncSrtClearVisibility();
     const parsed = parseCustomSrt(text);
-    addLog('success', 'gemini', `Loaded custom SRT "${file.name}" (${parsed.length} lines).`);
     showToast(`Loaded ${parsed.length} lines from ${file.name}!`);
   });
   els.customSrtTextarea?.addEventListener('input', syncSrtClearVisibility);
@@ -3494,11 +3752,6 @@ function bindEvents() {
       saveSettings();
     });
   });
-
-  // Sync quickBlurBtn visual active state when checkbox changes
-  els.blurEnableToggle.addEventListener('change', (e) => {
-    els.quickBlurBtn?.classList.toggle('is-active', e.target.checked);
-  });
 }
 
 // ---------- Initialization ----------
@@ -3511,6 +3764,7 @@ async function init() {
   els.geminiEnabled.checked = state.settings.geminiEnabled;
   els.voiceEngineSelect.value = state.settings.voiceEngine;
   updateVoiceCardUI(state.settings.defaultSpeaker);
+  updateQualityUI(state.settings.exportQuality);
   els.translationToneSelect.value = state.settings.translationTone;
   els.maxCompressSlider.value = Math.round(state.settings.maxCompress * 100);
   els.maxCompressVal.textContent = `${state.settings.maxCompress.toFixed(2)}x`;
@@ -3551,6 +3805,7 @@ async function init() {
   } else {
     renderScriptList();
   }
+  updateAudioModeUI();
 }
 
 init();

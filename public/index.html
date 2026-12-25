@@ -96,18 +96,22 @@
     </div>
   </header>
 
-  <!-- 3-PANEL STUDIO WORKSTATION (Matching Reference Photo 1) -->
+  <!-- ORDERED STUDIO WORKSPACE:
+       1. កន្លែងមើលវីដេអូ (Video Preview + Clean Play Button Only)
+       2. តួអង្គ | ប្តូរអក្សរ | សំឡេង | នាំចេញ (Photo 1 — directly under Video)
+       3. តារាងអក្សររត់ និងពាក្យសន្ទនា (Directly under Photo 1) -->
   <main class="studio-workspace" id="top">
     <input type="file" id="videoInput" accept="video/mp4,video/quicktime,video/webm,video/*" hidden />
 
     <!-- ================================================================ -->
-    <!-- COLUMN 1 (LEFT): កន្លែងមើលវីដេអូ (Video Preview & Player Controls) -->
+    <!-- SECTION 1: កន្លែងមើលវីដេអូ (Video Preview + Play Button Only)     -->
     <!-- ================================================================ -->
     <section class="studio-panel panel-video" id="videoPanel">
       <div class="panel-header">
         <div class="panel-title-wrap">
           <span class="cyan-dot" aria-hidden="true"></span>
           <h2 class="panel-title" data-i18n="videoPanelTitle">កន្លែងមើលវីដេអូ</h2>
+          <span class="audio-mode-pill" id="audioModePill">🔊 សំឡេងដើម</span>
         </div>
         <button type="button" class="panel-pill-btn" id="uploadVideoBtn" data-i18n="uploadVideoBtn">Upload វីដេអូ</button>
       </div>
@@ -137,7 +141,7 @@
         <span class="hud-badge hidden" id="dubActiveBadge">KHMER DUB</span>
       </div>
 
-      <!-- Transport Bar (00:00 — Duration, Scrubber, Blue Play Button, Mute + Volume Slider) -->
+      <!-- Clean Player Controls: Timeline + Play Button ONLY (Volume/Mute/Blur/Text buttons removed per Photo 2) -->
       <div class="player-controls">
         <div class="player-time-row">
           <span id="playerCurTime">00:00</span>
@@ -146,99 +150,23 @@
 
         <input type="range" id="playerSeekSlider" class="seek-slider" min="0" max="1000" value="0" aria-label="Seek video timeline" />
 
-        <div class="player-transport-row">
+        <div class="player-play-only-row">
           <button type="button" class="play-sq-btn" id="playerPlayBtn" aria-label="Play or pause video">
-            <svg id="playIconSvg" viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+            <svg id="playIconSvg" viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
               <polygon points="6,4 20,12 6,20" />
             </svg>
-            <svg id="pauseIconSvg" class="hidden" viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+            <svg id="pauseIconSvg" class="hidden" viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
               <rect x="6" y="4" width="4.5" height="16" rx="1" />
               <rect x="13.5" y="4" width="4.5" height="16" rx="1" />
             </svg>
           </button>
-
-          <button type="button" class="mute-ico-btn" id="playerMuteBtn" title="Mute / Unmute original video" aria-label="Toggle original video audio">
-            <span id="muteIconGlyph">🔇</span>
-          </button>
-
-          <input type="range" id="playerVolSlider" class="vol-slider" min="0" max="100" value="0" aria-label="Original video volume" />
-          <span class="vol-pct" id="playerVolPct">0%</span>
-        </div>
-
-        <!-- Bottom 2 Quick Buttons: Blur (Dark Indigo) | អក្សររត់ (Warm Amber/Orange) -->
-        <div class="quick-bottom-row">
-          <button type="button" class="quick-btn quick-blur-btn" id="quickBlurBtn" data-i18n="toolBlur">Blur</button>
-          <button type="button" class="quick-btn quick-sub-btn" id="quickSubBtn" data-i18n="toolMarquee">អក្សររត់</button>
         </div>
       </div>
     </section>
 
     <!-- ================================================================ -->
-    <!-- COLUMN 2 (CENTER): តារាងអក្សររត់ និងពាក្យសន្ទនា (Script Table)   -->
-    <!-- ================================================================ -->
-    <section class="studio-panel panel-script" id="scriptCard">
-      <div class="panel-header">
-        <div class="panel-title-wrap">
-          <h2 class="panel-title" data-i18n="scriptPanelTitle">តារាងអក្សររត់ និងពាក្យសន្ទនា</h2>
-          <span class="row-count-badge" id="segmentCounter">0 ជួរ</span>
-        </div>
-        <button type="button" class="panel-pill-btn" id="addLineBtn" data-i18n="addLine">+ បន្ថែមបន្ទាត់ថ្មី</button>
-      </div>
-
-      <!-- Compact Inline AI Progress Strip (only visible while AI is actively processing) -->
-      <div class="inline-ai-strip hidden" id="inlineAiStrip" aria-live="polite">
-        <div class="inline-ai-top">
-          <span class="inline-ai-badge">
-            <span class="dot-live"></span>
-            <span id="inlineAiStage">AI SPEECH RECOGNITION</span>
-          </span>
-          <span class="inline-ai-pct" id="inlineAiPct">0%</span>
-        </div>
-        <div class="inline-ai-headline" id="inlineAiHeadline">កំពុងដំណើរការ...</div>
-        <div class="inline-ai-bar">
-          <div class="inline-ai-fill" id="pipelineProgress" style="width: 0%"></div>
-        </div>
-      </div>
-
-      <!-- Compact Script Action Toolbar (visible once dialogue lines exist) -->
-      <div class="script-toolbar hidden" id="scriptToolbar">
-        <button type="button" class="mini-action-btn" id="resynthVoiceBtn" title="Synthesize Khmer AI voice">
-          <span>🔊</span> <span data-i18n="btnVoice">សំឡេង AI</span>
-        </button>
-        <button type="button" class="mini-action-btn" id="replayBtn" title="Replay video with Khmer voice">
-          <span id="replayIcon">▶</span> <span id="replayLabel" data-i18n="btnReplay">ចាក់ស្តាប់</span>
-        </button>
-        <button type="button" class="mini-action-btn" id="downloadAudioBtn" title="Download dubbed audio (.wav)">
-          <span>⬇️</span> <span data-i18n="btnAudio">.wav</span>
-        </button>
-        <button type="button" class="mini-action-btn" id="downloadSrtBtn" title="Download Khmer subtitles (.srt)">
-          <span>⬇️</span> <span>.srt</span>
-        </button>
-        <button type="button" class="mini-action-btn accent-export-pill" id="quickExportJumpBtn" title="Export dubbed MP4">
-          <span>🎬</span> <span data-i18n="tabExport">នាំចេញ</span>
-        </button>
-      </div>
-
-      <!-- Script Panel Body: Empty State (Photo 1) OR Editable Dialogue Rows -->
-      <div class="script-panel-body">
-        <div class="script-empty" id="scriptEmpty">
-          <button type="button" class="empty-plus-box" id="emptyStartBtn" aria-label="Start AI Khmer Dubbing">+</button>
-          <h3 class="empty-heading" data-i18n="emptyHeading">ចាប់ផ្ដើមបញ្ចូលសំឡេងខ្មែរ AI</h3>
-          <p class="empty-guide" data-i18n="emptyGuide">
-            ១. Upload វីដេអូ → ២. ចុច «បកប្រែជាខ្មែរ» (ស្តាប់សំឡេងតួអង្គដើមដោយមិនរំខានបទចម្រៀង) → ៣. កែសម្រួល និង Export MP4
-          </p>
-          <div class="empty-cta-row">
-            <button type="button" class="empty-dub-btn" id="emptyDubBtn" data-i18n="emptyDubCta">✨ បកប្រែជាខ្មែរ</button>
-            <button type="button" class="empty-demo-btn" id="quickDemoBtn" data-i18n="emptyDemoCta">✦ សាកល្បងគំរូ (Demo)</button>
-          </div>
-        </div>
-
-        <div class="script-list" id="scriptList"></div>
-      </div>
-    </section>
-
-    <!-- ================================================================ -->
-    <!-- COLUMN 3 (RIGHT): 4-Tab Inspector (តួអង្គ | ប្តូរអក្សរ | សំឡេង | នាំចេញ) -->
+    <!-- SECTION 2 (Directly Below Video): 4-Tab Studio Controls (Photo 1) -->
+    <!-- តួអង្គ | ប្តូរអក្សរ | សំឡេង | នាំចេញ                              -->
     <!-- ================================================================ -->
     <aside class="studio-panel panel-inspector" id="inspectorPanel">
       <div class="inspector-tabs" role="tablist" aria-label="Studio settings">
@@ -249,17 +177,17 @@
       </div>
 
       <div class="inspector-body">
-        <!-- TAB 1: តួអង្គ (Character Voice Selection — Exact Match to Photo 1) -->
+        <!-- TAB 1: តួអង្គ (Character Voice Selection — Exact Photo 1) -->
         <div class="tab-panel active" id="tab-voice" role="tabpanel">
           <div class="inspector-section-label" data-i18n="selectAiVoiceLabel">ជ្រើសរើសសំឡេងតួអង្គ AI (Edge-TTS ខ្មែរ)</div>
 
           <div class="voice-card-list" id="voiceCardList">
-            <button type="button" class="voice-card active" data-voice-pick="Piseth" id="voiceCardPiseth">
+            <button type="button" class="voice-card" data-voice-pick="Piseth" id="voiceCardPiseth">
               <div class="voice-card-info">
                 <div class="voice-card-name">Piseth</div>
                 <div class="voice-card-meta">ប្រុស · km-KH-PisethNeural</div>
               </div>
-              <span class="voice-card-badge" id="voiceBadgePiseth" data-i18n="voiceInUse">កំពុងប្រើ</span>
+              <span class="voice-card-badge" id="voiceBadgePiseth" data-i18n="voiceSelect">ជ្រើសរើស</span>
             </button>
 
             <button type="button" class="voice-card" data-voice-pick="Sreymom" id="voiceCardSreymom">
@@ -270,23 +198,23 @@
               <span class="voice-card-badge" id="voiceBadgeSreymom" data-i18n="voiceSelect">ជ្រើសរើស</span>
             </button>
 
-            <button type="button" class="voice-card" data-voice-pick="auto" id="voiceCardAuto">
+            <button type="button" class="voice-card active" data-voice-pick="auto" id="voiceCardAuto">
               <div class="voice-card-info">
                 <div class="voice-card-name">Auto (ប្រុស / ស្រី)</div>
                 <div class="voice-card-meta">ស្វ័យប្រវត្តិ · Piseth &amp; Sreymom</div>
               </div>
-              <span class="voice-card-badge" id="voiceBadgeAuto" data-i18n="voiceSelect">ជ្រើសរើស</span>
+              <span class="voice-card-badge" id="voiceBadgeAuto" data-i18n="voiceInUse">កំពុងប្រើ</span>
             </button>
           </div>
 
-          <!-- Hidden select kept synced for backward state compatibility -->
+          <!-- Hidden select kept synced for state compatibility -->
           <select id="defaultSpeakerSelect" hidden>
-            <option value="Piseth" selected>Piseth</option>
+            <option value="Piseth">Piseth</option>
             <option value="Sreymom">Sreymom</option>
-            <option value="auto">auto</option>
+            <option value="auto" selected>auto</option>
           </select>
 
-          <!-- Collapsible Gemini API Keys & AI Engine Configuration (keeps Tab 1 sleek like Photo 1) -->
+          <!-- Collapsible Gemini API Keys & AI Engine Configuration -->
           <details class="inspector-details" id="apiConfigDetails">
             <summary class="inspector-summary">
               <span>🔑 <span data-i18n="apiSettingsSummary">Google Gemini API Key &amp; ការកំណត់ AI</span></span>
@@ -304,16 +232,16 @@
               <div class="api-keys-list" id="apiKeysList"></div>
 
               <div class="keys-toolbar">
-                <button type="button" class="tool-btn" id="addKeyBtn" data-i18n="addKey">+ Add key</button>
+                <button type="button" class="tool-btn" id="addKeyBtn" data-i18n="addKey">+ បន្ថែម Key</button>
                 <button type="button" class="tool-btn" id="toggleKeysVisBtn">👁 Show</button>
-                <button type="button" class="tool-btn" id="checkKeysBtn" data-i18n="checkKeys">✓ Check</button>
+                <button type="button" class="tool-btn" id="checkKeysBtn" data-i18n="checkKeys">✓ ពិនិត្យ</button>
                 <span class="keys-count" id="keysCountLabel">1 key</span>
               </div>
 
               <div class="setting-field">
                 <label for="voiceEngineSelect" data-i18n="voiceEngineLabel">ប្រព័ន្ធសំឡេងខ្មែរ (Free)</label>
                 <select id="voiceEngineSelect">
-                  <option value="auto" selected>Auto (Edge Neural → Gemini TTS)</option>
+                  <option value="auto" selected>Auto (Edge Neural → Khmer TTS → Gemini)</option>
                   <option value="edge">Microsoft Edge Neural (Khmer)</option>
                   <option value="gemini">Google Gemini Native TTS</option>
                   <option value="browser">Browser SpeechSynthesis</option>
@@ -332,7 +260,7 @@
               <div class="models-section">
                 <div class="models-header">
                   <span class="models-label">MODELS</span>
-                  <button type="button" class="tool-btn" id="loadModelsBtn" data-i18n="loadModels">↻ Load</button>
+                  <button type="button" class="tool-btn" id="loadModelsBtn" data-i18n="loadModels">↻ ទាញយក</button>
                 </div>
                 <textarea id="modelsTextarea" class="models-textarea" rows="4" spellcheck="false" aria-label="Gemini models">gemini-2.5-flash
 gemini-2.5-flash-lite
@@ -582,12 +510,12 @@ gemini-flash-lite-latest</textarea>
             </div>
           </div>
 
-          <div class="setting-field" style="margin-top: 12px;">
+          <div class="setting-field" style="margin-top: 8px;">
             <label for="maxCompressSlider">Timeline Auto-Fit Speed: <strong id="maxCompressVal">1.35x</strong></label>
             <input type="range" id="maxCompressSlider" min="100" max="175" value="135" />
           </div>
 
-          <label class="toggle-row" style="margin-top: 8px;">
+          <label class="toggle-row">
             <div>
               <strong>Timeline auto-fit sync</strong>
               <span>តម្រឹមសំឡេងខ្មែរឱ្យស៊ីតាមម៉ោងដើម</span>
@@ -595,7 +523,7 @@ gemini-flash-lite-latest</textarea>
             <input type="checkbox" id="timelineFitToggle" checked />
           </label>
 
-          <label class="toggle-row" style="margin-top: 8px;">
+          <label class="toggle-row">
             <div>
               <strong>Auto-save session locally</strong>
               <span>រក្សាទុកអត្ថបទ និងសំឡេងស្វ័យប្រវត្តិ</span>
@@ -604,13 +532,32 @@ gemini-flash-lite-latest</textarea>
           </label>
         </div>
 
-        <!-- TAB 4: នាំចេញ (Export Dubbed Video MP4, Audio WAV, Subtitles SRT) -->
+        <!-- TAB 4: នាំចេញ (Video Quality Picker 720p/1080p/2K/4K + Direct Save to Photos/Gallery) -->
         <div class="tab-panel" id="tab-export" role="tabpanel">
-          <div class="inspector-section-label" data-i18n="exportSectionLabel">នាំចេញវីដេអូ និងឯកសារ</div>
+          <div class="inspector-section-label" data-i18n="exportQualityLabel">ជ្រើសរើសកម្រិតគុណភាពវីដេអូ</div>
+
+          <div class="quality-grid" id="qualityGrid" role="radiogroup" aria-label="Export video resolution">
+            <button type="button" class="quality-pill" data-quality="720p">
+              <strong>720p</strong>
+              <span>HD</span>
+            </button>
+            <button type="button" class="quality-pill active" data-quality="1080p">
+              <strong>1080p</strong>
+              <span>Full HD</span>
+            </button>
+            <button type="button" class="quality-pill" data-quality="2k">
+              <strong>2K</strong>
+              <span>QHD</span>
+            </button>
+            <button type="button" class="quality-pill" data-quality="4k">
+              <strong>4K</strong>
+              <span>Ultra HD</span>
+            </button>
+          </div>
 
           <button type="button" class="export-video-btn" id="exportVideoBtn">
             <span class="btn-emoji">🎬</span>
-            <span id="exportVideoLabel" data-i18n="exportDubbedVideo">Export dubbed video</span>
+            <span id="exportVideoLabel" data-i18n="exportDubbedVideo">នាំចេញវីដេអូ (Export MP4)</span>
           </button>
 
           <div class="export-progress-wrap hidden" id="exportProgressWrap">
@@ -621,7 +568,8 @@ gemini-flash-lite-latest</textarea>
           </div>
 
           <div class="export-ready-bar hidden" id="exportReadyBar">
-            <a id="exportDownloadLink" class="export-save-link" download="LK_Doubbering_video.mp4">⬇️ Save Dubbed Video</a>
+            <button type="button" id="exportSaveGalleryBtn" class="export-save-link" data-i18n="saveToGallery">📱 រក្សាទុកចូល Gallery / Photos</button>
+            <a id="exportDownloadLink" class="export-dl-sublink" download="LK_Doubbering_video.mp4" data-i18n="directDownloadLink">⬇️ ទាញយកឯកសារ MP4 ផ្ទាល់</a>
             <span class="export-ready-meta" id="exportReadyMeta"></span>
           </div>
 
@@ -653,6 +601,70 @@ gemini-flash-lite-latest</textarea>
         </div>
       </div>
     </aside>
+
+    <!-- ================================================================ -->
+    <!-- SECTION 3 (Directly Below Photo 1): តារាងអក្សររត់ និងពាក្យសន្ទនា   -->
+    <!-- ================================================================ -->
+    <section class="studio-panel panel-script" id="scriptCard">
+      <div class="panel-header">
+        <div class="panel-title-wrap">
+          <h2 class="panel-title" data-i18n="scriptPanelTitle">តារាងអក្សររត់ និងពាក្យសន្ទនា</h2>
+          <span class="row-count-badge" id="segmentCounter">0 ជួរ</span>
+        </div>
+        <button type="button" class="panel-pill-btn" id="addLineBtn" data-i18n="addLine">+ បន្ថែមបន្ទាត់ថ្មី</button>
+      </div>
+
+      <!-- Compact Inline AI Progress Strip (only visible while AI is actively processing) -->
+      <div class="inline-ai-strip hidden" id="inlineAiStrip" aria-live="polite">
+        <div class="inline-ai-top">
+          <span class="inline-ai-badge">
+            <span class="dot-live"></span>
+            <span id="inlineAiStage">AI SPEECH RECOGNITION</span>
+          </span>
+          <span class="inline-ai-pct" id="inlineAiPct">0%</span>
+        </div>
+        <div class="inline-ai-headline" id="inlineAiHeadline">កំពុងដំណើរការ...</div>
+        <div class="inline-ai-bar">
+          <div class="inline-ai-fill" id="pipelineProgress" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <!-- Compact Script Action Toolbar (visible once dialogue lines exist) -->
+      <div class="script-toolbar hidden" id="scriptToolbar">
+        <button type="button" class="mini-action-btn" id="resynthVoiceBtn" title="Synthesize Khmer AI voice">
+          <span>🔊</span> <span data-i18n="btnVoice">សំឡេង AI</span>
+        </button>
+        <button type="button" class="mini-action-btn" id="replayBtn" title="Replay video with Khmer voice">
+          <span id="replayIcon">▶</span> <span id="replayLabel" data-i18n="btnReplay">ចាក់ស្តាប់</span>
+        </button>
+        <button type="button" class="mini-action-btn" id="downloadAudioBtn" title="Download dubbed audio (.wav)">
+          <span>⬇️</span> <span data-i18n="btnAudio">.wav</span>
+        </button>
+        <button type="button" class="mini-action-btn" id="downloadSrtBtn" title="Download Khmer subtitles (.srt)">
+          <span>⬇️</span> <span>.srt</span>
+        </button>
+        <button type="button" class="mini-action-btn accent-export-pill" id="quickExportJumpBtn" title="Export dubbed MP4">
+          <span>🎬</span> <span data-i18n="tabExport">នាំចេញ</span>
+        </button>
+      </div>
+
+      <!-- Script Panel Body: Empty State OR Editable Dialogue Rows -->
+      <div class="script-panel-body">
+        <div class="script-empty" id="scriptEmpty">
+          <button type="button" class="empty-plus-box" id="emptyStartBtn" aria-label="Start AI Khmer Dubbing">+</button>
+          <h3 class="empty-heading" data-i18n="emptyHeading">ចាប់ផ្ដើមបញ្ចូលសំឡេងខ្មែរ AI</h3>
+          <p class="empty-guide" data-i18n="emptyGuide">
+            ១. Upload វីដេអូ → ២. ចុច «បកប្រែជាខ្មែរ» (ស្តាប់សំឡេងតួអង្គដើមដោយមិនរំខានបទចម្រៀង) → ៣. កែសម្រួល និង Export MP4
+          </p>
+          <div class="empty-cta-row">
+            <button type="button" class="empty-dub-btn" id="emptyDubBtn" data-i18n="emptyDubCta">✨ បកប្រែជាខ្មែរ</button>
+            <button type="button" class="empty-demo-btn" id="quickDemoBtn" data-i18n="emptyDemoCta">✦ សាកល្បងគំរូ (Demo)</button>
+          </div>
+        </div>
+
+        <div class="script-list" id="scriptList"></div>
+      </div>
+    </section>
   </main>
 
   <!-- Toast Container -->

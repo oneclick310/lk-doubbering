@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 
 const TRUSTED_CLIENT_TOKEN = '6A5AA1D4EAFF4E9FB37E23D68491D6F4';
-const CHROMIUM_FULL_VERSION = '130.0.2849.68';
+const CHROMIUM_FULL_VERSION = '143.0.3650.75';
 const SEC_MS_GEC_VERSION = `1-${CHROMIUM_FULL_VERSION}`;
 const WIN_EPOCH = 11644473600n;
 
@@ -21,6 +21,10 @@ function generateSecMsGec() {
   ticks *= 10000000n;
   const strToHash = `${ticks.toString()}${TRUSTED_CLIENT_TOKEN}`;
   return crypto.createHash('sha256').update(strToHash, 'ascii').digest('hex').toUpperCase();
+}
+
+function generateMuid() {
+  return crypto.randomBytes(16).toString('hex').toUpperCase();
 }
 
 function escapeXml(text) {
@@ -44,6 +48,50 @@ function formatPitch(pitch) {
   if (!Number.isFinite(num) || num === 0) return '+0Hz';
   const hz = Math.round(Math.max(-30, Math.min(30, num)));
   return `${hz >= 0 ? '+' : ''}${hz}Hz`;
+}
+
+function splitTextForFallbackTts(text, maxLen = 160) {
+  const clean = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!clean) return [];
+  if (clean.length <= maxLen) return [clean];
+  const parts = [];
+  let rest = clean;
+  while (rest.length > maxLen) {
+    let cut = rest.lastIndexOf(' ', maxLen);
+    if (cut < 40) cut = rest.lastIndexOf('។', maxLen);
+    if (cut < 40) cut = maxLen;
+    parts.push(rest.slice(0, cut).trim());
+    rest = rest.slice(cut).trim();
+  }
+  if (rest) parts.push(rest);
+  return parts;
+}
+
+// Reliable server-side Khmer MP3 fallback if Edge Neural WebSocket is rate-limited on cloud IPs
+async function synthesizeGoogleKhmerFallback(text) {
+  const chunks = splitTextForFallbackTts(text, 160);
+  const buffers = [];
+  for (const part of chunks) {
+    const url =
+      `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=km&ttsspeed=1&q=` +
+      encodeURIComponent(part);
+    const resp = await fetch(url, {
+      headers: {
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36',
+        Referer: 'https://translate.google.com/',
+      },
+    });
+    if (!resp.ok) {
+      throw new Error(`Fallback Khmer TTS HTTP ${resp.status}`);
+    }
+    const arrBuf = await resp.arrayBuffer();
+    if (arrBuf.byteLength < 128) {
+      throw new Error('Fallback Khmer TTS returned empty audio');
+    }
+    buffers.push(Buffer.from(arrBuf));
+  }
+  return Buffer.concat(buffers);
 }
 
 export async function synthesizeEdgeTTS({ text, voice = 'Piseth', rate = 1.0, pitch = 0 }) {
@@ -71,13 +119,14 @@ export async function synthesizeEdgeTTS({ text, voice = 'Piseth', rate = 1.0, pi
         try { ws.close(); } catch {}
         reject(new Error('Edge TTS timeout'));
       }
-    }, 20000);
+    }, 15000);
 
     const ws = new WebSocket(wsUrl, {
       headers: {
         Origin: 'chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold',
         'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36 Edg/130.0.0.0',
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0',
+        Cookie: `muid=${generateMuid()};`,
         Pragma: 'no-cache',
         'Cache-Control': 'no-cache',
       },
@@ -130,7 +179,11 @@ export async function synthesizeEdgeTTS({ text, voice = 'Piseth', rate = 1.0, pi
             settled = true;
             clearTimeout(timeout);
             ws.close();
-            resolve(Buffer.concat(audioChunks));
+            if (audioChunks.length > 0) {
+              resolve(Buffer.concat(audioChunks));
+            } else {
+              reject(new Error('Edge TTS returned empty audio'));
+            }
           }
         }
       } else if (event.data instanceof ArrayBuffer) {
@@ -194,15 +247,24 @@ export default async function handler(req, res) {
       body = raw ? JSON.parse(raw) : {};
     }
 
-    const audio = await synthesizeEdgeTTS({
-      text: body.text,
-      voice: body.voice,
-      rate: body.rate ?? 1.0,
-      pitch: body.pitch ?? 0,
-    });
+    let audio;
+    let provider = 'edge-neural';
+    try {
+      audio = await synthesizeEdgeTTS({
+        text: body.text,
+        voice: body.voice,
+        rate: body.rate ?? 1.0,
+        pitch: body.pitch ?? 0,
+      });
+    } catch (edgeErr) {
+      // Automatic fallback to free Khmer MP3 TTS so Khmer speech is never silent
+      audio = await synthesizeGoogleKhmerFallback(body.text);
+      provider = 'khmer-fallback';
+    }
 
     res.statusCode = 200;
     res.setHeader('Content-Type', 'audio/mpeg');
+    res.setHeader('X-TTS-Provider', provider);
     res.setHeader('Cache-Control', 'no-store');
     res.end(audio);
   } catch (err) {
