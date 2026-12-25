@@ -92,21 +92,20 @@
         </div>
       </div>
 
-      <!-- Permanent 9:16 Vertical Video Display Container -->
+      <!-- Compact 9:16 Vertical Video Display Container (no corner badge) -->
       <div class="video-stage video-stage-9-16" id="videoStage">
         <div class="video-placeholder" id="videoPlaceholder" role="button" tabindex="0" aria-label="Select 9:16 video">
-          <span class="aspect-pill">9 : 16</span>
           <div class="placeholder-play-ring" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <rect x="3" y="5" width="14" height="14" rx="2.5" />
               <path d="M17 10l4-2.5v9L17 14" />
             </svg>
           </div>
-          <p class="placeholder-title khmer-text" data-i18n="videoBoxTitle">ប្រអប់បង្ហាញវីដេអូ 9:16</p>
+          <p class="placeholder-title khmer-text" data-i18n="videoBoxTitle">ប្រអប់បង្ហាញវីដេអូ</p>
           <p class="placeholder-sub" data-i18n="videoBoxSub">Upload MP4, MOV, or WebM above</p>
         </div>
 
-        <video id="videoPlayer" class="hidden" playsinline preload="metadata"></video>
+        <video id="videoPlayer" class="hidden" playsinline webkit-playsinline preload="metadata"></video>
 
         <!-- Live Studio Overlays inside 9:16 Video Frame -->
         <div class="video-blur-overlay hidden" id="videoBlurOverlay" aria-hidden="true"></div>
@@ -332,36 +331,27 @@
           </div>
         </div>
 
-        <!-- Master Progress Track -->
-        <div class="progress-track" aria-label="Dubbing progress">
+        <!-- Master Glowing Progress Track (Photo 3) -->
+        <div class="progress-track master-progress-track" aria-label="Dubbing progress">
           <div class="progress-fill" id="pipelineProgress" style="width: 0%"></div>
         </div>
 
-        <!-- 3-Step Pipeline Tracker (0% → 100% per step) -->
+        <!-- 3-Step Pipeline Tracker (Photo 3: Green Checkmark Done / Gradient Circle Active) -->
         <div class="pipeline-steps" id="pipelineSteps">
           <div class="step-item" data-step="1" id="stepTranscribe">
-            <div class="step-row-top">
-              <span class="step-num">1</span>
-              <span class="step-name" data-i18n="stepTranscribe">Transcribe</span>
-              <span class="step-status" id="stepStatus1">0%</span>
-            </div>
-            <div class="step-mini-track"><div class="step-mini-fill" id="stepBar1" style="width: 0%"></div></div>
+            <span class="step-num" id="stepNum1">1</span>
+            <span class="step-name" data-i18n="stepTranscribe">Transcribe</span>
+            <span class="step-status" id="stepStatus1"></span>
           </div>
           <div class="step-item" data-step="2" id="stepTranslate">
-            <div class="step-row-top">
-              <span class="step-num">2</span>
-              <span class="step-name" data-i18n="stepTranslate">Translate</span>
-              <span class="step-status" id="stepStatus2">0%</span>
-            </div>
-            <div class="step-mini-track"><div class="step-mini-fill" id="stepBar2" style="width: 0%"></div></div>
+            <span class="step-num" id="stepNum2">2</span>
+            <span class="step-name" data-i18n="stepTranslate">Translate</span>
+            <span class="step-status" id="stepStatus2"></span>
           </div>
           <div class="step-item" data-step="3" id="stepVoice">
-            <div class="step-row-top">
-              <span class="step-num">3</span>
-              <span class="step-name" data-i18n="stepVoice">Khmer voice</span>
-              <span class="step-status" id="stepStatus3">0%</span>
-            </div>
-            <div class="step-mini-track"><div class="step-mini-fill" id="stepBar3" style="width: 0%"></div></div>
+            <span class="step-num" id="stepNum3">3</span>
+            <span class="step-name" data-i18n="stepVoice">Khmer voice</span>
+            <span class="step-status" id="stepStatus3"></span>
           </div>
         </div>
 
@@ -454,6 +444,10 @@
             <div class="progress-fill" id="exportProgressBar" style="width: 0%"></div>
           </div>
           <span class="export-progress-text" id="exportProgressText">Rendering 0%</span>
+        </div>
+        <div class="export-ready-bar hidden" id="exportReadyBar">
+          <a id="exportDownloadLink" class="export-save-link" download="LK_Doubbering_video.mp4">⬇️ Save Dubbed Video</a>
+          <span class="export-ready-meta" id="exportReadyMeta"></span>
         </div>
       </div>
 
@@ -588,78 +582,103 @@ gemini-flash-lite-latest</textarea>
         </div>
       </div>
 
-      <!-- TAB 3: Subtitles -->
+      <!-- TAB 3: Subtitles (Photo 2: Custom SRT Subtitles Optional) -->
       <div class="tab-panel" id="tab-subtitles" role="tabpanel">
-        <p class="config-desc" data-i18n="subtitlesDesc">
-          Customize live Khmer subtitles on the 9:16 video preview and burned-in captions during video export.
-        </p>
+        <div class="srt-custom-section">
+          <h3 class="srt-section-heading" data-i18n="customSrtHeading">CUSTOM SRT SUBTITLES (OPTIONAL)</h3>
+          <p class="config-desc srt-desc" data-i18n="customSrtDesc">
+            If you already have English subtitles, paste them or upload a file. Gemini will translate them directly into Khmer.
+          </p>
 
-        <div class="settings-grid">
-          <label class="toggle-row">
-            <div>
-              <strong>Show live subtitles on preview</strong>
-              <span>Display synced Khmer text while replaying the dubbed video</span>
-            </div>
-            <input type="checkbox" id="subPreviewToggle" checked />
-          </label>
-
-          <label class="toggle-row">
-            <div>
-              <strong>Burn subtitles into exported video</strong>
-              <span>Render crisp Khmer subtitles directly onto exported video frames</span>
-            </div>
-            <input type="checkbox" id="subBurnToggle" checked />
-          </label>
-
-          <div class="setting-row-2col">
-            <div class="setting-field">
-              <label for="subFontSelect">Khmer Font</label>
-              <select id="subFontSelect">
-                <option value="'Kantumruy Pro', 'Noto Sans Khmer', sans-serif" selected>Kantumruy Pro</option>
-                <option value="'Noto Sans Khmer', sans-serif">Noto Sans Khmer</option>
-                <option value="'Battambang', 'Noto Sans Khmer', sans-serif">Battambang</option>
-                <option value="system-ui, sans-serif">System Default</option>
-              </select>
-            </div>
-
-            <div class="setting-field">
-              <label for="subPosSelect">Vertical Position</label>
-              <select id="subPosSelect">
-                <option value="bottom" selected>Bottom</option>
-                <option value="middle">Middle</option>
-                <option value="top">Top</option>
-              </select>
+          <div class="srt-file-bar">
+            <span class="srt-file-label" id="srtFileLabel" data-i18n="srtFileLabel">SRT FILE</span>
+            <div class="srt-file-actions">
+              <button type="button" class="srt-clear-btn hidden" id="clearSrtBtn">CLEAR</button>
+              <button type="button" class="srt-choose-btn" id="chooseSrtBtn" data-i18n="chooseFile">CHOOSE FILE</button>
+              <input type="file" id="srtFileInput" accept=".srt,.vtt,.txt,text/plain" hidden />
             </div>
           </div>
 
-          <div class="setting-row-2col">
-            <div class="setting-field">
-              <label for="subSizeSlider">Font Size: <strong id="subSizeVal">22px</strong></label>
-              <input type="range" id="subSizeSlider" min="14" max="42" value="22" />
-            </div>
-
-            <div class="setting-field">
-              <label for="subBgOpacitySlider">Box Opacity: <strong id="subBgOpacityVal">70%</strong></label>
-              <input type="range" id="subBgOpacitySlider" min="0" max="100" value="70" />
-            </div>
-          </div>
-
-          <div class="setting-field">
-            <label for="subColorPicker">Subtitle Text Color</label>
-            <div class="color-picker-row">
-              <input type="color" id="subColorPicker" value="#ffffff" />
-              <button type="button" class="color-swatch" data-color="#ffffff" style="background:#ffffff" title="White"></button>
-              <button type="button" class="color-swatch" data-color="#fde047" style="background:#fde047" title="Cinema Yellow"></button>
-              <button type="button" class="color-swatch" data-color="#67e8f9" style="background:#67e8f9" title="Cyan"></button>
-              <button type="button" class="color-swatch" data-color="#f9a8d4" style="background:#f9a8d4" title="Soft Pink"></button>
-            </div>
-          </div>
-
-          <div class="subtitle-preview-box">
-            <div class="subtitle-preview-label">LIVE SUBTITLE PREVIEW</div>
-            <div class="subtitle-preview-sample" id="subPreviewSample">បង ជួយខ្ញុំផង។ — LK Doubbering</div>
-          </div>
+          <textarea
+            id="customSrtTextarea"
+            class="srt-textarea"
+            rows="9"
+            spellcheck="false"
+            placeholder="1&#10;00:00:01,000 --> 00:00:04,000&#10;Hello world"
+            aria-label="Custom SRT subtitles"
+          ></textarea>
         </div>
+
+        <!-- Optional Burn-in Subtitle Style Settings -->
+        <details class="sub-style-details">
+          <summary data-i18n="subStyleSummary">Subtitle display &amp; burn-in style</summary>
+          <div class="settings-grid" style="margin-top: 12px;">
+            <label class="toggle-row">
+              <div>
+                <strong>Show live subtitles on preview</strong>
+                <span>Display synced Khmer text while replaying the dubbed video</span>
+              </div>
+              <input type="checkbox" id="subPreviewToggle" checked />
+            </label>
+
+            <label class="toggle-row">
+              <div>
+                <strong>Burn subtitles into exported video</strong>
+                <span>Render crisp Khmer subtitles directly onto exported video frames</span>
+              </div>
+              <input type="checkbox" id="subBurnToggle" checked />
+            </label>
+
+            <div class="setting-row-2col">
+              <div class="setting-field">
+                <label for="subFontSelect">Khmer Font</label>
+                <select id="subFontSelect">
+                  <option value="'Kantumruy Pro', 'Noto Sans Khmer', sans-serif" selected>Kantumruy Pro</option>
+                  <option value="'Noto Sans Khmer', sans-serif">Noto Sans Khmer</option>
+                  <option value="'Battambang', 'Noto Sans Khmer', sans-serif">Battambang</option>
+                  <option value="system-ui, sans-serif">System Default</option>
+                </select>
+              </div>
+
+              <div class="setting-field">
+                <label for="subPosSelect">Vertical Position</label>
+                <select id="subPosSelect">
+                  <option value="bottom" selected>Bottom</option>
+                  <option value="middle">Middle</option>
+                  <option value="top">Top</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="setting-row-2col">
+              <div class="setting-field">
+                <label for="subSizeSlider">Font Size: <strong id="subSizeVal">22px</strong></label>
+                <input type="range" id="subSizeSlider" min="14" max="42" value="22" />
+              </div>
+
+              <div class="setting-field">
+                <label for="subBgOpacitySlider">Box Opacity: <strong id="subBgOpacityVal">70%</strong></label>
+                <input type="range" id="subBgOpacitySlider" min="0" max="100" value="70" />
+              </div>
+            </div>
+
+            <div class="setting-field">
+              <label for="subColorPicker">Subtitle Text Color</label>
+              <div class="color-picker-row">
+                <input type="color" id="subColorPicker" value="#ffffff" />
+                <button type="button" class="color-swatch" data-color="#ffffff" style="background:#ffffff" title="White"></button>
+                <button type="button" class="color-swatch" data-color="#fde047" style="background:#fde047" title="Cinema Yellow"></button>
+                <button type="button" class="color-swatch" data-color="#67e8f9" style="background:#67e8f9" title="Cyan"></button>
+                <button type="button" class="color-swatch" data-color="#f9a8d4" style="background:#f9a8d4" title="Soft Pink"></button>
+              </div>
+            </div>
+
+            <div class="subtitle-preview-box">
+              <div class="subtitle-preview-label">LIVE SUBTITLE PREVIEW</div>
+              <div class="subtitle-preview-sample" id="subPreviewSample">បង ជួយខ្ញុំផង។ — LK Doubbering</div>
+            </div>
+          </div>
+        </details>
       </div>
     </section>
 

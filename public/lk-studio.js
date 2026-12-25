@@ -23,7 +23,7 @@ const I18N = {
   en: {
     uploadTitle: 'Click or drop a video here',
     uploadMeta: 'MP4, MOV, WebM · the file never leaves your device',
-    videoBoxTitle: '9:16 Video Preview Box',
+    videoBoxTitle: 'Video Preview Box',
     videoBoxSub: 'Upload MP4, MOV, or WebM above',
     dubToKhmer: 'Dub to Khmer',
     dubbingNow: 'Dubbing in progress...',
@@ -65,6 +65,7 @@ const I18N = {
     btnStop: 'Stop',
     btnAudio: 'Audio',
     exportDubbedVideo: 'Export dubbed video',
+    scriptEmptyMsg: 'No Khmer script yet. Upload a video and press Dub to Khmer.',
     tabProviders: 'Providers',
     tabPipeline: 'Pipeline',
     tabSubtitles: 'Subtitles',
@@ -78,14 +79,19 @@ const I18N = {
     speakerAssignLabel: 'Speaker Gender Assignment',
     translationStyleLabel: 'Khmer Translation Style',
     clearSession: '🗑 Clear Saved Session',
-    subtitlesDesc: 'Customize live Khmer subtitles on the 9:16 video preview and burned-in captions during video export.',
+    customSrtHeading: 'CUSTOM SRT SUBTITLES (OPTIONAL)',
+    customSrtDesc: 'If you already have English subtitles, paste them or upload a file. Gemini will translate them directly into Khmer.',
+    srtFileLabel: 'SRT FILE',
+    chooseFile: 'CHOOSE FILE',
+    subStyleSummary: 'Subtitle display & burn-in style',
+    subtitlesDesc: 'Customize live Khmer subtitles on the video preview and burned-in captions during video export.',
     keepTabOpen: 'please keep this tab open',
     processingPrefix: 'Processing',
   },
   km: {
     uploadTitle: 'ចុច ឬទម្លាក់វីដេអូនៅទីនេះ',
     uploadMeta: 'MP4, MOV, WebM · វីដេអូរក្សាទុកក្នុងម៉ាស៊ីនអ្នក 100%',
-    videoBoxTitle: 'ប្រអប់បង្ហាញវីដេអូ 9:16',
+    videoBoxTitle: 'ប្រអប់បង្ហាញវីដេអូ',
     videoBoxSub: 'សូមដាក់វីដេអូ MP4, MOV ឬ WebM ខាងលើ',
     dubToKhmer: 'បញ្ចូលសំឡេងខ្មែរ',
     dubbingNow: 'កំពុងដំណើរការបញ្ចូលសំឡេង...',
@@ -127,6 +133,7 @@ const I18N = {
     btnStop: 'ឈប់',
     btnAudio: 'សំឡេង .wav',
     exportDubbedVideo: 'នាំចេញវីដេអូបញ្ចូលសំឡេង',
+    scriptEmptyMsg: 'មិនទាន់មានអត្ថបទខ្មែរនៅឡើយទេ។ សូម Upload វីដេអូ រួចចុច Dub to Khmer។',
     tabProviders: 'អ្នកផ្តល់ API',
     tabPipeline: 'ការកំណត់',
     tabSubtitles: 'អក្សររត់',
@@ -140,7 +147,12 @@ const I18N = {
     speakerAssignLabel: 'ការបែងចែកសំឡេងតួអង្គ',
     translationStyleLabel: 'រចនាប័ទ្មបកប្រែភាសាខ្មែរ',
     clearSession: '🗑 លុបទិន្នន័យដែលបានរក្សាទុក',
-    subtitlesDesc: 'កំណត់រូបរាងអក្សររត់ភាសាខ្មែរលើវីដេអូ 9:16 និងពេលនាំចេញវីដេអូ។',
+    customSrtHeading: 'អក្សររត់ SRT ផ្ទាល់ខ្លួន (ជាជម្រើស)',
+    customSrtDesc: 'បើអ្នកមានឯកសារអក្សររត់រួចហើយ សូម Paste ឬជ្រើសរើសឯកសារ SRT។ Gemini នឹងបកប្រែផ្ទាល់ទៅជាភាសាខ្មែរ។',
+    srtFileLabel: 'ឯកសារ SRT',
+    chooseFile: 'ជ្រើសរើសឯកសារ',
+    subStyleSummary: 'ការកំណត់រូបរាងអក្សររត់លើវីដេអូ',
+    subtitlesDesc: 'កំណត់រូបរាងអក្សររត់ភាសាខ្មែរលើវីដេអូ និងពេលនាំចេញវីដេអូ។',
     keepTabOpen: 'សូមកុំបិទទំព័រនេះ',
     processingPrefix: 'កំពុងដំណើរការ',
   },
@@ -332,12 +344,12 @@ const els = {
   stepTranscribe: $('stepTranscribe'),
   stepTranslate: $('stepTranslate'),
   stepVoice: $('stepVoice'),
+  stepNum1: $('stepNum1'),
+  stepNum2: $('stepNum2'),
+  stepNum3: $('stepNum3'),
   stepStatus1: $('stepStatus1'),
   stepStatus2: $('stepStatus2'),
   stepStatus3: $('stepStatus3'),
-  stepBar1: $('stepBar1'),
-  stepBar2: $('stepBar2'),
-  stepBar3: $('stepBar3'),
 
   aiVisualizerCard: $('aiVisualizerCard'),
   aiStageTitle: $('aiStageTitle'),
@@ -358,6 +370,9 @@ const els = {
   exportProgressWrap: $('exportProgressWrap'),
   exportProgressBar: $('exportProgressBar'),
   exportProgressText: $('exportProgressText'),
+  exportReadyBar: $('exportReadyBar'),
+  exportDownloadLink: $('exportDownloadLink'),
+  exportReadyMeta: $('exportReadyMeta'),
   scriptEmpty: $('scriptEmpty'),
   quickDemoBtn: $('quickDemoBtn'),
   scriptList: $('scriptList'),
@@ -380,6 +395,11 @@ const els = {
   sessionPersistToggle: $('sessionPersistToggle'),
   clearSessionBtn: $('clearSessionBtn'),
 
+  srtFileLabel: $('srtFileLabel'),
+  clearSrtBtn: $('clearSrtBtn'),
+  chooseSrtBtn: $('chooseSrtBtn'),
+  srtFileInput: $('srtFileInput'),
+  customSrtTextarea: $('customSrtTextarea'),
   subPreviewToggle: $('subPreviewToggle'),
   subBurnToggle: $('subBurnToggle'),
   subFontSelect: $('subFontSelect'),
@@ -1238,21 +1258,30 @@ function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
 }
 
-// ---------- Per-Step 0% → 100% Progress Controller ----------
+// ---------- Per-Step 0% → 100% Progress Controller (Photo 3: ✓ Done / Gradient Active) ----------
 function setStepProgress(stepNum, status, pct, detail = '') {
   const map = {
-    1: [els.stepTranscribe, els.stepStatus1, els.stepBar1],
-    2: [els.stepTranslate, els.stepStatus2, els.stepBar2],
-    3: [els.stepVoice, els.stepStatus3, els.stepBar3],
+    1: [els.stepTranscribe, els.stepStatus1, els.stepNum1],
+    2: [els.stepTranslate, els.stepStatus2, els.stepNum2],
+    3: [els.stepVoice, els.stepStatus3, els.stepNum3],
   };
-  const [card, label, bar] = map[stepNum];
+  const [card, label, numEl] = map[stepNum];
   const clamped = Math.max(0, Math.min(100, Math.round(pct)));
 
   card.classList.remove('active', 'done', 'error');
   if (status) card.classList.add(status);
 
-  bar.style.width = `${clamped}%`;
-  label.textContent = detail ? `${clamped}% · ${detail}` : `${clamped}%`;
+  if (numEl) {
+    numEl.textContent = status === 'done' ? '✓' : String(stepNum);
+  }
+
+  if (!status) {
+    label.textContent = '';
+  } else if (status === 'done') {
+    label.textContent = detail ? `100% · ${detail}` : '100%';
+  } else {
+    label.textContent = detail ? `${clamped}% · ${detail}` : `${clamped}%`;
+  }
 
   const overall = Math.min(100, Math.round(((stepNum - 1) * 100 + clamped) / 3));
   els.pipelineProgress.style.width = `${overall}%`;
@@ -1949,6 +1978,40 @@ function setDubbedAudioBlob(blob) {
   state.dubbedAudioEl.volume = state.audioMix.aiVoice / 100;
 }
 
+// ---------- Custom SRT Parser (Photo 2 Subtitles Tab) ----------
+function srtTimeToSec(ts) {
+  const m = String(ts || '').trim().match(/(\d+):(\d+):(\d+)[,.](\d+)/);
+  if (!m) return 0;
+  return Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]) + Number(m[4].padEnd(3, '0').slice(0, 3)) / 1000;
+}
+
+function parseCustomSrt(rawText) {
+  const normalized = String(rawText || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim();
+  if (!normalized) return [];
+  const blocks = normalized.split(/\n{2,}/);
+  const segments = [];
+  for (let i = 0; i < blocks.length; i++) {
+    const lines = blocks[i].split('\n').map((l) => l.trim()).filter(Boolean);
+    const timeIdx = lines.findIndex((l) => l.includes('-->'));
+    if (timeIdx === -1) continue;
+    const [rawStart, rawEnd] = lines[timeIdx].split('-->').map((s) => s.trim().split(/\s+/)[0]);
+    const text = lines.slice(timeIdx + 1).join(' ').replace(/<[^>]+>/g, '').trim();
+    if (!text) continue;
+    const start = srtTimeToSec(rawStart);
+    const end = Math.max(start + 0.6, srtTimeToSec(rawEnd) || start + 2.5);
+    const speaker = state.settings.defaultSpeaker === 'Sreymom' ? 'Sreymom' : 'Piseth';
+    segments.push({
+      id: `srt-${Date.now()}-${i}`,
+      start: Number(start.toFixed(2)),
+      end: Number(end.toFixed(2)),
+      speaker,
+      original: text,
+      khmer: text,
+    });
+  }
+  return segments.sort((a, b) => a.start - b.start);
+}
+
 // ---------- Main Dubbing Orchestrator ----------
 async function handleDubAction() {
   if (state.isRunning) return;
@@ -1982,8 +2045,10 @@ async function handleDubAction() {
     return;
   }
 
-  if (!state.videoFile) {
-    showToast('Please upload a video first (MP4, MOV, WebM).');
+  const customSrtSegments = parseCustomSrt(els.customSrtTextarea?.value || '');
+
+  if (!state.videoFile && customSrtSegments.length === 0) {
+    showToast('Please upload a video first (MP4, MOV, WebM) or paste custom SRT under Subtitles.');
     els.uploadZone.scrollIntoView({ behavior: 'smooth', block: 'center' });
     return;
   }
@@ -2000,15 +2065,22 @@ async function handleDubAction() {
   resetPipelineUI();
 
   try {
-    addLog('audio', 'voice', `Extracting full audio locally from "${state.videoFilename}"...`);
-    const { duration, chunks } = await extractVideoAudioChunks(state.videoFile);
-    addLog(
-      'success',
-      'voice',
-      `Full video audio ready (00:00 → ${formatMMSS(duration)}, ${chunks.length} clip(s)). Video stayed 100% on your device.`
-    );
+    let transcribed;
+    if (customSrtSegments.length > 0) {
+      transcribed = customSrtSegments;
+      setStepProgress(1, 'done', 100, `${transcribed.length} SRT lines`);
+      addLog('success', 'gemini', `✓ Loaded ${transcribed.length} line(s) from Custom SRT subtitles — translating directly into Khmer.`);
+    } else {
+      addLog('audio', 'voice', `Extracting full audio locally from "${state.videoFilename}"...`);
+      const { duration, chunks } = await extractVideoAudioChunks(state.videoFile);
+      addLog(
+        'success',
+        'voice',
+        `Full video audio ready (00:00 → ${formatMMSS(duration)}, ${chunks.length} clip(s)). Video stayed 100% on your device.`
+      );
+      transcribed = await runTranscribe(chunks, duration);
+    }
 
-    const transcribed = await runTranscribe(chunks, duration);
     const translated = await runTranslate(transcribed);
 
     if (state.mode === 'full') {
@@ -2223,7 +2295,21 @@ function handleDownloadAudio() {
   showToast('Downloaded Khmer dubbed audio (.wav)!');
 }
 
-// ---------- Frame-Accurate Browser Video Export (Includes Blur, Logo, Marquee, Subtitles & 3-Channel Audio) ----------
+// ---------- Frame-Accurate Browser Video Export (iOS Safari, Android & Desktop Safe) ----------
+let lastExportUrl = null;
+let blurTempCanvas = null;
+
+function drawRoundedRectPath(ctx, x, y, w, h, r) {
+  const rad = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rad);
+  ctx.arcTo(x + w, y + h, x, y + h, rad);
+  ctx.arcTo(x, y + h, x, y, rad);
+  ctx.arcTo(x, y, x + w, y, rad);
+  ctx.closePath();
+}
+
 function drawCanvasBlurMask(ctx, srcVideo, width, height) {
   const B = state.blur;
   if (!B.enabled || B.intensity <= 0) return;
@@ -2232,18 +2318,42 @@ function drawCanvasBlurMask(ctx, srcVideo, width, height) {
   const left = Math.min(B.left, 96 - B.right);
   const right = Math.min(B.right, 96 - left);
 
-  const bx = (left / 100) * width;
-  const by = (top / 100) * height;
-  const bw = Math.max(4, ((100 - left - right) / 100) * width);
-  const bh = Math.max(4, ((100 - top - bottom) / 100) * height);
+  const bx = Math.round((left / 100) * width);
+  const by = Math.round((top / 100) * height);
+  const bw = Math.max(4, Math.round(((100 - left - right) / 100) * width));
+  const bh = Math.max(4, Math.round(((100 - top - bottom) / 100) * height));
 
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(bx, by, bw, bh);
-  ctx.clip();
-  ctx.filter = `blur(${Math.round(B.intensity * (width / 340))}px)`;
-  ctx.drawImage(srcVideo, 0, 0, width, height);
-  ctx.restore();
+  const supportsFilter = typeof ctx.filter === 'string';
+  if (supportsFilter) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(bx, by, bw, bh);
+    ctx.clip();
+    ctx.filter = `blur(${Math.max(2, Math.round(B.intensity * (width / 340)))}px)`;
+    ctx.drawImage(srcVideo, 0, 0, width, height);
+    ctx.restore();
+  } else {
+    // Hardware-accelerated pixel-smooth downscale/upscale blur fallback for Safari WebKit
+    const factor = Math.max(4, Math.min(28, Math.round(B.intensity * 0.7)));
+    const tw = Math.max(2, Math.round(bw / factor));
+    const th = Math.max(2, Math.round(bh / factor));
+    if (!blurTempCanvas) blurTempCanvas = document.createElement('canvas');
+    blurTempCanvas.width = tw;
+    blurTempCanvas.height = th;
+    const tctx = blurTempCanvas.getContext('2d');
+    tctx.imageSmoothingEnabled = true;
+    const vw = srcVideo.videoWidth || width;
+    const vh = srcVideo.videoHeight || height;
+    const sx = (bx / width) * vw;
+    const sy = (by / height) * vh;
+    const sw = (bw / width) * vw;
+    const sh = (bh / height) * vh;
+    tctx.drawImage(srcVideo, sx, sy, sw, sh, 0, 0, tw, th);
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(blurTempCanvas, 0, 0, tw, th, bx, by, bw, bh);
+    ctx.restore();
+  }
 }
 
 function drawCanvasLogo(ctx, width, height) {
@@ -2292,7 +2402,6 @@ function drawCanvasMarquee(ctx, curSec, width, height) {
     ctx.textAlign = 'left';
     ctx.fillText(cleanLine, x, y);
   } else {
-    // Up or Down — word-wrapped full vertical travel
     const maxW = width * 0.86;
     const rawParagraphs = text.split('\n');
     const lines = [];
@@ -2333,53 +2442,100 @@ function drawCanvasMarquee(ctx, curSec, width, height) {
 async function handleExportVideo() {
   if (state.isExporting) return;
   if (!state.videoUrl) {
-    showToast('Upload a video first to export a dubbed video.');
+    showToast(state.lang === 'km' ? 'សូម Upload វីដេអូជាមុនសិន!' : 'Upload a video first to export a dubbed video.');
     return;
   }
   if (!state.dubbedWavBlob) {
-    showToast('Synthesize Khmer voice first before exporting video.');
+    showToast(state.lang === 'km' ? 'សូមចុច 🔊 Voice ឬ Dub to Khmer ជាមុនសិន!' : 'Synthesize Khmer voice first before exporting video.');
+    return;
+  }
+  if (typeof MediaRecorder === 'undefined') {
+    showToast('Your browser does not support MediaRecorder video export. Try downloading Audio + .srt instead.');
     return;
   }
 
   stopReplay();
   state.isExporting = true;
   els.exportVideoBtn.disabled = true;
-  els.exportVideoLabel.textContent = 'Exporting video...';
+  els.exportVideoLabel.textContent = state.lang === 'km' ? 'កំពុង Export វីដេអូ...' : 'Exporting video...';
   els.exportProgressWrap.classList.remove('hidden');
+  els.exportReadyBar?.classList.add('hidden');
   els.exportProgressBar.style.width = '2%';
   els.exportProgressText.textContent = 'Preparing...';
 
-  addLog('audio', 'voice', 'Starting local frame-accurate video export (Blur + Logo + Marquee + 3-Channel Audio)...');
+  // CRITICAL FOR iOS SAFARI: Create & resume AudioContext synchronously inside the click gesture
+  let audioCtx = null;
+  let srcVideo = null;
+  let drawTimer = null;
 
   try {
-    const srcVideo = document.createElement('video');
+    const AudioCtxClass = window.AudioContext || window.webkitAudioContext;
+    audioCtx = new AudioCtxClass();
+    audioCtx.resume().catch(() => {});
+
+    addLog('audio', 'voice', 'Starting local frame-accurate video export (iOS/Desktop safe)...');
+
+    // Mount muted offscreen <video> inside DOM so iOS Safari always decodes frames without autoplay errors
+    srcVideo = document.createElement('video');
     srcVideo.src = state.videoUrl;
+    srcVideo.muted = true;
+    srcVideo.defaultMuted = true;
     srcVideo.playsInline = true;
-    srcVideo.muted = false;
+    srcVideo.setAttribute('playsinline', '');
+    srcVideo.setAttribute('webkit-playsinline', '');
+    srcVideo.preload = 'auto';
+    srcVideo.style.cssText = 'position:fixed;top:0;left:0;width:2px;height:2px;opacity:0.001;pointer-events:none;z-index:-1;';
+    document.body.appendChild(srcVideo);
+
+    const decodeAudioSafe = (ctxObj, arrBuf) =>
+      new Promise((resolve, reject) => {
+        try {
+          const maybePromise = ctxObj.decodeAudioData(arrBuf.slice(0), resolve, reject);
+          if (maybePromise && typeof maybePromise.then === 'function') {
+            maybePromise.then(resolve, reject);
+          }
+        } catch (e) {
+          reject(e);
+        }
+      });
+
     await new Promise((res, rej) => {
-      srcVideo.onloadedmetadata = res;
-      srcVideo.onerror = () => rej(new Error('Could not load video for export'));
+      const to = setTimeout(() => rej(new Error('Video metadata load timeout')), 15000);
+      const finish = () => { clearTimeout(to); res(); };
+      srcVideo.onloadeddata = finish;
+      srcVideo.oncanplay = finish;
+      srcVideo.onloadedmetadata = () => {
+        // Wait briefly for first frame on iOS Safari if not ready yet
+        if (srcVideo.readyState >= 2) finish();
+        else setTimeout(finish, 350);
+      };
+      srcVideo.onerror = () => { clearTimeout(to); rej(new Error('Could not decode video for export')); };
+      srcVideo.load();
     });
 
-    const maxEdge = 1280;
-    const scale = Math.min(1, maxEdge / Math.max(srcVideo.videoWidth || 720, srcVideo.videoHeight || 1280));
-    const width = Math.max(320, Math.round((srcVideo.videoWidth || 720) * scale));
-    const height = Math.max(240, Math.round((srcVideo.videoHeight || 1280) * scale));
+    const maxEdge = 960;
+    const rawW = srcVideo.videoWidth || 720;
+    const rawH = srcVideo.videoHeight || 1280;
+    const scale = Math.min(1, maxEdge / Math.max(rawW, rawH));
+    // Ensure even pixel dimensions for H.264 / MP4 hardware encoders
+    const width = Math.max(320, Math.round((rawW * scale) / 2) * 2);
+    const height = Math.max(240, Math.round((rawH * scale) / 2) * 2);
 
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
     const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, width, height);
+    if (srcVideo.readyState >= 2) {
+      try { ctx.drawImage(srcVideo, 0, 0, width, height); } catch {}
+    }
 
-    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     const dest = audioCtx.createMediaStreamDestination();
 
-    // 3-Channel Audio Mix: Original Character Voice + Original Background Sound
-    const vidAudioSrc = audioCtx.createMediaElementSource(srcVideo);
-    LiveAudioMixer.buildSplitGraph(audioCtx, vidAudioSrc, dest);
-
-    // 3-Channel Audio Mix: AI Khmer Voice
-    const dubBuf = await audioCtx.decodeAudioData(await state.dubbedWavBlob.arrayBuffer());
+    // 1) AI Khmer Voice Track
+    const dubArrayBuf = await state.dubbedWavBlob.arrayBuffer();
+    const dubBuf = await decodeAudioSafe(audioCtx, dubArrayBuf);
     const dubSrc = audioCtx.createBufferSource();
     dubSrc.buffer = dubBuf;
     const aiGain = audioCtx.createGain();
@@ -2387,92 +2543,197 @@ async function handleExportVideo() {
     dubSrc.connect(aiGain);
     aiGain.connect(dest);
 
+    // 2) Original Video Audio (Character Voice + Background Sound) via AudioBuffer (100% iOS Safari safe!)
+    let origSrcNode = null;
+    if (state.videoFile && (state.audioMix.charVoice > 0 || state.audioMix.bgSound > 0)) {
+      try {
+        const vidBufRaw = await state.videoFile.arrayBuffer();
+        const origDecoded = await decodeAudioSafe(audioCtx, vidBufRaw);
+        origSrcNode = audioCtx.createBufferSource();
+        origSrcNode.buffer = origDecoded;
+        LiveAudioMixer.buildSplitGraph(audioCtx, origSrcNode, dest);
+      } catch {
+        addLog('warn', 'voice', 'Original video audio track skipped during export mix (AI Khmer voice preserved).');
+      }
+    }
+
+    if (typeof canvas.captureStream !== 'function') {
+      throw new Error('canvas.captureStream is not supported in this browser.');
+    }
+
     const canvasStream = canvas.captureStream(30);
-    const combinedStream = new MediaStream([
-      ...canvasStream.getVideoTracks(),
-      ...dest.stream.getAudioTracks(),
-    ]);
+    const tracks = [...canvasStream.getVideoTracks(), ...dest.stream.getAudioTracks()];
+    const combinedStream = new MediaStream(tracks);
 
     const mimeCandidates = [
-      'video/mp4;codecs=avc1,mp4a.40.2',
+      'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+      'video/mp4',
       'video/webm;codecs=vp9,opus',
       'video/webm;codecs=vp8,opus',
       'video/webm',
     ];
-    const chosenMime = mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m)) || '';
-    const recorder = new MediaRecorder(
-      combinedStream,
-      chosenMime ? { mimeType: chosenMime, videoBitsPerSecond: 4500000 } : undefined
-    );
-    const chunks = [];
-    recorder.ondataavailable = (e) => {
-      if (e.data && e.data.size > 0) chunks.push(e.data);
+    let chosenMime = '';
+    for (const candidate of mimeCandidates) {
+      try {
+        if (MediaRecorder.isTypeSupported(candidate)) {
+          chosenMime = candidate;
+          break;
+        }
+      } catch {}
+    }
+
+    const createRecorder = (mime, withBitrate) => {
+      if (mime && withBitrate) return new MediaRecorder(combinedStream, { mimeType: mime, videoBitsPerSecond: 3500000 });
+      if (mime) return new MediaRecorder(combinedStream, { mimeType: mime });
+      return new MediaRecorder(combinedStream);
     };
 
-    const exportDone = new Promise((resolve) => {
-      recorder.onstop = resolve;
-    });
+    let recorder;
+    try {
+      recorder = createRecorder(chosenMime, true);
+    } catch {
+      try {
+        recorder = createRecorder(chosenMime, false);
+      } catch {
+        chosenMime = '';
+        recorder = createRecorder('', false);
+      }
+    }
 
-    recorder.start(250);
-    srcVideo.currentTime = 0;
+    const chunks = [];
+    const bindRecorderEvents = (rec) => {
+      rec.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) chunks.push(e.data);
+      };
+      return new Promise((resolve, reject) => {
+        rec.onstop = resolve;
+        rec.onerror = (ev) => reject(new Error(ev?.error?.message || 'MediaRecorder error'));
+      });
+    };
+
+    let exportDone = bindRecorderEvents(recorder);
+
     await audioCtx.resume();
-    dubSrc.start(audioCtx.currentTime);
+    srcVideo.currentTime = 0;
+
+    try {
+      recorder.start(500);
+    } catch {
+      // Fallback for iOS Safari builds that reject explicit codecs or timeslice argument
+      chosenMime = '';
+      recorder = createRecorder('', false);
+      exportDone = bindRecorderEvents(recorder);
+      try {
+        recorder.start(500);
+      } catch {
+        recorder.start();
+      }
+    }
+
+    const audioStartAt = audioCtx.currentTime;
+    dubSrc.start(audioStartAt);
+    if (origSrcNode) origSrcNode.start(audioStartAt);
+
     await srcVideo.play();
 
-    const duration = srcVideo.duration || state.videoDuration || 1;
+    const duration = Math.max(0.5, srcVideo.duration || state.videoDuration || 1);
+    let finished = false;
 
-    const drawFrame = () => {
-      if (srcVideo.paused || srcVideo.ended) return;
-      const cur = srcVideo.currentTime;
-
-      // 1. Base video frame
-      ctx.drawImage(srcVideo, 0, 0, width, height);
-      // 2. Blur text mask
-      drawCanvasBlurMask(ctx, srcVideo, width, height);
-      // 3. Scrolling Marquee Text
+    const renderSingleFrame = () => {
+      if (finished) return;
+      const cur = srcVideo.currentTime || 0;
+      if (srcVideo.readyState >= 2) {
+        try {
+          ctx.drawImage(srcVideo, 0, 0, width, height);
+          drawCanvasBlurMask(ctx, srcVideo, width, height);
+        } catch {}
+      }
       drawCanvasMarquee(ctx, cur, width, height);
-      // 4. Transparent Logo Overlay
       drawCanvasLogo(ctx, width, height);
-      // 5. Burned-in Khmer Subtitles
       if (state.settings.subBurn) {
         const seg = state.segments.find((s) => cur >= s.start && cur <= s.end + 0.1);
         if (seg && seg.khmer.trim()) {
           drawCanvasSubtitle(ctx, seg.khmer.trim(), width, height);
         }
       }
-
       const pct = Math.min(99, Math.round((cur / duration) * 100));
       els.exportProgressBar.style.width = `${pct}%`;
       els.exportProgressText.textContent = `Rendering ${pct}%`;
-      requestAnimationFrame(drawFrame);
     };
-    requestAnimationFrame(drawFrame);
+
+    drawTimer = setInterval(renderSingleFrame, 33);
 
     await new Promise((resolve) => {
-      srcVideo.onended = resolve;
+      const done = () => {
+        if (!finished) {
+          finished = true;
+          resolve();
+        }
+      };
+      srcVideo.onended = done;
+      // Safety guard in case mobile Safari stalls right at duration end
+      const checkEnd = setInterval(() => {
+        if (finished || srcVideo.ended || (srcVideo.duration && srcVideo.currentTime >= srcVideo.duration - 0.06)) {
+          clearInterval(checkEnd);
+          done();
+        }
+      }, 250);
     });
 
-    recorder.stop();
-    await exportDone;
-    await audioCtx.close();
+    clearInterval(drawTimer);
+    drawTimer = null;
 
-    const ext = chosenMime.includes('mp4') ? 'mp4' : 'webm';
-    const outBlob = new Blob(chunks, { type: chosenMime || 'video/webm' });
+    try { dubSrc.stop(); } catch {}
+    try { origSrcNode?.stop(); } catch {}
+    if (recorder.state !== 'inactive') {
+      recorder.stop();
+    }
+    await exportDone;
+
+    if (!chunks.length) {
+      throw new Error('No video frames were recorded by the browser.');
+    }
+
+    const finalMime = recorder.mimeType || chosenMime || 'video/webm';
+    const ext = finalMime.includes('mp4') ? 'mp4' : 'webm';
+    const outBlob = new Blob(chunks, { type: finalMime });
     const baseName = (state.videoFilename || 'lk-doubbering').replace(/\.[^.]+$/, '');
-    downloadBlob(outBlob, `${baseName}_LK_Doubbering.${ext}`);
+    const outFileName = `${baseName}_LK_Doubbering.${ext}`;
+    const sizeMB = (outBlob.size / 1024 / 1024).toFixed(2);
+
+    // Expose direct Save link (critical for iOS Safari) + trigger auto download
+    if (lastExportUrl) URL.revokeObjectURL(lastExportUrl);
+    lastExportUrl = URL.createObjectURL(outBlob);
+    if (els.exportDownloadLink && els.exportReadyBar) {
+      els.exportDownloadLink.href = lastExportUrl;
+      els.exportDownloadLink.download = outFileName;
+      els.exportReadyMeta.textContent = `${outFileName} · ${sizeMB} MB`;
+      els.exportReadyBar.classList.remove('hidden');
+    }
+
+    const a = document.createElement('a');
+    a.href = lastExportUrl;
+    a.download = outFileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
 
     els.exportProgressBar.style.width = '100%';
-    els.exportProgressText.textContent = 'Done!';
-    addLog(
-      'success',
-      'voice',
-      `Exported dubbed video: ${baseName}_LK_Doubbering.${ext} (${(outBlob.size / 1024 / 1024).toFixed(2)} MB).`
-    );
-    showToast('Dubbed video exported successfully!');
+    els.exportProgressText.textContent = '100% Done!';
+    addLog('success', 'voice', `Exported dubbed video: ${outFileName} (${sizeMB} MB · ${finalMime}).`);
+    showToast(state.lang === 'km' ? 'Export វីដេអូជោគជ័យ! ចុច Save ដើម្បីរក្សាទុក' : 'Dubbed video exported! Tap Save if download did not start.');
   } catch (err) {
-    addLog('error', 'issues', `Video export error: ${err.message}`);
-    showToast(`Export error: ${err.message}`);
+    addLog('error', 'issues', `Video export error: ${err?.message || err}`);
+    showToast(`Export error: ${err?.message || 'Unknown error'}`);
   } finally {
+    if (drawTimer) clearInterval(drawTimer);
+    if (srcVideo) {
+      try { srcVideo.pause(); } catch {}
+      try { srcVideo.remove(); } catch {}
+    }
+    if (audioCtx) {
+      try { await audioCtx.close(); } catch {}
+    }
     state.isExporting = false;
     els.exportVideoBtn.disabled = false;
     els.exportVideoLabel.textContent = t('exportDubbedVideo');
@@ -2513,8 +2774,7 @@ function drawCanvasSubtitle(ctx, text, width, height) {
 
   if (s.subBgOpacity > 0) {
     ctx.fillStyle = `rgba(0, 0, 0, ${(s.subBgOpacity / 100).toFixed(2)})`;
-    ctx.beginPath();
-    ctx.roundRect(cx - boxW / 2, cy - boxH / 2, boxW, boxH, 10);
+    drawRoundedRectPath(ctx, cx - boxW / 2, cy - boxH / 2, boxW, boxH, 10);
     ctx.fill();
   }
 
@@ -3078,6 +3338,31 @@ function bindEvents() {
     resetPipelineUI();
     addLog('info', 'system', 'Cleared saved local dubbing session.');
     showToast('Saved session cleared.');
+  });
+
+  // Custom SRT Subtitles Events (Photo 2)
+  const syncSrtClearVisibility = () => {
+    const hasVal = Boolean(els.customSrtTextarea?.value.trim());
+    els.clearSrtBtn?.classList.toggle('hidden', !hasVal);
+  };
+  els.chooseSrtBtn?.addEventListener('click', () => els.srtFileInput?.click());
+  els.srtFileInput?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const text = await file.text();
+    els.customSrtTextarea.value = text;
+    els.srtFileLabel.textContent = `SRT FILE · ${file.name}`;
+    syncSrtClearVisibility();
+    const parsed = parseCustomSrt(text);
+    addLog('success', 'gemini', `Loaded custom SRT "${file.name}" (${parsed.length} lines).`);
+    showToast(`Loaded ${parsed.length} lines from ${file.name}!`);
+  });
+  els.customSrtTextarea?.addEventListener('input', syncSrtClearVisibility);
+  els.clearSrtBtn?.addEventListener('click', () => {
+    els.customSrtTextarea.value = '';
+    els.srtFileInput.value = '';
+    els.srtFileLabel.textContent = 'SRT FILE';
+    syncSrtClearVisibility();
   });
 
   // Subtitle Settings Events
