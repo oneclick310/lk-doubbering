@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="km" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>LK Doubbering — AI Khmer Video Dubbing Studio</title>
-  <meta name="description" content="LK Doubbering: Transcribe, translate, and synthesize natural Khmer voices (Piseth & Sreymom) right in your browser. 100% private and free-tier friendly." />
+  <meta name="description" content="LK Doubbering: កម្មវិធីបញ្ចូលសំឡេងខ្មែរ AI (Piseth & Sreymom) 100% ក្នុង Browser ដោយឥតគិតថ្លៃ។" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Kantumruy+Pro:wght@400;500;600;700&family=Noto+Sans+Khmer:wght@400;500;600;700&family=Battambang:wght@400;700&display=swap" rel="stylesheet" />
@@ -12,16 +12,12 @@
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <div class="bg-grid" aria-hidden="true"></div>
-  <div class="bg-glow bg-glow-1" aria-hidden="true"></div>
-  <div class="bg-glow bg-glow-2" aria-hidden="true"></div>
-
-  <!-- Top Sticky Header: Logo + Name (Left) | KH/EN + Night🌙/Light☀️ (Right) -->
+  <!-- Slim Top Bar: Brand (Left) | AI Dub CTA + Lang + Theme (Right) -->
   <header class="topbar" id="topbar">
     <div class="topbar-inner">
       <a href="#top" class="brand" id="brandLink" aria-label="LK Doubbering Home">
         <div class="brand-icon" aria-hidden="true">
-          <svg viewBox="0 0 64 64" width="44" height="44" fill="none">
+          <svg viewBox="0 0 64 64" width="34" height="34" fill="none">
             <defs>
               <linearGradient id="brandBg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
                 <stop offset="0%" stop-color="#171232" />
@@ -33,24 +29,14 @@
                 <stop offset="50%" stop-color="#818cf8" />
                 <stop offset="100%" stop-color="#38bdf8" />
               </linearGradient>
-              <filter id="brandGlow" x="-30%" y="-30%" width="160%" height="160%">
-                <feGaussianBlur stdDeviation="2.5" result="blur" />
-                <feMerge>
-                  <feMergeNode in="blur" />
-                  <feMergeNode in="SourceGraphic" />
-                </feMerge>
-              </filter>
             </defs>
             <rect x="1.5" y="1.5" width="61" height="61" rx="15" fill="url(#brandBg)" stroke="url(#brandNeon)" stroke-opacity="0.45" stroke-width="1.5" />
-            <ellipse cx="32" cy="52" rx="18" ry="4" fill="#6366f1" fill-opacity="0.28" />
-            <g filter="url(#brandGlow)">
-              <path d="M15 35C15 24.5 22.6 16 32 16C41.4 16 49 24.5 49 35" stroke="url(#brandNeon)" stroke-width="3.6" stroke-linecap="round" />
-              <rect x="11" y="31" width="7.5" height="15" rx="3.75" fill="#a855f7" />
-              <rect x="45.5" y="31" width="7.5" height="15" rx="3.75" fill="#38bdf8" />
-              <rect x="24.5" y="22.5" width="15" height="23" rx="7.5" fill="url(#brandNeon)" />
-              <path d="M29.5 30.2L36.8 34L29.5 37.8V30.2Z" fill="#0b0c1e" />
-              <path d="M25 49H39" stroke="url(#brandNeon)" stroke-width="2.6" stroke-linecap="round" />
-            </g>
+            <path d="M15 35C15 24.5 22.6 16 32 16C41.4 16 49 24.5 49 35" stroke="url(#brandNeon)" stroke-width="3.6" stroke-linecap="round" />
+            <rect x="11" y="31" width="7.5" height="15" rx="3.75" fill="#a855f7" />
+            <rect x="45.5" y="31" width="7.5" height="15" rx="3.75" fill="#38bdf8" />
+            <rect x="24.5" y="22.5" width="15" height="23" rx="7.5" fill="url(#brandNeon)" />
+            <path d="M29.5 30.2L36.8 34L29.5 37.8V30.2Z" fill="#0b0c1e" />
+            <path d="M25 49H39" stroke="url(#brandNeon)" stroke-width="2.6" stroke-linecap="round" />
           </svg>
         </div>
         <div class="brand-text">
@@ -59,91 +45,19 @@
         </div>
       </a>
 
-      <!-- Top-Right Controls: Khmer/English Switch & Night🌙 / Light☀️ Mode -->
-      <div class="header-controls">
-        <div class="seg-pill" role="group" aria-label="Language switch">
-          <button type="button" class="seg-btn active" id="langEnBtn" data-lang="en">EN</button>
-          <button type="button" class="seg-btn khmer-text" id="langKmBtn" data-lang="km">ខ្មែរ</button>
-        </div>
-        <div class="seg-pill theme-pill" role="group" aria-label="Theme switch">
-          <button type="button" class="seg-btn active" id="themeDarkBtn" data-theme-pick="dark" title="Night mode 🌙" aria-label="Night mode">🌙</button>
-          <button type="button" class="seg-btn" id="themeLightBtn" data-theme-pick="light" title="Light mode ☀️" aria-label="Light mode">☀️</button>
-        </div>
-      </div>
-    </div>
-  </header>
-
-  <main class="container" id="top">
-    <!-- ROW 1: Studio Upload + 9:16 Video Preview + Dub Controls + Live AI Visualizer -->
-    <section class="card studio-card" id="studioCard">
-      <!-- File Upload Dropzone -->
-      <div class="upload-zone" id="uploadZone" role="button" tabindex="0" aria-label="Upload video file">
-        <input type="file" id="videoInput" accept="video/mp4,video/quicktime,video/webm,video/*" hidden />
-        <div class="upload-icon-box" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-            <polyline points="17 8 12 3 7 8" />
-            <line x1="12" y1="3" x2="12" y2="15" />
-          </svg>
-        </div>
-        <div class="upload-copy">
-          <div class="upload-title" id="uploadTitle" data-i18n="uploadTitle">Click or drop a video here</div>
-          <div class="upload-meta" id="uploadMeta" data-i18n="uploadMeta">MP4, MOV, WebM · the file never leaves your device</div>
-        </div>
-      </div>
-
-      <!-- Compact 9:16 Vertical Video Display Container (no corner badge) -->
-      <div class="video-stage video-stage-9-16" id="videoStage">
-        <div class="video-placeholder" id="videoPlaceholder" role="button" tabindex="0" aria-label="Select 9:16 video">
-          <div class="placeholder-play-ring" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="5" width="14" height="14" rx="2.5" />
-              <path d="M17 10l4-2.5v9L17 14" />
-            </svg>
-          </div>
-          <p class="placeholder-title khmer-text" data-i18n="videoBoxTitle">ប្រអប់បង្ហាញវីដេអូ</p>
-          <p class="placeholder-sub" data-i18n="videoBoxSub">Upload MP4, MOV, or WebM above</p>
-        </div>
-
-        <video id="videoPlayer" class="hidden" playsinline webkit-playsinline preload="metadata"></video>
-
-        <!-- Live Studio Overlays inside 9:16 Video Frame -->
-        <div class="video-blur-overlay hidden" id="videoBlurOverlay" aria-hidden="true"></div>
-        <img id="videoLogoOverlay" class="video-logo-overlay hidden" alt="Video Logo Overlay" draggable="false" />
-        <div class="video-marquee-layer hidden" id="videoMarqueeLayer" aria-hidden="true">
-          <div class="video-marquee-text" id="videoMarqueeText"></div>
-        </div>
-
-        <div class="subtitle-overlay hidden" id="subtitleOverlay"></div>
-        <button type="button" class="video-play-btn hidden" id="videoPlayOverlay" aria-label="Play or pause video">
-          <svg id="playIconSvg" viewBox="0 0 24 24" width="30" height="30" fill="currentColor">
-            <polygon points="7,4 20,12 7,20" />
-          </svg>
-          <svg id="pauseIconSvg" class="hidden" viewBox="0 0 24 24" width="30" height="30" fill="currentColor">
-            <rect x="6" y="4" width="4.5" height="16" rx="1.2" />
-            <rect x="13.5" y="4" width="4.5" height="16" rx="1.2" />
-          </svg>
-        </button>
-        <div class="video-hud hidden" id="videoHud">
-          <span id="videoTimeDisplay">00:00 / 00:00</span>
-          <span class="hud-badge hidden" id="dubActiveBadge">KHMER DUB ACTIVE</span>
-        </div>
-      </div>
-
-      <!-- Split Primary CTA: Dub to Khmer | Full Dub -->
-      <div class="dub-cta-group">
-        <div class="dub-split-btn" id="dubSplitBtn">
-          <button type="button" class="dub-main-btn" id="dubMainBtn">
-            <svg class="dub-sparkle-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <div class="header-right">
+        <!-- Compact Primary AI Dub Split Button -->
+        <div class="dub-split-mini" id="dubSplitBtn">
+          <button type="button" class="dub-main-mini" id="dubMainBtn">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z" />
-              <path d="M19 3v4M17 5h4" />
             </svg>
-            <span id="dubMainBtnText" data-i18n="dubToKhmer">Dub to Khmer</span>
+            <span id="dubMainBtnText" data-i18n="dubToKhmer">បកប្រែជាខ្មែរ</span>
           </button>
           <div class="dub-mode-wrap">
-            <button type="button" class="dub-mode-btn" id="dubModeBtn" aria-haspopup="listbox" aria-expanded="false">
-              <span id="dubModeLabel">Full Dub</span>
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <button type="button" class="dub-mode-mini" id="dubModeBtn" aria-haspopup="listbox" aria-expanded="false" title="Mode">
+              <span id="dubModeLabel" class="sr-only-sm">Full Dub</span>
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="6 9 12 15 18 9" />
               </svg>
             </button>
@@ -162,113 +76,324 @@
               </button>
               <button type="button" class="mode-option" data-mode="demo">
                 <strong>Load Demo Session</strong>
-                <span>Preview full 1→2→3 animation without API key</span>
+                <span>សាកល្បងគំរូដោយមិនបាច់មាន API Key</span>
               </button>
             </div>
           </div>
         </div>
 
-        <!-- 4-Part Video Studio Toolbox (Logo | Blur | Scrolling Text | Audio Mixer) -->
-        <div class="studio-toolbox" id="studioToolbox">
-          <div class="toolbox-nav" role="tablist" aria-label="Video overlay and audio tools">
-            <button type="button" class="toolbox-tab active" role="tab" aria-selected="true" data-tool="logo" id="toolTabLogo">
-              <span class="tool-ico">🖼️</span>
-              <span data-i18n="toolLogo">ឡូហ្គោ</span>
+        <div class="header-controls">
+          <div class="seg-pill" role="group" aria-label="Language switch">
+            <button type="button" class="seg-btn" id="langEnBtn" data-lang="en">EN</button>
+            <button type="button" class="seg-btn khmer-text active" id="langKmBtn" data-lang="km">ខ្មែរ</button>
+          </div>
+          <div class="seg-pill theme-pill" role="group" aria-label="Theme switch">
+            <button type="button" class="seg-btn active" id="themeDarkBtn" data-theme-pick="dark" title="Night mode 🌙" aria-label="Night mode">🌙</button>
+            <button type="button" class="seg-btn" id="themeLightBtn" data-theme-pick="light" title="Light mode ☀️" aria-label="Light mode">☀️</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 3-PANEL STUDIO WORKSTATION (Matching Reference Photo 1) -->
+  <main class="studio-workspace" id="top">
+    <input type="file" id="videoInput" accept="video/mp4,video/quicktime,video/webm,video/*" hidden />
+
+    <!-- ================================================================ -->
+    <!-- COLUMN 1 (LEFT): កន្លែងមើលវីដេអូ (Video Preview & Player Controls) -->
+    <!-- ================================================================ -->
+    <section class="studio-panel panel-video" id="videoPanel">
+      <div class="panel-header">
+        <div class="panel-title-wrap">
+          <span class="cyan-dot" aria-hidden="true"></span>
+          <h2 class="panel-title" data-i18n="videoPanelTitle">កន្លែងមើលវីដេអូ</h2>
+        </div>
+        <button type="button" class="panel-pill-btn" id="uploadVideoBtn" data-i18n="uploadVideoBtn">Upload វីដេអូ</button>
+      </div>
+
+      <!-- 9:16 Vertical Video Preview Frame -->
+      <div class="video-stage" id="videoStage">
+        <div class="video-placeholder" id="videoPlaceholder" role="button" tabindex="0" aria-label="Upload video">
+          <div class="placeholder-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="5" width="14" height="14" rx="2.5" />
+              <path d="M17 10l4-2.5v9L17 14" />
+            </svg>
+          </div>
+          <p class="placeholder-title" data-i18n="videoBoxTitle">ចុចដើម្បី Upload វីដេអូ</p>
+          <p class="placeholder-sub" data-i18n="videoBoxSub">MP4, MOV, WebM</p>
+        </div>
+
+        <video id="videoPlayer" class="hidden" playsinline webkit-playsinline preload="metadata"></video>
+
+        <!-- Live Studio Overlays inside Video Frame -->
+        <div class="video-blur-overlay hidden" id="videoBlurOverlay" aria-hidden="true"></div>
+        <img id="videoLogoOverlay" class="video-logo-overlay hidden" alt="Video Logo Overlay" draggable="false" />
+        <div class="video-marquee-layer hidden" id="videoMarqueeLayer" aria-hidden="true">
+          <div class="video-marquee-text" id="videoMarqueeText"></div>
+        </div>
+        <div class="subtitle-overlay hidden" id="subtitleOverlay"></div>
+        <span class="hud-badge hidden" id="dubActiveBadge">KHMER DUB</span>
+      </div>
+
+      <!-- Transport Bar (00:00 — Duration, Scrubber, Blue Play Button, Mute + Volume Slider) -->
+      <div class="player-controls">
+        <div class="player-time-row">
+          <span id="playerCurTime">00:00</span>
+          <span id="playerDurTime">00:00</span>
+        </div>
+
+        <input type="range" id="playerSeekSlider" class="seek-slider" min="0" max="1000" value="0" aria-label="Seek video timeline" />
+
+        <div class="player-transport-row">
+          <button type="button" class="play-sq-btn" id="playerPlayBtn" aria-label="Play or pause video">
+            <svg id="playIconSvg" viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+              <polygon points="6,4 20,12 6,20" />
+            </svg>
+            <svg id="pauseIconSvg" class="hidden" viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+              <rect x="6" y="4" width="4.5" height="16" rx="1" />
+              <rect x="13.5" y="4" width="4.5" height="16" rx="1" />
+            </svg>
+          </button>
+
+          <button type="button" class="mute-ico-btn" id="playerMuteBtn" title="Mute / Unmute original video" aria-label="Toggle original video audio">
+            <span id="muteIconGlyph">🔇</span>
+          </button>
+
+          <input type="range" id="playerVolSlider" class="vol-slider" min="0" max="100" value="0" aria-label="Original video volume" />
+          <span class="vol-pct" id="playerVolPct">0%</span>
+        </div>
+
+        <!-- Bottom 2 Quick Buttons: Blur (Dark Indigo) | អក្សររត់ (Warm Amber/Orange) -->
+        <div class="quick-bottom-row">
+          <button type="button" class="quick-btn quick-blur-btn" id="quickBlurBtn" data-i18n="toolBlur">Blur</button>
+          <button type="button" class="quick-btn quick-sub-btn" id="quickSubBtn" data-i18n="toolMarquee">អក្សររត់</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- COLUMN 2 (CENTER): តារាងអក្សររត់ និងពាក្យសន្ទនា (Script Table)   -->
+    <!-- ================================================================ -->
+    <section class="studio-panel panel-script" id="scriptCard">
+      <div class="panel-header">
+        <div class="panel-title-wrap">
+          <h2 class="panel-title" data-i18n="scriptPanelTitle">តារាងអក្សររត់ និងពាក្យសន្ទនា</h2>
+          <span class="row-count-badge" id="segmentCounter">0 ជួរ</span>
+        </div>
+        <button type="button" class="panel-pill-btn" id="addLineBtn" data-i18n="addLine">+ បន្ថែមបន្ទាត់ថ្មី</button>
+      </div>
+
+      <!-- Compact Inline AI Progress Strip (only visible while AI is actively processing) -->
+      <div class="inline-ai-strip hidden" id="inlineAiStrip" aria-live="polite">
+        <div class="inline-ai-top">
+          <span class="inline-ai-badge">
+            <span class="dot-live"></span>
+            <span id="inlineAiStage">AI SPEECH RECOGNITION</span>
+          </span>
+          <span class="inline-ai-pct" id="inlineAiPct">0%</span>
+        </div>
+        <div class="inline-ai-headline" id="inlineAiHeadline">កំពុងដំណើរការ...</div>
+        <div class="inline-ai-bar">
+          <div class="inline-ai-fill" id="pipelineProgress" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <!-- Compact Script Action Toolbar (visible once dialogue lines exist) -->
+      <div class="script-toolbar hidden" id="scriptToolbar">
+        <button type="button" class="mini-action-btn" id="resynthVoiceBtn" title="Synthesize Khmer AI voice">
+          <span>🔊</span> <span data-i18n="btnVoice">សំឡេង AI</span>
+        </button>
+        <button type="button" class="mini-action-btn" id="replayBtn" title="Replay video with Khmer voice">
+          <span id="replayIcon">▶</span> <span id="replayLabel" data-i18n="btnReplay">ចាក់ស្តាប់</span>
+        </button>
+        <button type="button" class="mini-action-btn" id="downloadAudioBtn" title="Download dubbed audio (.wav)">
+          <span>⬇️</span> <span data-i18n="btnAudio">.wav</span>
+        </button>
+        <button type="button" class="mini-action-btn" id="downloadSrtBtn" title="Download Khmer subtitles (.srt)">
+          <span>⬇️</span> <span>.srt</span>
+        </button>
+        <button type="button" class="mini-action-btn accent-export-pill" id="quickExportJumpBtn" title="Export dubbed MP4">
+          <span>🎬</span> <span data-i18n="tabExport">នាំចេញ</span>
+        </button>
+      </div>
+
+      <!-- Script Panel Body: Empty State (Photo 1) OR Editable Dialogue Rows -->
+      <div class="script-panel-body">
+        <div class="script-empty" id="scriptEmpty">
+          <button type="button" class="empty-plus-box" id="emptyStartBtn" aria-label="Start AI Khmer Dubbing">+</button>
+          <h3 class="empty-heading" data-i18n="emptyHeading">ចាប់ផ្ដើមបញ្ចូលសំឡេងខ្មែរ AI</h3>
+          <p class="empty-guide" data-i18n="emptyGuide">
+            ១. Upload វីដេអូ → ២. ចុច «បកប្រែជាខ្មែរ» (ស្តាប់សំឡេងតួអង្គដើមដោយមិនរំខានបទចម្រៀង) → ៣. កែសម្រួល និង Export MP4
+          </p>
+          <div class="empty-cta-row">
+            <button type="button" class="empty-dub-btn" id="emptyDubBtn" data-i18n="emptyDubCta">✨ បកប្រែជាខ្មែរ</button>
+            <button type="button" class="empty-demo-btn" id="quickDemoBtn" data-i18n="emptyDemoCta">✦ សាកល្បងគំរូ (Demo)</button>
+          </div>
+        </div>
+
+        <div class="script-list" id="scriptList"></div>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- COLUMN 3 (RIGHT): 4-Tab Inspector (តួអង្គ | ប្តូរអក្សរ | សំឡេង | នាំចេញ) -->
+    <!-- ================================================================ -->
+    <aside class="studio-panel panel-inspector" id="inspectorPanel">
+      <div class="inspector-tabs" role="tablist" aria-label="Studio settings">
+        <button type="button" class="inspector-tab active" role="tab" aria-selected="true" data-tab="voice" data-i18n="tabCharacter">តួអង្គ</button>
+        <button type="button" class="inspector-tab" role="tab" aria-selected="false" data-tab="text" data-i18n="tabText">ប្តូរអក្សរ</button>
+        <button type="button" class="inspector-tab" role="tab" aria-selected="false" data-tab="audio" data-i18n="tabAudio">សំឡេង</button>
+        <button type="button" class="inspector-tab" role="tab" aria-selected="false" data-tab="export" data-i18n="tabExport">នាំចេញ</button>
+      </div>
+
+      <div class="inspector-body">
+        <!-- TAB 1: តួអង្គ (Character Voice Selection — Exact Match to Photo 1) -->
+        <div class="tab-panel active" id="tab-voice" role="tabpanel">
+          <div class="inspector-section-label" data-i18n="selectAiVoiceLabel">ជ្រើសរើសសំឡេងតួអង្គ AI (Edge-TTS ខ្មែរ)</div>
+
+          <div class="voice-card-list" id="voiceCardList">
+            <button type="button" class="voice-card active" data-voice-pick="Piseth" id="voiceCardPiseth">
+              <div class="voice-card-info">
+                <div class="voice-card-name">Piseth</div>
+                <div class="voice-card-meta">ប្រុស · km-KH-PisethNeural</div>
+              </div>
+              <span class="voice-card-badge" id="voiceBadgePiseth" data-i18n="voiceInUse">កំពុងប្រើ</span>
             </button>
-            <button type="button" class="toolbox-tab" role="tab" aria-selected="false" data-tool="blur" id="toolTabBlur">
-              <span class="tool-ico">🌫️</span>
-              <span data-i18n="toolBlur">Blur</span>
+
+            <button type="button" class="voice-card" data-voice-pick="Sreymom" id="voiceCardSreymom">
+              <div class="voice-card-info">
+                <div class="voice-card-name">Sreymom</div>
+                <div class="voice-card-meta">ស្រី · km-KH-SreymomNeural</div>
+              </div>
+              <span class="voice-card-badge" id="voiceBadgeSreymom" data-i18n="voiceSelect">ជ្រើសរើស</span>
             </button>
-            <button type="button" class="toolbox-tab" role="tab" aria-selected="false" data-tool="marquee" id="toolTabMarquee">
-              <span class="tool-ico">📜</span>
-              <span data-i18n="toolMarquee">អក្សររត់</span>
-            </button>
-            <button type="button" class="toolbox-tab" role="tab" aria-selected="false" data-tool="audio" id="toolTabAudio">
-              <span class="tool-ico">🔊</span>
-              <span data-i18n="toolAudio">សំឡេង</span>
+
+            <button type="button" class="voice-card" data-voice-pick="auto" id="voiceCardAuto">
+              <div class="voice-card-info">
+                <div class="voice-card-name">Auto (ប្រុស / ស្រី)</div>
+                <div class="voice-card-meta">ស្វ័យប្រវត្តិ · Piseth &amp; Sreymom</div>
+              </div>
+              <span class="voice-card-badge" id="voiceBadgeAuto" data-i18n="voiceSelect">ជ្រើសរើស</span>
             </button>
           </div>
 
-          <!-- TOOL 1: Logo Upload + Auto Background Removal + Size & Position -->
-          <div class="toolbox-panel active" id="tool-panel-logo" role="tabpanel">
-            <div class="logo-upload-box" id="logoUploadBox" role="button" tabindex="0">
-              <input type="file" id="logoFileInput" accept="image/*" hidden />
-              <div class="logo-thumb-wrap" id="logoThumbWrap">
-                <img id="logoPreviewThumb" class="hidden" alt="Logo preview" />
-                <span class="logo-thumb-placeholder" id="logoThumbPlaceholder">🖼️</span>
-              </div>
-              <div class="logo-upload-copy">
-                <div class="logo-upload-title" id="logoUploadTitle" data-i18n="logoPickTitle">ជ្រើសរើសរូបភាព Logo (Browser / Photo)</div>
-                <div class="logo-upload-sub" id="logoUploadSub" data-i18n="logoPickSub">លុប Background ដោយស្វ័យប្រវត្តិពេល Upload ចូលវីដេអូ</div>
-              </div>
-              <button type="button" class="mini-btn danger-btn hidden" id="removeLogoBtn" title="Remove logo">×</button>
-            </div>
+          <!-- Hidden select kept synced for backward state compatibility -->
+          <select id="defaultSpeakerSelect" hidden>
+            <option value="Piseth" selected>Piseth</option>
+            <option value="Sreymom">Sreymom</option>
+            <option value="auto">auto</option>
+          </select>
 
-            <div class="tool-controls-grid">
-              <div class="setting-field">
-                <label for="logoSizeSlider"><span data-i18n="logoSize">ទំហំ Logo (Size)</span>: <strong id="logoSizeVal">24%</strong></label>
-                <input type="range" id="logoSizeSlider" min="8" max="80" value="24" />
+          <!-- Collapsible Gemini API Keys & AI Engine Configuration (keeps Tab 1 sleek like Photo 1) -->
+          <details class="inspector-details" id="apiConfigDetails">
+            <summary class="inspector-summary">
+              <span>🔑 <span data-i18n="apiSettingsSummary">Google Gemini API Key &amp; ការកំណត់ AI</span></span>
+            </summary>
+
+            <div class="inspector-details-body">
+              <div class="provider-header">
+                <label class="provider-check">
+                  <input type="checkbox" id="geminiEnabled" checked />
+                  <span>Gemini AI</span>
+                </label>
+                <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="free-key-link" data-i18n="getFreeKey">យក Key ហ្វ្រី ↗</a>
               </div>
-              <div class="setting-field">
-                <label for="logoBgTolSlider"><span data-i18n="logoBgCut">កម្រិតលុប Background</span>: <strong id="logoBgTolVal">45%</strong></label>
-                <input type="range" id="logoBgTolSlider" min="0" max="100" value="45" />
+
+              <div class="api-keys-list" id="apiKeysList"></div>
+
+              <div class="keys-toolbar">
+                <button type="button" class="tool-btn" id="addKeyBtn" data-i18n="addKey">+ Add key</button>
+                <button type="button" class="tool-btn" id="toggleKeysVisBtn">👁 Show</button>
+                <button type="button" class="tool-btn" id="checkKeysBtn" data-i18n="checkKeys">✓ Check</button>
+                <span class="keys-count" id="keysCountLabel">1 key</span>
               </div>
+
               <div class="setting-field">
-                <label for="logoPosXSlider"><span data-i18n="posHorizontal">ទីតាំង ឆ្វេង-ស្តាំ (X)</span>: <strong id="logoPosXVal">82%</strong></label>
-                <input type="range" id="logoPosXSlider" min="5" max="95" value="82" />
+                <label for="voiceEngineSelect" data-i18n="voiceEngineLabel">ប្រព័ន្ធសំឡេងខ្មែរ (Free)</label>
+                <select id="voiceEngineSelect">
+                  <option value="auto" selected>Auto (Edge Neural → Gemini TTS)</option>
+                  <option value="edge">Microsoft Edge Neural (Khmer)</option>
+                  <option value="gemini">Google Gemini Native TTS</option>
+                  <option value="browser">Browser SpeechSynthesis</option>
+                </select>
               </div>
+
               <div class="setting-field">
-                <label for="logoPosYSlider"><span data-i18n="posVertical">ទីតាំង លើ-ក្រោម (Y)</span>: <strong id="logoPosYVal">12%</strong></label>
-                <input type="range" id="logoPosYSlider" min="5" max="95" value="12" />
+                <label for="translationToneSelect" data-i18n="translationStyleLabel">រចនាប័ទ្មបកប្រែភាសាខ្មែរ</label>
+                <select id="translationToneSelect">
+                  <option value="natural" selected>Natural Spoken Khmer (Movie / Drama)</option>
+                  <option value="casual">Casual Everyday Khmer (Reels / TikTok)</option>
+                  <option value="formal">Formal Khmer (Documentary / News)</option>
+                </select>
+              </div>
+
+              <div class="models-section">
+                <div class="models-header">
+                  <span class="models-label">MODELS</span>
+                  <button type="button" class="tool-btn" id="loadModelsBtn" data-i18n="loadModels">↻ Load</button>
+                </div>
+                <textarea id="modelsTextarea" class="models-textarea" rows="4" spellcheck="false" aria-label="Gemini models">gemini-2.5-flash
+gemini-2.5-flash-lite
+gemini-2.0-flash
+gemini-2.0-flash-lite
+gemini-flash-latest
+gemini-flash-lite-latest</textarea>
               </div>
             </div>
+          </details>
+        </div>
+
+        <!-- TAB 2: ប្តូរអក្សរ (Blur, Scrolling Text, Logo, Custom SRT & Subtitle Style) -->
+        <div class="tab-panel" id="tab-text" role="tabpanel">
+          <div class="subtool-pills" role="tablist" aria-label="Visual overlay tools">
+            <button type="button" class="subtool-pill active" data-subtool="blur" id="subtoolBlurBtn">🌫️ Blur</button>
+            <button type="button" class="subtool-pill" data-subtool="marquee" id="subtoolMarqueeBtn">📜 <span data-i18n="toolMarquee">អក្សររត់</span></button>
+            <button type="button" class="subtool-pill" data-subtool="logo" id="subtoolLogoBtn">🖼️ <span data-i18n="toolLogo">ឡូហ្គោ</span></button>
+            <button type="button" class="subtool-pill" data-subtool="srt" id="subtoolSrtBtn">📝 SRT</button>
           </div>
 
-          <!-- TOOL 2: Blur Text Mask (Top, Bottom, Left, Right + Blur Level) -->
-          <div class="toolbox-panel" id="tool-panel-blur" role="tabpanel">
-            <label class="toggle-row compact-toggle">
+          <!-- Sub-tool A: Blur Text Mask -->
+          <div class="subtool-pane active" id="subtool-pane-blur">
+            <label class="toggle-row">
               <div>
-                <strong data-i18n="blurEnableTitle">បើកការបាំងអក្សរក្នុងវីដេអូ (Blur Text Mask)</strong>
-                <span data-i18n="blurEnableSub">បាំងតែផ្ទៃអក្សរដើមក្នុងវីដេអូដោយកំណត់គែមទាំង 4 ទិស</span>
+                <strong data-i18n="blurEnableTitle">បើកការបាំងអក្សរក្នុងវីដេអូ (Blur)</strong>
+                <span data-i18n="blurEnableSub">កំណត់គែម លើ ក្រោម ឆ្វេង ស្តាំ</span>
               </div>
               <input type="checkbox" id="blurEnableToggle" />
             </label>
 
             <div class="tool-controls-grid">
               <div class="setting-field">
-                <label for="blurTopSlider"><span data-i18n="edgeTop">គែមខាងលើ (Top)</span>: <strong id="blurTopVal">74%</strong></label>
+                <label for="blurTopSlider"><span data-i18n="edgeTop">គែមលើ</span>: <strong id="blurTopVal">74%</strong></label>
                 <input type="range" id="blurTopSlider" min="0" max="95" value="74" />
               </div>
               <div class="setting-field">
-                <label for="blurBottomSlider"><span data-i18n="edgeBottom">គែមខាងក្រោម (Bottom)</span>: <strong id="blurBottomVal">10%</strong></label>
+                <label for="blurBottomSlider"><span data-i18n="edgeBottom">គែមក្រោម</span>: <strong id="blurBottomVal">10%</strong></label>
                 <input type="range" id="blurBottomSlider" min="0" max="95" value="10" />
               </div>
               <div class="setting-field">
-                <label for="blurLeftSlider"><span data-i18n="edgeLeft">គែមខាងឆ្វេង (Left)</span>: <strong id="blurLeftVal">6%</strong></label>
+                <label for="blurLeftSlider"><span data-i18n="edgeLeft">គែមឆ្វេង</span>: <strong id="blurLeftVal">6%</strong></label>
                 <input type="range" id="blurLeftSlider" min="0" max="90" value="6" />
               </div>
               <div class="setting-field">
-                <label for="blurRightSlider"><span data-i18n="edgeRight">គែមខាងស្តាំ (Right)</span>: <strong id="blurRightVal">6%</strong></label>
+                <label for="blurRightSlider"><span data-i18n="edgeRight">គែមស្តាំ</span>: <strong id="blurRightVal">6%</strong></label>
                 <input type="range" id="blurRightSlider" min="0" max="90" value="6" />
               </div>
             </div>
 
-            <div class="setting-field" style="margin-top: 10px;">
+            <div class="setting-field">
               <label for="blurIntensitySlider"><span data-i18n="blurLevel">កម្រិត Blur</span>: <strong id="blurIntensityVal">14px</strong></label>
               <input type="range" id="blurIntensitySlider" min="0" max="40" value="14" />
             </div>
           </div>
 
-          <!-- TOOL 3: Scrolling / Marquee Text (Input + Up/Down/Left/Right + Speed 0-100%) -->
-          <div class="toolbox-panel" id="tool-panel-marquee" role="tabpanel">
+          <!-- Sub-tool B: Scrolling Text + Live Subtitle Styling -->
+          <div class="subtool-pane" id="subtool-pane-marquee">
             <div class="setting-field">
               <label for="marqueeTextInput" data-i18n="marqueeInputLabel">សរសេរអក្សររត់លើវីដេអូ</label>
-              <textarea
-                id="marqueeTextInput"
-                class="marquee-textarea khmer-text"
-                rows="2"
-                placeholder="វាយអក្សរដែលចង់ឱ្យរត់លើវីដេអូនៅទីនេះ... (ឧ. សូមស្វាគមន៍មកកាន់ LK Doubbering)"
-              ></textarea>
+              <textarea id="marqueeTextInput" class="marquee-textarea khmer-text" rows="2" placeholder="វាយអក្សររត់លើវីដេអូ... (ឧ. LK Doubbering)"></textarea>
             </div>
 
             <div class="direction-grid" role="group" aria-label="Scrolling text direction">
@@ -278,9 +403,9 @@
               <button type="button" class="dir-btn" data-dir="right" id="dirRightBtn">➡️ <span data-i18n="dirRight">ទៅស្តាំ</span></button>
             </div>
 
-            <div class="tool-controls-grid" style="margin-top: 12px;">
+            <div class="tool-controls-grid">
               <div class="setting-field">
-                <label for="marqueeSpeedSlider"><span data-i18n="marqueeSpeed">ល្បឿនអក្សររត់ (Speed)</span>: <strong id="marqueeSpeedVal">40%</strong></label>
+                <label for="marqueeSpeedSlider"><span data-i18n="marqueeSpeed">ល្បឿន</span>: <strong id="marqueeSpeedVal">40%</strong></label>
                 <input type="range" id="marqueeSpeedSlider" min="0" max="100" value="40" />
               </div>
               <div class="setting-field">
@@ -299,392 +424,235 @@
                 <button type="button" class="color-swatch marquee-swatch" data-mcolor="#f472b6" style="background:#f472b6" title="Pink"></button>
               </div>
             </div>
+
+            <details class="inspector-details" style="margin-top: 10px;">
+              <summary class="inspector-summary" data-i18n="subStyleSummary">ការកំណត់រូបរាងអក្សររត់លើវីដេអូ</summary>
+              <div class="inspector-details-body">
+                <label class="toggle-row">
+                  <div>
+                    <strong>Show live subtitles</strong>
+                    <span>បង្ហាញអក្សរខ្មែរពេលចាក់វីដេអូ</span>
+                  </div>
+                  <input type="checkbox" id="subPreviewToggle" checked />
+                </label>
+
+                <label class="toggle-row">
+                  <div>
+                    <strong>Burn subtitles into MP4</strong>
+                    <span>ដុតអក្សរខ្មែរជាប់លើវីដេអូពេល Export</span>
+                  </div>
+                  <input type="checkbox" id="subBurnToggle" checked />
+                </label>
+
+                <div class="tool-controls-grid">
+                  <div class="setting-field">
+                    <label for="subFontSelect">Font</label>
+                    <select id="subFontSelect">
+                      <option value="'Kantumruy Pro', 'Noto Sans Khmer', sans-serif" selected>Kantumruy Pro</option>
+                      <option value="'Noto Sans Khmer', sans-serif">Noto Sans Khmer</option>
+                      <option value="'Battambang', 'Noto Sans Khmer', sans-serif">Battambang</option>
+                    </select>
+                  </div>
+                  <div class="setting-field">
+                    <label for="subPosSelect">Position</label>
+                    <select id="subPosSelect">
+                      <option value="bottom" selected>Bottom</option>
+                      <option value="middle">Middle</option>
+                      <option value="top">Top</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="tool-controls-grid">
+                  <div class="setting-field">
+                    <label for="subSizeSlider">Size: <strong id="subSizeVal">22px</strong></label>
+                    <input type="range" id="subSizeSlider" min="14" max="42" value="22" />
+                  </div>
+                  <div class="setting-field">
+                    <label for="subBgOpacitySlider">Box: <strong id="subBgOpacityVal">70%</strong></label>
+                    <input type="range" id="subBgOpacitySlider" min="0" max="100" value="70" />
+                  </div>
+                </div>
+
+                <div class="marquee-style-row">
+                  <label for="subColorPicker">Color</label>
+                  <div class="color-picker-row">
+                    <input type="color" id="subColorPicker" value="#ffffff" />
+                    <button type="button" class="color-swatch" data-color="#ffffff" style="background:#ffffff"></button>
+                    <button type="button" class="color-swatch" data-color="#fde047" style="background:#fde047"></button>
+                    <button type="button" class="color-swatch" data-color="#67e8f9" style="background:#67e8f9"></button>
+                    <button type="button" class="color-swatch" data-color="#f9a8d4" style="background:#f9a8d4"></button>
+                  </div>
+                </div>
+
+                <div class="subtitle-preview-box">
+                  <div class="subtitle-preview-sample" id="subPreviewSample">បង ជួយខ្ញុំផង។ — LK Doubbering</div>
+                </div>
+              </div>
+            </details>
           </div>
 
-          <!-- TOOL 4: 3-Channel Audio Mixer (AI Voice | Character Voice | Background Sound) -->
-          <div class="toolbox-panel" id="tool-panel-audio" role="tabpanel">
-            <div class="audio-channel-list">
-              <div class="audio-channel-card">
-                <div class="audio-channel-top">
-                  <span class="audio-channel-name">🎙️ <span data-i18n="audioAiVoice">សំឡេង AI</span></span>
-                  <strong class="audio-channel-pct" id="aiVoiceVolVal">100%</strong>
-                </div>
-                <input type="range" id="aiVoiceVolSlider" min="0" max="100" value="100" aria-label="AI Voice volume" />
+          <!-- Sub-tool C: Logo Upload + Auto BG Removal -->
+          <div class="subtool-pane" id="subtool-pane-logo">
+            <div class="logo-upload-box" id="logoUploadBox" role="button" tabindex="0">
+              <input type="file" id="logoFileInput" accept="image/*" hidden />
+              <div class="logo-thumb-wrap" id="logoThumbWrap">
+                <img id="logoPreviewThumb" class="hidden" alt="Logo preview" />
+                <span class="logo-thumb-placeholder" id="logoThumbPlaceholder">🖼️</span>
               </div>
-
-              <div class="audio-channel-card">
-                <div class="audio-channel-top">
-                  <span class="audio-channel-name">🗣️ <span data-i18n="audioCharVoice">សំឡេងតួអង្គនៅក្នុងវីដេអូ</span></span>
-                  <strong class="audio-channel-pct" id="charVoiceVolVal">0%</strong>
-                </div>
-                <input type="range" id="charVoiceVolSlider" min="0" max="100" value="0" aria-label="Original video character voice volume" />
+              <div class="logo-upload-copy">
+                <div class="logo-upload-title" id="logoUploadTitle" data-i18n="logoPickTitle">ជ្រើសរើសរូបភាព Logo</div>
+                <div class="logo-upload-sub" id="logoUploadSub" data-i18n="logoPickSub">លុប Background ដោយស្វ័យប្រវត្តិ</div>
               </div>
+              <button type="button" class="row-delete-btn hidden" id="removeLogoBtn" title="Remove logo">×</button>
+            </div>
 
-              <div class="audio-channel-card">
-                <div class="audio-channel-top">
-                  <span class="audio-channel-name">🎵 <span data-i18n="audioBgSound">សំឡេងផ្ទៃខាងក្រោយនៅក្នុងវីដេអូ</span></span>
-                  <strong class="audio-channel-pct" id="bgSoundVolVal">25%</strong>
-                </div>
-                <input type="range" id="bgSoundVolSlider" min="0" max="100" value="25" aria-label="Original video background sound volume" />
+            <div class="tool-controls-grid">
+              <div class="setting-field">
+                <label for="logoSizeSlider"><span data-i18n="logoSize">ទំហំ Logo</span>: <strong id="logoSizeVal">24%</strong></label>
+                <input type="range" id="logoSizeSlider" min="8" max="80" value="24" />
+              </div>
+              <div class="setting-field">
+                <label for="logoBgTolSlider"><span data-i18n="logoBgCut">លុប BG</span>: <strong id="logoBgTolVal">45%</strong></label>
+                <input type="range" id="logoBgTolSlider" min="0" max="100" value="45" />
+              </div>
+              <div class="setting-field">
+                <label for="logoPosXSlider"><span data-i18n="posHorizontal">ឆ្វេង-ស្តាំ (X)</span>: <strong id="logoPosXVal">82%</strong></label>
+                <input type="range" id="logoPosXSlider" min="5" max="95" value="82" />
+              </div>
+              <div class="setting-field">
+                <label for="logoPosYSlider"><span data-i18n="posVertical">លើ-ក្រោម (Y)</span>: <strong id="logoPosYVal">12%</strong></label>
+                <input type="range" id="logoPosYSlider" min="5" max="95" value="12" />
               </div>
             </div>
           </div>
-        </div>
 
-        <!-- Master Glowing Progress Track (Photo 3) -->
-        <div class="progress-track master-progress-track" aria-label="Dubbing progress">
-          <div class="progress-fill" id="pipelineProgress" style="width: 0%"></div>
-        </div>
-
-        <!-- 3-Step Pipeline Tracker (Photo 3: Green Checkmark Done / Gradient Circle Active) -->
-        <div class="pipeline-steps" id="pipelineSteps">
-          <div class="step-item" data-step="1" id="stepTranscribe">
-            <span class="step-num" id="stepNum1">1</span>
-            <span class="step-name" data-i18n="stepTranscribe">Transcribe</span>
-            <span class="step-status" id="stepStatus1"></span>
-          </div>
-          <div class="step-item" data-step="2" id="stepTranslate">
-            <span class="step-num" id="stepNum2">2</span>
-            <span class="step-name" data-i18n="stepTranslate">Translate</span>
-            <span class="step-status" id="stepStatus2"></span>
-          </div>
-          <div class="step-item" data-step="3" id="stepVoice">
-            <span class="step-num" id="stepNum3">3</span>
-            <span class="step-name" data-i18n="stepVoice">Khmer voice</span>
-            <span class="step-status" id="stepStatus3"></span>
-          </div>
-        </div>
-
-        <!-- Live AI Processing Visualizer Card (Photos 1–5: pops up during Dub to Khmer until 100% complete) -->
-        <div class="ai-visualizer-card hidden" id="aiVisualizerCard" aria-live="polite">
-          <div class="ai-orb-ring" aria-hidden="true">
-            <div class="ai-orb-inner">AI</div>
-          </div>
-          <div class="ai-waveform" aria-hidden="true">
-            <span></span><span></span><span></span><span></span><span></span><span></span>
-            <span></span><span></span><span></span><span></span><span></span><span></span>
-            <span></span><span></span><span></span><span></span>
-          </div>
-          <div class="ai-stage-badge">
-            <span class="dot-live"></span>
-            <span id="aiStageTitle">AI SPEECH RECOGNITION 🎧</span>
-          </div>
-          <div class="ai-stage-headline" id="aiStageHeadline">Filtering background noise and breaths...</div>
-          <div class="ai-stage-timer" id="aiStageTimer">Processing: 0:00 · please keep this tab open</div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ROW 2: System Diagnostics Terminal Card (Clean — no 3 stage chips below header, matching Photo 1–5) -->
-    <section class="card diagnostics-outer" id="diagnosticsCard">
-      <div class="diagnostics-terminal">
-        <div class="diag-header">
-          <div class="diag-header-left">
-            <div class="mac-dots" aria-hidden="true">
-              <span class="dot-red"></span>
-              <span class="dot-yellow"></span>
-              <span class="dot-green"></span>
-            </div>
-            <span class="diag-title">&gt;_ SYSTEM DIAGNOSTICS</span>
-          </div>
-          <span class="diag-status-pill" id="diagStatusPill">
-            <span class="dot-live"></span> ONLINE
-          </span>
-        </div>
-
-        <div class="diag-controls">
-          <button type="button" class="diag-btn active" id="diagAutoScrollBtn">⏸ Auto-scroll</button>
-          <button type="button" class="diag-btn" id="diagCopyBtn">📋 Copy</button>
-          <button type="button" class="diag-btn" id="diagClearBtn">🗑 Clear</button>
-        </div>
-
-        <div class="diag-tabs" role="tablist">
-          <button type="button" class="diag-tab active" data-filter="all">All (<span id="diagCountAll">0</span>)</button>
-          <button type="button" class="diag-tab" data-filter="gemini">Gemini AI</button>
-          <button type="button" class="diag-tab" data-filter="voice">Voice &amp; Audio</button>
-          <button type="button" class="diag-tab" data-filter="issues">Issues / Retries</button>
-        </div>
-
-        <div class="diag-log-list" id="diagLogList" role="log" aria-live="polite"></div>
-      </div>
-    </section>
-
-    <!-- ROW 3: Khmer Script Card (Photo 6: pops up dynamically when Khmer translation runs / completes) -->
-    <section class="card script-card hidden" id="scriptCard">
-      <div class="section-header-row">
-        <h2 class="section-label" data-i18n="khmerScriptTitle">KHMER SCRIPT</h2>
-        <div class="script-header-right">
-          <span class="segment-counter" id="segmentCounter">0 lines</span>
-          <button type="button" class="mini-btn" id="addLineBtn" data-i18n="addLine">+ Add line</button>
-        </div>
-      </div>
-
-      <div class="script-actions">
-        <button type="button" class="action-pill" id="resynthVoiceBtn" title="Synthesize Khmer voices for all lines">
-          <span class="btn-emoji">🔊</span> <span data-i18n="btnVoice">Voice</span>
-        </button>
-        <button type="button" class="action-pill" id="replayBtn" title="Replay video with Khmer dubbed voice">
-          <span class="btn-emoji" id="replayIcon">▶</span> <span id="replayLabel" data-i18n="btnReplay">Replay</span>
-        </button>
-        <button type="button" class="action-pill" id="downloadAudioBtn" title="Download dubbed Khmer audio (.wav)">
-          <span class="btn-emoji">⬇️</span> <span data-i18n="btnAudio">Audio</span>
-        </button>
-        <button type="button" class="action-pill" id="downloadSrtBtn" title="Download Khmer subtitles (.srt)">
-          <span class="btn-emoji">⬇️</span> .srt
-        </button>
-      </div>
-
-      <div class="export-row">
-        <button type="button" class="export-video-btn" id="exportVideoBtn">
-          <span class="btn-emoji">🎬</span>
-          <span id="exportVideoLabel" data-i18n="exportDubbedVideo">Export dubbed video</span>
-        </button>
-        <div class="export-progress-wrap hidden" id="exportProgressWrap">
-          <div class="progress-track">
-            <div class="progress-fill" id="exportProgressBar" style="width: 0%"></div>
-          </div>
-          <span class="export-progress-text" id="exportProgressText">Rendering 0%</span>
-        </div>
-        <div class="export-ready-bar hidden" id="exportReadyBar">
-          <a id="exportDownloadLink" class="export-save-link" download="LK_Doubbering_video.mp4">⬇️ Save Dubbed Video</a>
-          <span class="export-ready-meta" id="exportReadyMeta"></span>
-        </div>
-      </div>
-
-      <div class="script-list-box" id="scriptListBox">
-        <div class="script-empty" id="scriptEmpty">
-          <p data-i18n="scriptEmptyMsg">No Khmer script yet. Upload a video and press <strong>Dub to Khmer</strong>.</p>
-          <button type="button" class="mini-btn accent-mini-btn" id="quickDemoBtn">✦ Load Sample Khmer Script</button>
-        </div>
-        <div class="script-list" id="scriptList"></div>
-      </div>
-    </section>
-
-    <!-- ROW 4: Configuration Panel: Providers | Pipeline | Subtitles -->
-    <section class="card config-card" id="configCard">
-      <div class="config-tabs" role="tablist">
-        <button type="button" class="config-tab active" role="tab" aria-selected="true" data-tab="providers" data-i18n="tabProviders">Providers</button>
-        <button type="button" class="config-tab" role="tab" aria-selected="false" data-tab="pipeline" data-i18n="tabPipeline">Pipeline</button>
-        <button type="button" class="config-tab" role="tab" aria-selected="false" data-tab="subtitles" data-i18n="tabSubtitles">Subtitles</button>
-      </div>
-
-      <!-- TAB 1: Providers -->
-      <div class="tab-panel active" id="tab-providers" role="tabpanel">
-        <p class="config-desc" data-i18n="providersDesc">
-          Add your Google Gemini API key below. Keys are stored locally with hardware-salted encryption.
-        </p>
-
-        <div class="provider-box">
-          <div class="provider-header">
-            <label class="provider-check">
-              <input type="checkbox" id="geminiEnabled" checked />
-              <span class="custom-checkbox"></span>
-              <span class="provider-name">Gemini</span>
-            </label>
-            <span class="provider-caps">transcribe · translate · voice</span>
-            <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="free-key-link" data-i18n="getFreeKey">
-              Get free key ↗
-            </a>
-          </div>
-
-          <div class="api-keys-list" id="apiKeysList"></div>
-
-          <div class="keys-toolbar">
-            <div class="keys-toolbar-left">
-              <button type="button" class="tool-btn" id="addKeyBtn" data-i18n="addKey">+ Add key</button>
-              <button type="button" class="tool-btn" id="toggleKeysVisBtn">👁 Show</button>
-              <button type="button" class="tool-btn" id="checkKeysBtn" data-i18n="checkKeys">✓ Check keys</button>
-            </div>
-            <span class="keys-count" id="keysCountLabel">1 key(s)</span>
-          </div>
-
-          <div class="models-section">
-            <div class="models-header">
-              <span class="models-label">MODELS</span>
-              <button type="button" class="tool-btn" id="loadModelsBtn" data-i18n="loadModels">↻ Load Models</button>
+          <!-- Sub-tool D: Custom SRT Subtitles (Optional) -->
+          <div class="subtool-pane" id="subtool-pane-srt">
+            <div class="inspector-section-label" data-i18n="customSrtHeading">CUSTOM SRT SUBTITLES (OPTIONAL)</div>
+            <p class="inspector-desc" data-i18n="customSrtDesc">
+              បើអ្នកមានឯកសារអក្សររត់រួចហើយ សូម Paste ឬជ្រើសរើសឯកសារ SRT។ Gemini នឹងបកប្រែផ្ទាល់ទៅជាភាសាខ្មែរ។
+            </p>
+            <div class="srt-file-bar">
+              <span class="srt-file-label" id="srtFileLabel" data-i18n="srtFileLabel">ឯកសារ SRT</span>
+              <div class="srt-file-actions">
+                <button type="button" class="srt-clear-btn hidden" id="clearSrtBtn">CLEAR</button>
+                <button type="button" class="srt-choose-btn" id="chooseSrtBtn" data-i18n="chooseFile">CHOOSE FILE</button>
+                <input type="file" id="srtFileInput" accept=".srt,.vtt,.txt,text/plain" hidden />
+              </div>
             </div>
             <textarea
-              id="modelsTextarea"
-              class="models-textarea"
-              rows="6"
+              id="customSrtTextarea"
+              class="srt-textarea"
+              rows="7"
               spellcheck="false"
-              aria-label="Gemini fallback models list"
-            >gemini-2.5-flash
-gemini-2.5-flash-lite
-gemini-2.0-flash
-gemini-2.0-flash-lite
-gemini-flash-latest
-gemini-flash-lite-latest</textarea>
+              placeholder="1&#10;00:00:01,000 --> 00:00:04,000&#10;Hello world"
+              aria-label="Custom SRT subtitles"
+            ></textarea>
           </div>
         </div>
-      </div>
 
-      <!-- TAB 2: Pipeline -->
-      <div class="tab-panel" id="tab-pipeline" role="tabpanel">
-        <p class="config-desc" data-i18n="pipelineDesc">
-          Tune transcription, Khmer translation style, voice synthesis engine (♂ Piseth / ♀ Sreymom), and timeline synchronization.
-        </p>
+        <!-- TAB 3: សំឡេង (3-Channel Audio Mixer + Sync Controls) -->
+        <div class="tab-panel" id="tab-audio" role="tabpanel">
+          <div class="inspector-section-label" data-i18n="audioMixerTitle">កំណត់កម្រិតសំឡេង ៣ ឆានែល</div>
 
-        <div class="settings-grid">
-          <div class="setting-field">
-            <label for="voiceEngineSelect" data-i18n="voiceEngineLabel">Khmer Voice Engine (Free)</label>
-            <select id="voiceEngineSelect">
-              <option value="auto" selected>Auto (Edge Neural Piseth/Sreymom → Gemini TTS)</option>
-              <option value="edge">Microsoft Edge Neural (km-KH-PisethNeural / SreymomNeural)</option>
-              <option value="gemini">Google Gemini Native TTS (Free API Key)</option>
-              <option value="browser">Browser SpeechSynthesis (Offline Fallback)</option>
-            </select>
+          <div class="audio-channel-list">
+            <div class="audio-channel-card">
+              <div class="audio-channel-top">
+                <span class="audio-channel-name">🎙️ <span data-i18n="audioAiVoice">សំឡេង AI</span></span>
+                <strong class="audio-channel-pct" id="aiVoiceVolVal">100%</strong>
+              </div>
+              <input type="range" id="aiVoiceVolSlider" min="0" max="100" value="100" aria-label="AI Voice volume" />
+            </div>
+
+            <div class="audio-channel-card">
+              <div class="audio-channel-top">
+                <span class="audio-channel-name">🗣️ <span data-i18n="audioCharVoice">សំឡេងតួអង្គនៅក្នុងវីដេអូ</span></span>
+                <strong class="audio-channel-pct" id="charVoiceVolVal">0%</strong>
+              </div>
+              <input type="range" id="charVoiceVolSlider" min="0" max="100" value="0" aria-label="Character voice volume" />
+            </div>
+
+            <div class="audio-channel-card">
+              <div class="audio-channel-top">
+                <span class="audio-channel-name">🎵 <span data-i18n="audioBgSound">សំឡេងផ្ទៃខាងក្រោយនៅក្នុងវីដេអូ</span></span>
+                <strong class="audio-channel-pct" id="bgSoundVolVal">25%</strong>
+              </div>
+              <input type="range" id="bgSoundVolSlider" min="0" max="100" value="25" aria-label="Background sound volume" />
+            </div>
           </div>
 
-          <div class="setting-field">
-            <label for="defaultSpeakerSelect" data-i18n="speakerAssignLabel">Speaker Gender Assignment</label>
-            <select id="defaultSpeakerSelect">
-              <option value="auto" selected>Auto-detect from video: Male → ♂ Piseth (ពិសិដ្ឋ) / Female → ♀ Sreymom (ស្រីមុំ)</option>
-              <option value="Piseth">Force Male — ♂ Piseth (ពិសិដ្ឋ)</option>
-              <option value="Sreymom">Force Female — ♀ Sreymom (ស្រីមុំ)</option>
-            </select>
-          </div>
-
-          <div class="setting-field">
-            <label for="translationToneSelect" data-i18n="translationStyleLabel">Khmer Translation Style</label>
-            <select id="translationToneSelect">
-              <option value="natural" selected>Natural Spoken Khmer (Movie / Drama Dubbing)</option>
-              <option value="casual">Casual Everyday Khmer (Social / Reels / TikTok)</option>
-              <option value="formal">Formal Khmer (Documentary / Education / News)</option>
-            </select>
-          </div>
-
-          <div class="setting-field">
-            <label for="maxCompressSlider">Max Timeline Time-Compression: <strong id="maxCompressVal">1.35x</strong></label>
+          <div class="setting-field" style="margin-top: 12px;">
+            <label for="maxCompressSlider">Timeline Auto-Fit Speed: <strong id="maxCompressVal">1.35x</strong></label>
             <input type="range" id="maxCompressSlider" min="100" max="175" value="135" />
-            <span class="field-hint">Automatically speeds up long Khmer lines so clips never overlap.</span>
           </div>
 
-          <label class="toggle-row">
+          <label class="toggle-row" style="margin-top: 8px;">
             <div>
               <strong>Timeline auto-fit sync</strong>
-              <span>Align and time-compress Khmer voice clips to match original video timing</span>
+              <span>តម្រឹមសំឡេងខ្មែរឱ្យស៊ីតាមម៉ោងដើម</span>
             </div>
             <input type="checkbox" id="timelineFitToggle" checked />
           </label>
 
-          <label class="toggle-row">
+          <label class="toggle-row" style="margin-top: 8px;">
             <div>
-              <strong>Auto-save session locally (IndexedDB)</strong>
-              <span>Restore your Khmer script and dubbed audio automatically on refresh</span>
+              <strong>Auto-save session locally</strong>
+              <span>រក្សាទុកអត្ថបទ និងសំឡេងស្វ័យប្រវត្តិ</span>
             </div>
             <input type="checkbox" id="sessionPersistToggle" checked />
           </label>
+        </div>
 
-          <div class="pipeline-footer-actions">
-            <button type="button" class="tool-btn danger-btn" id="clearSessionBtn" data-i18n="clearSession">🗑 Clear Saved Session</button>
+        <!-- TAB 4: នាំចេញ (Export Dubbed Video MP4, Audio WAV, Subtitles SRT) -->
+        <div class="tab-panel" id="tab-export" role="tabpanel">
+          <div class="inspector-section-label" data-i18n="exportSectionLabel">នាំចេញវីដេអូ និងឯកសារ</div>
+
+          <button type="button" class="export-video-btn" id="exportVideoBtn">
+            <span class="btn-emoji">🎬</span>
+            <span id="exportVideoLabel" data-i18n="exportDubbedVideo">Export dubbed video</span>
+          </button>
+
+          <div class="export-progress-wrap hidden" id="exportProgressWrap">
+            <div class="inline-ai-bar">
+              <div class="inline-ai-fill" id="exportProgressBar" style="width: 0%"></div>
+            </div>
+            <span class="export-progress-text" id="exportProgressText">Rendering 0%</span>
+          </div>
+
+          <div class="export-ready-bar hidden" id="exportReadyBar">
+            <a id="exportDownloadLink" class="export-save-link" download="LK_Doubbering_video.mp4">⬇️ Save Dubbed Video</a>
+            <span class="export-ready-meta" id="exportReadyMeta"></span>
+          </div>
+
+          <div class="export-secondary-list">
+            <button type="button" class="export-card-btn" id="exportAudioCardBtn">
+              <div class="export-card-left">
+                <span class="export-card-ico">🎙️</span>
+                <div>
+                  <strong data-i18n="exportAudioTitle">ទាញយកសំឡេងខ្មែរ (.wav)</strong>
+                  <span>Dubbed Khmer voice track</span>
+                </div>
+              </div>
+              <span class="export-arrow">⬇️</span>
+            </button>
+
+            <button type="button" class="export-card-btn" id="exportSrtCardBtn">
+              <div class="export-card-left">
+                <span class="export-card-ico">📝</span>
+                <div>
+                  <strong data-i18n="exportSrtTitle">ទាញយកអក្សររត់ (.srt)</strong>
+                  <span>Khmer subtitles file</span>
+                </div>
+              </div>
+              <span class="export-arrow">⬇️</span>
+            </button>
+
+            <button type="button" class="tool-btn danger-btn full-width-btn" id="clearSessionBtn" data-i18n="clearSession">🗑 លុបទិន្នន័យដែលបានរក្សាទុក</button>
           </div>
         </div>
       </div>
-
-      <!-- TAB 3: Subtitles (Photo 2: Custom SRT Subtitles Optional) -->
-      <div class="tab-panel" id="tab-subtitles" role="tabpanel">
-        <div class="srt-custom-section">
-          <h3 class="srt-section-heading" data-i18n="customSrtHeading">CUSTOM SRT SUBTITLES (OPTIONAL)</h3>
-          <p class="config-desc srt-desc" data-i18n="customSrtDesc">
-            If you already have English subtitles, paste them or upload a file. Gemini will translate them directly into Khmer.
-          </p>
-
-          <div class="srt-file-bar">
-            <span class="srt-file-label" id="srtFileLabel" data-i18n="srtFileLabel">SRT FILE</span>
-            <div class="srt-file-actions">
-              <button type="button" class="srt-clear-btn hidden" id="clearSrtBtn">CLEAR</button>
-              <button type="button" class="srt-choose-btn" id="chooseSrtBtn" data-i18n="chooseFile">CHOOSE FILE</button>
-              <input type="file" id="srtFileInput" accept=".srt,.vtt,.txt,text/plain" hidden />
-            </div>
-          </div>
-
-          <textarea
-            id="customSrtTextarea"
-            class="srt-textarea"
-            rows="9"
-            spellcheck="false"
-            placeholder="1&#10;00:00:01,000 --> 00:00:04,000&#10;Hello world"
-            aria-label="Custom SRT subtitles"
-          ></textarea>
-        </div>
-
-        <!-- Optional Burn-in Subtitle Style Settings -->
-        <details class="sub-style-details">
-          <summary data-i18n="subStyleSummary">Subtitle display &amp; burn-in style</summary>
-          <div class="settings-grid" style="margin-top: 12px;">
-            <label class="toggle-row">
-              <div>
-                <strong>Show live subtitles on preview</strong>
-                <span>Display synced Khmer text while replaying the dubbed video</span>
-              </div>
-              <input type="checkbox" id="subPreviewToggle" checked />
-            </label>
-
-            <label class="toggle-row">
-              <div>
-                <strong>Burn subtitles into exported video</strong>
-                <span>Render crisp Khmer subtitles directly onto exported video frames</span>
-              </div>
-              <input type="checkbox" id="subBurnToggle" checked />
-            </label>
-
-            <div class="setting-row-2col">
-              <div class="setting-field">
-                <label for="subFontSelect">Khmer Font</label>
-                <select id="subFontSelect">
-                  <option value="'Kantumruy Pro', 'Noto Sans Khmer', sans-serif" selected>Kantumruy Pro</option>
-                  <option value="'Noto Sans Khmer', sans-serif">Noto Sans Khmer</option>
-                  <option value="'Battambang', 'Noto Sans Khmer', sans-serif">Battambang</option>
-                  <option value="system-ui, sans-serif">System Default</option>
-                </select>
-              </div>
-
-              <div class="setting-field">
-                <label for="subPosSelect">Vertical Position</label>
-                <select id="subPosSelect">
-                  <option value="bottom" selected>Bottom</option>
-                  <option value="middle">Middle</option>
-                  <option value="top">Top</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="setting-row-2col">
-              <div class="setting-field">
-                <label for="subSizeSlider">Font Size: <strong id="subSizeVal">22px</strong></label>
-                <input type="range" id="subSizeSlider" min="14" max="42" value="22" />
-              </div>
-
-              <div class="setting-field">
-                <label for="subBgOpacitySlider">Box Opacity: <strong id="subBgOpacityVal">70%</strong></label>
-                <input type="range" id="subBgOpacitySlider" min="0" max="100" value="70" />
-              </div>
-            </div>
-
-            <div class="setting-field">
-              <label for="subColorPicker">Subtitle Text Color</label>
-              <div class="color-picker-row">
-                <input type="color" id="subColorPicker" value="#ffffff" />
-                <button type="button" class="color-swatch" data-color="#ffffff" style="background:#ffffff" title="White"></button>
-                <button type="button" class="color-swatch" data-color="#fde047" style="background:#fde047" title="Cinema Yellow"></button>
-                <button type="button" class="color-swatch" data-color="#67e8f9" style="background:#67e8f9" title="Cyan"></button>
-                <button type="button" class="color-swatch" data-color="#f9a8d4" style="background:#f9a8d4" title="Soft Pink"></button>
-              </div>
-            </div>
-
-            <div class="subtitle-preview-box">
-              <div class="subtitle-preview-label">LIVE SUBTITLE PREVIEW</div>
-              <div class="subtitle-preview-sample" id="subPreviewSample">បង ជួយខ្ញុំផង។ — LK Doubbering</div>
-            </div>
-          </div>
-        </details>
-      </div>
-    </section>
-
-    <footer class="site-footer">
-      <p><strong>LK Doubbering</strong> — AI Khmer Video Dubbing Studio · 100% Local Video Privacy</p>
-    </footer>
+    </aside>
   </main>
 
   <!-- Toast Container -->

@@ -21,62 +21,68 @@ const DEFAULT_MODELS = [
 
 const I18N = {
   en: {
-    uploadTitle: 'Click or drop a video here',
-    uploadMeta: 'MP4, MOV, WebM · the file never leaves your device',
-    videoBoxTitle: 'Video Preview Box',
-    videoBoxSub: 'Upload MP4, MOV, or WebM above',
+    videoPanelTitle: 'Video Preview',
+    uploadVideoBtn: 'Upload Video',
+    videoBoxTitle: 'Click to Upload Video',
+    videoBoxSub: 'MP4, MOV, WebM',
     dubToKhmer: 'Dub to Khmer',
-    dubbingNow: 'Dubbing in progress...',
-    stepTranscribe: 'Transcribe',
-    stepTranslate: 'Translate',
-    stepVoice: 'Khmer voice',
+    dubbingNow: 'Dubbing...',
+    scriptPanelTitle: 'Subtitles & Dialogue Table',
+    addLine: '+ Add line',
+    emptyHeading: 'Start AI Khmer Dubbing',
+    emptyGuide: '1. Upload video → 2. Click "Dub to Khmer" (detects character speech without music interference) → 3. Edit & Export MP4',
+    emptyDubCta: '✨ Dub to Khmer',
+    emptyDemoCta: '✦ Try Demo Session',
+    tabCharacter: 'Voice',
+    tabText: 'Text',
+    tabAudio: 'Audio',
+    tabExport: 'Export',
+    selectAiVoiceLabel: 'Select AI Character Voice (Edge-TTS Khmer)',
+    voiceInUse: 'Active',
+    voiceSelect: 'Select',
+    apiSettingsSummary: 'Google Gemini API Key & AI Settings',
+    audioMixerTitle: '3-Channel Audio Mixer',
+    exportSectionLabel: 'Export Video & Files',
+    exportAudioTitle: 'Download Khmer Audio (.wav)',
+    exportSrtTitle: 'Download Subtitles (.srt)',
     toolLogo: 'Logo',
     toolBlur: 'Blur',
-    toolMarquee: 'Scrolling Text',
+    toolMarquee: 'Text',
     toolAudio: 'Audio',
-    logoPickTitle: 'Choose Logo Image (Browser / Photo)',
-    logoPickSub: 'Automatically removes background when added to video',
+    logoPickTitle: 'Choose Logo Image',
+    logoPickSub: 'Auto-removes background',
     logoSize: 'Logo Size',
-    logoBgCut: 'BG Removal Strength',
-    posHorizontal: 'Position Left-Right (X)',
-    posVertical: 'Position Top-Bottom (Y)',
+    logoBgCut: 'BG Cut',
+    posHorizontal: 'Left-Right (X)',
+    posVertical: 'Top-Bottom (Y)',
     blurEnableTitle: 'Blur Original Video Text',
-    blurEnableSub: 'Cover burned-in subtitles by adjusting Top, Bottom, Left & Right edges',
-    edgeTop: 'Top Edge',
-    edgeBottom: 'Bottom Edge',
-    edgeLeft: 'Left Edge',
-    edgeRight: 'Right Edge',
-    blurLevel: 'Blur Intensity',
+    blurEnableSub: 'Adjust Top, Bottom, Left & Right edges',
+    edgeTop: 'Top',
+    edgeBottom: 'Bottom',
+    edgeLeft: 'Left',
+    edgeRight: 'Right',
+    blurLevel: 'Blur Level',
     marqueeInputLabel: 'Scrolling Text on Video',
     dirUp: 'Up',
     dirDown: 'Down',
     dirLeft: 'Left',
     dirRight: 'Right',
-    marqueeSpeed: 'Scroll Speed',
-    marqueeSize: 'Text Size',
+    marqueeSpeed: 'Speed',
+    marqueeSize: 'Size',
     marqueeColor: 'Text Color',
     audioAiVoice: 'AI Voice',
     audioCharVoice: 'Video Character Voice',
     audioBgSound: 'Video Background Sound',
-    khmerScriptTitle: 'KHMER SCRIPT',
-    addLine: '+ Add line',
-    btnVoice: 'Voice',
+    btnVoice: 'AI Voice',
     btnReplay: 'Replay',
     btnStop: 'Stop',
-    btnAudio: 'Audio',
+    btnAudio: '.wav',
     exportDubbedVideo: 'Export dubbed video',
-    scriptEmptyMsg: 'No Khmer script yet. Upload a video and press Dub to Khmer.',
-    tabProviders: 'Providers',
-    tabPipeline: 'Pipeline',
-    tabSubtitles: 'Subtitles',
-    providersDesc: 'Add your Google Gemini API key below. Keys are stored locally with hardware-salted encryption.',
     getFreeKey: 'Get free key ↗',
     addKey: '+ Add key',
-    checkKeys: '✓ Check keys',
-    loadModels: '↻ Load Models',
-    pipelineDesc: 'Tune transcription, Khmer translation style, voice synthesis engine (♂ Piseth / ♀ Sreymom), and timeline synchronization.',
+    checkKeys: '✓ Check',
+    loadModels: '↻ Load',
     voiceEngineLabel: 'Khmer Voice Engine (Free)',
-    speakerAssignLabel: 'Speaker Gender Assignment',
     translationStyleLabel: 'Khmer Translation Style',
     clearSession: '🗑 Clear Saved Session',
     customSrtHeading: 'CUSTOM SRT SUBTITLES (OPTIONAL)',
@@ -84,67 +90,72 @@ const I18N = {
     srtFileLabel: 'SRT FILE',
     chooseFile: 'CHOOSE FILE',
     subStyleSummary: 'Subtitle display & burn-in style',
-    subtitlesDesc: 'Customize live Khmer subtitles on the video preview and burned-in captions during video export.',
     keepTabOpen: 'please keep this tab open',
     processingPrefix: 'Processing',
   },
   km: {
-    uploadTitle: 'ចុច ឬទម្លាក់វីដេអូនៅទីនេះ',
-    uploadMeta: 'MP4, MOV, WebM · វីដេអូរក្សាទុកក្នុងម៉ាស៊ីនអ្នក 100%',
-    videoBoxTitle: 'ប្រអប់បង្ហាញវីដេអូ',
-    videoBoxSub: 'សូមដាក់វីដេអូ MP4, MOV ឬ WebM ខាងលើ',
-    dubToKhmer: 'បញ្ចូលសំឡេងខ្មែរ',
-    dubbingNow: 'កំពុងដំណើរការបញ្ចូលសំឡេង...',
-    stepTranscribe: 'ចាប់សំឡេង (Transcribe)',
-    stepTranslate: 'បកប្រែខ្មែរ (Translate)',
-    stepVoice: 'សំឡេងខ្មែរ (Khmer voice)',
+    videoPanelTitle: 'កន្លែងមើលវីដេអូ',
+    uploadVideoBtn: 'Upload វីដេអូ',
+    videoBoxTitle: 'ចុចដើម្បី Upload វីដេអូ',
+    videoBoxSub: 'MP4, MOV, WebM',
+    dubToKhmer: 'បកប្រែជាខ្មែរ',
+    dubbingNow: 'កំពុងបកប្រែ...',
+    scriptPanelTitle: 'តារាងអក្សររត់ និងពាក្យសន្ទនា',
+    addLine: '+ បន្ថែមបន្ទាត់ថ្មី',
+    emptyHeading: 'ចាប់ផ្ដើមបញ្ចូលសំឡេងខ្មែរ AI',
+    emptyGuide: '១. Upload វីដេអូ → ២. ចុច «បកប្រែជាខ្មែរ» (ស្តាប់សំឡេងតួអង្គដើមដោយមិនរំខានបទចម្រៀង) → ៣. កែសម្រួល និង Export MP4',
+    emptyDubCta: '✨ បកប្រែជាខ្មែរ',
+    emptyDemoCta: '✦ សាកល្បងគំរូ (Demo)',
+    tabCharacter: 'តួអង្គ',
+    tabText: 'ប្តូរអក្សរ',
+    tabAudio: 'សំឡេង',
+    tabExport: 'នាំចេញ',
+    selectAiVoiceLabel: 'ជ្រើសរើសសំឡេងតួអង្គ AI (Edge-TTS ខ្មែរ)',
+    voiceInUse: 'កំពុងប្រើ',
+    voiceSelect: 'ជ្រើសរើស',
+    apiSettingsSummary: 'Google Gemini API Key & ការកំណត់ AI',
+    audioMixerTitle: 'កំណត់កម្រិតសំឡេង ៣ ឆានែល',
+    exportSectionLabel: 'នាំចេញវីដេអូ និងឯកសារ',
+    exportAudioTitle: 'ទាញយកសំឡេងខ្មែរ (.wav)',
+    exportSrtTitle: 'ទាញយកអក្សររត់ (.srt)',
     toolLogo: 'ឡូហ្គោ',
     toolBlur: 'Blur',
     toolMarquee: 'អក្សររត់',
     toolAudio: 'សំឡេង',
-    logoPickTitle: 'ជ្រើសរើសរូបភាព Logo (Browser / Photo)',
-    logoPickSub: 'លុប Background ដោយស្វ័យប្រវត្តិពេល Upload ចូលវីដេអូ',
-    logoSize: 'ទំហំ Logo (Size)',
-    logoBgCut: 'កម្រិតលុប Background',
-    posHorizontal: 'ទីតាំង ឆ្វេង-ស្តាំ (X)',
-    posVertical: 'ទីតាំង លើ-ក្រោម (Y)',
+    logoPickTitle: 'ជ្រើសរើសរូបភាព Logo',
+    logoPickSub: 'លុប Background ដោយស្វ័យប្រវត្តិ',
+    logoSize: 'ទំហំ Logo',
+    logoBgCut: 'លុប BG',
+    posHorizontal: 'ឆ្វេង-ស្តាំ (X)',
+    posVertical: 'លើ-ក្រោម (Y)',
     blurEnableTitle: 'បើកការបាំងអក្សរក្នុងវីដេអូ (Blur)',
-    blurEnableSub: 'បាំងតែផ្ទៃអក្សរដើមក្នុងវីដេអូដោយកំណត់គែម លើ ក្រោម ឆ្វេង ស្តាំ',
-    edgeTop: 'គែមខាងលើ (Top)',
-    edgeBottom: 'គែមខាងក្រោម (Bottom)',
-    edgeLeft: 'គែមខាងឆ្វេង (Left)',
-    edgeRight: 'គែមខាងស្តាំ (Right)',
+    blurEnableSub: 'កំណត់គែម លើ ក្រោម ឆ្វេង ស្តាំ',
+    edgeTop: 'គែមលើ',
+    edgeBottom: 'គែមក្រោម',
+    edgeLeft: 'គែមឆ្វេង',
+    edgeRight: 'គែមស្តាំ',
     blurLevel: 'កម្រិត Blur',
     marqueeInputLabel: 'សរសេរអក្សររត់លើវីដេអូ',
     dirUp: 'ឡើងលើ',
     dirDown: 'ចុះក្រោម',
     dirLeft: 'ទៅឆ្វេង',
     dirRight: 'ទៅស្តាំ',
-    marqueeSpeed: 'ល្បឿនអក្សររត់',
+    marqueeSpeed: 'ល្បឿន',
     marqueeSize: 'ទំហំអក្សរ',
     marqueeColor: 'ពណ៌អក្សរ',
     audioAiVoice: 'សំឡេង AI',
     audioCharVoice: 'សំឡេងតួអង្គនៅក្នុងវីដេអូ',
     audioBgSound: 'សំឡេងផ្ទៃខាងក្រោយនៅក្នុងវីដេអូ',
-    khmerScriptTitle: 'អត្ថបទភាសាខ្មែរ (KHMER SCRIPT)',
-    addLine: '+ បន្ថែមឃ្លា',
-    btnVoice: 'សំឡេង',
+    btnVoice: 'សំឡេង AI',
     btnReplay: 'ចាក់ស្តាប់',
     btnStop: 'ឈប់',
-    btnAudio: 'សំឡេង .wav',
-    exportDubbedVideo: 'នាំចេញវីដេអូបញ្ចូលសំឡេង',
-    scriptEmptyMsg: 'មិនទាន់មានអត្ថបទខ្មែរនៅឡើយទេ។ សូម Upload វីដេអូ រួចចុច Dub to Khmer។',
-    tabProviders: 'អ្នកផ្តល់ API',
-    tabPipeline: 'ការកំណត់',
-    tabSubtitles: 'អក្សររត់',
-    providersDesc: 'បញ្ចូល Google Gemini API Key ខាងក្រោម។ Key ត្រូវបានអ៊ិនគ្រីប និងរក្សាទុកក្នុងម៉ាស៊ីនអ្នកផ្ទាល់។',
+    btnAudio: '.wav',
+    exportDubbedVideo: 'Export dubbed video',
     getFreeKey: 'យក Key ហ្វ្រី ↗',
     addKey: '+ បន្ថែម Key',
-    checkKeys: '✓ ពិនិត្យ Key',
-    loadModels: '↻ ទាញយក Models',
-    pipelineDesc: 'កំណត់ការចាប់សំឡេង ការបកប្រែភាសាខ្មែរ និងសំឡេងតួអង្គ (♂ ពិសិដ្ឋ / ♀ ស្រីមុំ)។',
+    checkKeys: '✓ ពិនិត្យ',
+    loadModels: '↻ ទាញយក',
     voiceEngineLabel: 'ប្រព័ន្ធសំឡេងខ្មែរ (Free)',
-    speakerAssignLabel: 'ការបែងចែកសំឡេងតួអង្គ',
     translationStyleLabel: 'រចនាប័ទ្មបកប្រែភាសាខ្មែរ',
     clearSession: '🗑 លុបទិន្នន័យដែលបានរក្សាទុក',
     customSrtHeading: 'អក្សររត់ SRT ផ្ទាល់ខ្លួន (ជាជម្រើស)',
@@ -152,7 +163,6 @@ const I18N = {
     srtFileLabel: 'ឯកសារ SRT',
     chooseFile: 'ជ្រើសរើសឯកសារ',
     subStyleSummary: 'ការកំណត់រូបរាងអក្សររត់លើវីដេអូ',
-    subtitlesDesc: 'កំណត់រូបរាងអក្សររត់ភាសាខ្មែរលើវីដេអូ និងពេលនាំចេញវីដេអូ។',
     keepTabOpen: 'សូមកុំបិទទំព័រនេះ',
     processingPrefix: 'កំពុងដំណើរការ',
   },
@@ -184,7 +194,7 @@ const SAMPLE_SEGMENTS = [
 
 // ---------- App State ----------
 const state = {
-  lang: 'en',
+  lang: 'km',
   theme: 'dark',
   videoFile: null,
   videoUrl: null,
@@ -247,7 +257,7 @@ const state = {
   settings: {
     geminiEnabled: true,
     voiceEngine: 'auto',
-    defaultSpeaker: 'auto',
+    defaultSpeaker: 'Piseth',
     translationTone: 'natural',
     maxCompress: 1.35,
     timelineFit: true,
@@ -271,10 +281,8 @@ const els = {
   themeDarkBtn: $('themeDarkBtn'),
   themeLightBtn: $('themeLightBtn'),
 
-  uploadZone: $('uploadZone'),
   videoInput: $('videoInput'),
-  uploadTitle: $('uploadTitle'),
-  uploadMeta: $('uploadMeta'),
+  uploadVideoBtn: $('uploadVideoBtn'),
 
   videoStage: $('videoStage'),
   videoPlaceholder: $('videoPlaceholder'),
@@ -284,18 +292,32 @@ const els = {
   videoMarqueeLayer: $('videoMarqueeLayer'),
   videoMarqueeText: $('videoMarqueeText'),
   subtitleOverlay: $('subtitleOverlay'),
-  videoPlayOverlay: $('videoPlayOverlay'),
+  dubActiveBadge: $('dubActiveBadge'),
+
+  playerCurTime: $('playerCurTime'),
+  playerDurTime: $('playerDurTime'),
+  playerSeekSlider: $('playerSeekSlider'),
+  playerPlayBtn: $('playerPlayBtn'),
   playIconSvg: $('playIconSvg'),
   pauseIconSvg: $('pauseIconSvg'),
-  videoHud: $('videoHud'),
-  videoTimeDisplay: $('videoTimeDisplay'),
-  dubActiveBadge: $('dubActiveBadge'),
+  playerMuteBtn: $('playerMuteBtn'),
+  muteIconGlyph: $('muteIconGlyph'),
+  playerVolSlider: $('playerVolSlider'),
+  playerVolPct: $('playerVolPct'),
+  quickBlurBtn: $('quickBlurBtn'),
+  quickSubBtn: $('quickSubBtn'),
 
   dubMainBtn: $('dubMainBtn'),
   dubMainBtnText: $('dubMainBtnText'),
   dubModeBtn: $('dubModeBtn'),
   dubModeLabel: $('dubModeLabel'),
   modeDropdown: $('modeDropdown'),
+
+  inlineAiStrip: $('inlineAiStrip'),
+  inlineAiStage: $('inlineAiStage'),
+  inlineAiPct: $('inlineAiPct'),
+  inlineAiHeadline: $('inlineAiHeadline'),
+  pipelineProgress: $('pipelineProgress'),
 
   // 4-Tool Video Studio Controls
   logoUploadBox: $('logoUploadBox'),
@@ -340,31 +362,19 @@ const els = {
   bgSoundVolSlider: $('bgSoundVolSlider'),
   bgSoundVolVal: $('bgSoundVolVal'),
 
-  pipelineProgress: $('pipelineProgress'),
-  stepTranscribe: $('stepTranscribe'),
-  stepTranslate: $('stepTranslate'),
-  stepVoice: $('stepVoice'),
-  stepNum1: $('stepNum1'),
-  stepNum2: $('stepNum2'),
-  stepNum3: $('stepNum3'),
-  stepStatus1: $('stepStatus1'),
-  stepStatus2: $('stepStatus2'),
-  stepStatus3: $('stepStatus3'),
-
-  aiVisualizerCard: $('aiVisualizerCard'),
-  aiStageTitle: $('aiStageTitle'),
-  aiStageHeadline: $('aiStageHeadline'),
-  aiStageTimer: $('aiStageTimer'),
-
   scriptCard: $('scriptCard'),
   segmentCounter: $('segmentCounter'),
   addLineBtn: $('addLineBtn'),
+  scriptToolbar: $('scriptToolbar'),
   resynthVoiceBtn: $('resynthVoiceBtn'),
   replayBtn: $('replayBtn'),
   replayIcon: $('replayIcon'),
   replayLabel: $('replayLabel'),
   downloadAudioBtn: $('downloadAudioBtn'),
   downloadSrtBtn: $('downloadSrtBtn'),
+  quickExportJumpBtn: $('quickExportJumpBtn'),
+  emptyStartBtn: $('emptyStartBtn'),
+  emptyDubBtn: $('emptyDubBtn'),
   exportVideoBtn: $('exportVideoBtn'),
   exportVideoLabel: $('exportVideoLabel'),
   exportProgressWrap: $('exportProgressWrap'),
@@ -373,9 +383,21 @@ const els = {
   exportReadyBar: $('exportReadyBar'),
   exportDownloadLink: $('exportDownloadLink'),
   exportReadyMeta: $('exportReadyMeta'),
+  exportAudioCardBtn: $('exportAudioCardBtn'),
+  exportSrtCardBtn: $('exportSrtCardBtn'),
   scriptEmpty: $('scriptEmpty'),
   quickDemoBtn: $('quickDemoBtn'),
   scriptList: $('scriptList'),
+
+  inspectorPanel: $('inspectorPanel'),
+  voiceCardList: $('voiceCardList'),
+  voiceCardPiseth: $('voiceCardPiseth'),
+  voiceCardSreymom: $('voiceCardSreymom'),
+  voiceCardAuto: $('voiceCardAuto'),
+  voiceBadgePiseth: $('voiceBadgePiseth'),
+  voiceBadgeSreymom: $('voiceBadgeSreymom'),
+  voiceBadgeAuto: $('voiceBadgeAuto'),
+  apiConfigDetails: $('apiConfigDetails'),
 
   geminiEnabled: $('geminiEnabled'),
   apiKeysList: $('apiKeysList'),
@@ -411,12 +433,6 @@ const els = {
   subColorPicker: $('subColorPicker'),
   subPreviewSample: $('subPreviewSample'),
 
-  diagAutoScrollBtn: $('diagAutoScrollBtn'),
-  diagCopyBtn: $('diagCopyBtn'),
-  diagClearBtn: $('diagClearBtn'),
-  diagCountAll: $('diagCountAll'),
-  diagLogList: $('diagLogList'),
-
   toastContainer: $('toastContainer'),
 };
 
@@ -426,7 +442,7 @@ function t(key) {
 }
 
 function applyLanguage(lang) {
-  state.lang = lang === 'km' ? 'km' : 'en';
+  state.lang = lang === 'en' ? 'en' : 'km';
   document.documentElement.lang = state.lang;
   localStorage.setItem(STORAGE_KEYS.LANG, state.lang);
 
@@ -436,8 +452,6 @@ function applyLanguage(lang) {
   document.querySelectorAll('[data-i18n]').forEach((el) => {
     const key = el.dataset.i18n;
     if (!key) return;
-    if (key === 'uploadTitle' && state.videoFilename) return;
-    if (key === 'uploadMeta' && state.videoFile) return;
     if (key === 'logoPickTitle' && state.logo.filename) return;
     if (key === 'dubToKhmer' && state.isRunning) return;
     el.textContent = t(key);
@@ -446,6 +460,51 @@ function applyLanguage(lang) {
   if (state.isRunning) {
     els.dubMainBtnText.textContent = t('dubbingNow');
   }
+
+  updateVoiceCardUI(state.settings.defaultSpeaker);
+  updateSegmentCounterText();
+}
+
+function updateSegmentCounterText() {
+  if (!els.segmentCounter) return;
+  const n = state.segments.length;
+  els.segmentCounter.textContent = state.lang === 'km' ? `${n} ជួរ` : `${n} line${n === 1 ? '' : 's'}`;
+}
+
+function updateVoiceCardUI(selectedVoice) {
+  const val = selectedVoice === 'Sreymom' || selectedVoice === 'auto' ? selectedVoice : 'Piseth';
+  const cards = [
+    [els.voiceCardPiseth, els.voiceBadgePiseth, 'Piseth'],
+    [els.voiceCardSreymom, els.voiceBadgeSreymom, 'Sreymom'],
+    [els.voiceCardAuto, els.voiceBadgeAuto, 'auto'],
+  ];
+  for (const [card, badge, key] of cards) {
+    if (!card || !badge) continue;
+    const isAct = key === val;
+    card.classList.toggle('active', isAct);
+    badge.textContent = isAct ? t('voiceInUse') : t('voiceSelect');
+  }
+  if (els.defaultSpeakerSelect) els.defaultSpeakerSelect.value = val;
+}
+
+function switchInspectorTab(tabName) {
+  document.querySelectorAll('.inspector-tab').forEach((btn) => {
+    const isAct = btn.dataset.tab === tabName;
+    btn.classList.toggle('active', isAct);
+    btn.setAttribute('aria-selected', String(isAct));
+  });
+  document.querySelectorAll('.inspector-body .tab-panel').forEach((p) => {
+    p.classList.toggle('active', p.id === `tab-${tabName}`);
+  });
+}
+
+function switchSubtool(subName) {
+  document.querySelectorAll('.subtool-pill').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.subtool === subName);
+  });
+  document.querySelectorAll('.subtool-pane').forEach((pane) => {
+    pane.classList.toggle('active', pane.id === `subtool-pane-${subName}`);
+  });
 }
 
 function applyTheme(theme) {
@@ -966,10 +1025,9 @@ const AIVisualizer = {
     this.phraseIdx = 0;
     this.customHeadline = null;
 
-    els.aiVisualizerCard.classList.remove('hidden');
-    els.aiStageTitle.textContent = cfg.title;
+    els.inlineAiStrip?.classList.remove('hidden');
+    if (els.inlineAiStage) els.inlineAiStage.textContent = cfg.title;
     this.renderPhrase();
-    this.renderTimer();
 
     this.timerInterval = setInterval(() => this.renderTimer(), 1000);
     this.phraseInterval = setInterval(() => {
@@ -982,19 +1040,22 @@ const AIVisualizer = {
 
   setHeadline(text) {
     this.customHeadline = text;
-    if (text) els.aiStageHeadline.textContent = text;
+    if (text && els.inlineAiHeadline) els.inlineAiHeadline.textContent = text;
   },
 
   renderPhrase() {
     const cfg = this.STAGES[this.activeStage];
-    if (!cfg) return;
+    if (!cfg || !els.inlineAiHeadline) return;
     const list = state.lang === 'km' ? cfg.phrasesKm : cfg.phrasesEn;
-    els.aiStageHeadline.textContent = list[this.phraseIdx % list.length];
+    els.inlineAiHeadline.textContent = list[this.phraseIdx % list.length];
   },
 
   renderTimer() {
     const elapsed = this.formatElapsed(Date.now() - this.stageStartMs);
-    els.aiStageTimer.textContent = `${t('processingPrefix')}: ${elapsed} · ${t('keepTabOpen')}`;
+    if (els.inlineAiStage && this.activeStage) {
+      const cfg = this.STAGES[this.activeStage];
+      els.inlineAiStage.textContent = `${cfg.title} · ${elapsed}`;
+    }
   },
 
   stop(hide = true) {
@@ -1004,7 +1065,7 @@ const AIVisualizer = {
     this.phraseInterval = null;
     this.customHeadline = null;
     if (hide) {
-      els.aiVisualizerCard.classList.add('hidden');
+      els.inlineAiStrip?.classList.add('hidden');
       this.activeStage = null;
     }
   },
@@ -1182,34 +1243,7 @@ function addLog(level, category, message) {
 }
 
 function renderLogs() {
-  els.diagCountAll.textContent = String(state.logs.length);
-  const filtered = state.logs.filter((log) => {
-    if (state.diagFilter === 'all') return true;
-    if (state.diagFilter === 'issues') {
-      return log.category === 'issues' || log.level === 'warn' || log.level === 'error';
-    }
-    return log.category === state.diagFilter;
-  });
-
-  if (filtered.length === 0) {
-    els.diagLogList.innerHTML = `<div class="diag-entry"><span class="diag-time">${nowTimeStr()}</span><span class="diag-badge info">INFO</span><span class="diag-msg">No logs in this filter yet.</span></div>`;
-    return;
-  }
-
-  els.diagLogList.innerHTML = filtered
-    .map(
-      (l) => `
-      <div class="diag-entry">
-        <span class="diag-time">${escapeHtml(l.time)}</span>
-        <span class="diag-badge ${escapeHtml(l.level)}">${escapeHtml(l.badge)}</span>
-        <span class="diag-msg">${escapeHtml(l.message)}</span>
-      </div>`
-    )
-    .join('');
-
-  if (state.autoScroll) {
-    els.diagLogList.scrollTop = els.diagLogList.scrollHeight;
-  }
+  // System Diagnostics panel removed per new studio workstation UI; keep logs in memory only.
 }
 
 function showToast(msg) {
@@ -1258,67 +1292,41 @@ function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
 }
 
-// ---------- Per-Step 0% → 100% Progress Controller (Photo 3: ✓ Done / Gradient Active) ----------
+// ---------- Compact Inline AI Progress Controller ----------
 function setStepProgress(stepNum, status, pct, detail = '') {
-  const map = {
-    1: [els.stepTranscribe, els.stepStatus1, els.stepNum1],
-    2: [els.stepTranslate, els.stepStatus2, els.stepNum2],
-    3: [els.stepVoice, els.stepStatus3, els.stepNum3],
-  };
-  const [card, label, numEl] = map[stepNum];
   const clamped = Math.max(0, Math.min(100, Math.round(pct)));
-
-  card.classList.remove('active', 'done', 'error');
-  if (status) card.classList.add(status);
-
-  if (numEl) {
-    numEl.textContent = status === 'done' ? '✓' : String(stepNum);
-  }
-
-  if (!status) {
-    label.textContent = '';
-  } else if (status === 'done') {
-    label.textContent = detail ? `100% · ${detail}` : '100%';
-  } else {
-    label.textContent = detail ? `${clamped}% · ${detail}` : `${clamped}%`;
-  }
-
   const overall = Math.min(100, Math.round(((stepNum - 1) * 100 + clamped) / 3));
-  els.pipelineProgress.style.width = `${overall}%`;
+  if (els.pipelineProgress) els.pipelineProgress.style.width = `${overall}%`;
+  if (els.inlineAiPct) {
+    els.inlineAiPct.textContent = detail ? `${overall}% · ${detail}` : `${overall}%`;
+  }
 }
 
 function resetPipelineUI() {
-  els.pipelineProgress.style.width = '0%';
-  setStepProgress(1, '', 0, '');
-  setStepProgress(2, '', 0, '');
-  setStepProgress(3, '', 0, '');
-  els.pipelineProgress.style.width = '0%';
+  if (els.pipelineProgress) els.pipelineProgress.style.width = '0%';
+  if (els.inlineAiPct) els.inlineAiPct.textContent = '0%';
 }
 
-// ---------- Dynamic Khmer Script Card Visibility & Rendering ----------
+// ---------- Center Panel Script Table Visibility & Rendering ----------
 function revealScriptCard() {
-  if (els.scriptCard.classList.contains('hidden')) {
-    els.scriptCard.classList.remove('hidden');
-    els.scriptCard.classList.add('pop-in');
-  }
+  els.scriptCard?.classList.remove('hidden');
 }
 
 function hideScriptCard() {
-  els.scriptCard.classList.add('hidden');
-  els.scriptCard.classList.remove('pop-in');
+  // Center panel stays visible in the 3-panel workstation UI and shows its empty state
 }
 
 function renderScriptList() {
-  els.segmentCounter.textContent = `${state.segments.length} line${state.segments.length === 1 ? '' : 's'}`;
+  updateSegmentCounterText();
   if (state.segments.length === 0) {
-    hideScriptCard();
-    els.scriptEmpty.classList.remove('hidden');
+    els.scriptEmpty?.classList.remove('hidden');
+    els.scriptToolbar?.classList.add('hidden');
     els.scriptList.innerHTML = '';
     return;
   }
 
-  revealScriptCard();
-  els.scriptEmpty.classList.add('hidden');
+  els.scriptEmpty?.classList.add('hidden');
+  els.scriptToolbar?.classList.remove('hidden');
 
   els.scriptList.innerHTML = state.segments
     .map((seg, idx) => {
@@ -2048,14 +2056,16 @@ async function handleDubAction() {
   const customSrtSegments = parseCustomSrt(els.customSrtTextarea?.value || '');
 
   if (!state.videoFile && customSrtSegments.length === 0) {
-    showToast('Please upload a video first (MP4, MOV, WebM) or paste custom SRT under Subtitles.');
-    els.uploadZone.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    showToast(state.lang === 'km' ? 'សូម Upload វីដេអូជាមុនសិន ឬដាក់ឯកសារ SRT!' : 'Please upload a video first (MP4, MOV, WebM) or paste custom SRT.');
+    els.videoStage?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     return;
   }
 
   if (getActiveApiKeys().length === 0) {
-    showToast('Add a free Google Gemini API key under Providers first.');
-    $('configCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    showToast(state.lang === 'km' ? 'សូមបញ្ចូល Google Gemini API Key ជាមុនសិន!' : 'Add a free Google Gemini API key first.');
+    switchInspectorTab('voice');
+    if (els.apiConfigDetails) els.apiConfigDetails.open = true;
+    els.apiConfigDetails?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     return;
   }
 
@@ -2893,7 +2903,7 @@ async function persistCurrentSession() {
 function handleVideoFile(file) {
   if (!file) return;
   if (!file.type.startsWith('video/')) {
-    showToast('Please select a valid MP4, MOV, or WebM video file.');
+    showToast(state.lang === 'km' ? 'សូមជ្រើសរើសឯកសារវីដេអូ MP4, MOV ឬ WebM។' : 'Please select a valid MP4, MOV, or WebM video file.');
     return;
   }
 
@@ -2904,23 +2914,20 @@ function handleVideoFile(file) {
   state.videoFilename = file.name;
   state.videoUrl = URL.createObjectURL(file);
 
-  els.uploadTitle.textContent = `✓ ${file.name} · click to change`;
-  els.uploadMeta.textContent = `${(file.size / 1024 / 1024).toFixed(1)} MB · MP4/MOV/WebM · the file never leaves your device`;
-
   els.videoPlaceholder.classList.add('hidden');
   els.videoPlayer.src = state.videoUrl;
   els.videoPlayer.classList.remove('hidden');
-  els.videoPlayOverlay.classList.remove('hidden');
-  els.videoHud.classList.remove('hidden');
   LiveAudioMixer.applyVolumes();
 
   els.videoPlayer.onloadedmetadata = () => {
     state.videoDuration = els.videoPlayer.duration || 0;
-    els.videoTimeDisplay.textContent = `00:00 / ${formatMMSS(state.videoDuration)}`;
-    addLog(
-      'info',
-      'voice',
-      `Video loaded: "${file.name}" (${formatMMSS(state.videoDuration)}) — press Dub to Khmer to begin.`
+    if (els.playerCurTime) els.playerCurTime.textContent = '00:00';
+    if (els.playerDurTime) els.playerDurTime.textContent = formatMMSS(state.videoDuration);
+    if (els.playerSeekSlider) els.playerSeekSlider.value = '0';
+    showToast(
+      state.lang === 'km'
+        ? `បានបញ្ចូលវីដេអូ «${file.name}» (${formatMMSS(state.videoDuration)})`
+        : `Video loaded: "${file.name}" (${formatMMSS(state.videoDuration)})`
     );
   };
 }
@@ -2935,15 +2942,9 @@ function bindEvents() {
   els.themeDarkBtn.addEventListener('click', () => applyTheme('dark'));
   els.themeLightBtn.addEventListener('click', () => applyTheme('light'));
 
-  // Upload Dropzone & 9:16 Placeholder
+  // Video Upload Triggers (Top-right pill button, placeholder, drag-and-drop on videoStage)
   const triggerVideoPicker = () => els.videoInput.click();
-  els.uploadZone.addEventListener('click', triggerVideoPicker);
-  els.uploadZone.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      triggerVideoPicker();
-    }
-  });
+  els.uploadVideoBtn?.addEventListener('click', triggerVideoPicker);
   els.videoPlaceholder.addEventListener('click', triggerVideoPicker);
   els.videoPlaceholder.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' || e.key === ' ') {
@@ -2951,27 +2952,34 @@ function bindEvents() {
       triggerVideoPicker();
     }
   });
-
   els.videoInput.addEventListener('change', (e) => {
     if (e.target.files?.[0]) handleVideoFile(e.target.files[0]);
   });
-  els.uploadZone.addEventListener('dragover', (e) => {
+
+  els.videoStage.addEventListener('dragover', (e) => {
     e.preventDefault();
-    els.uploadZone.classList.add('drag-over');
+    els.videoStage.classList.add('drag-over');
   });
-  els.uploadZone.addEventListener('dragleave', () => els.uploadZone.classList.remove('drag-over'));
-  els.uploadZone.addEventListener('drop', (e) => {
+  els.videoStage.addEventListener('dragleave', () => els.videoStage.classList.remove('drag-over'));
+  els.videoStage.addEventListener('drop', (e) => {
     e.preventDefault();
-    els.uploadZone.classList.remove('drag-over');
+    els.videoStage.classList.remove('drag-over');
     if (e.dataTransfer?.files?.[0]) handleVideoFile(e.dataTransfer.files[0]);
   });
 
-  // Video Player Controls
-  els.videoPlayOverlay.addEventListener('click', () => {
-    if (!state.videoUrl) return;
+  // Left Panel Transport Controls: Play/Pause, Scrubber, Mute & Volume Slider
+  const toggleVideoPlayPause = () => {
+    if (!state.videoUrl) {
+      if (state.dubbedAudioEl) {
+        toggleReplay();
+      } else {
+        showToast(state.lang === 'km' ? 'សូម Upload វីដេអូជាមុនសិន!' : 'Upload a video first!');
+      }
+      return;
+    }
     if (els.videoPlayer.paused) {
       LiveAudioMixer.ensureLiveGraph();
-      els.videoPlayer.play();
+      els.videoPlayer.play().catch(() => {});
       if (state.dubbedAudioEl) {
         state.dubbedAudioEl.volume = state.audioMix.aiVoice / 100;
         state.dubbedAudioEl.currentTime = els.videoPlayer.currentTime;
@@ -2983,12 +2991,65 @@ function bindEvents() {
       state.dubbedAudioEl?.pause();
       updatePlayOverlayIcon(false);
     }
+  };
+
+  els.playerPlayBtn?.addEventListener('click', toggleVideoPlayPause);
+  els.videoPlayer.addEventListener('click', toggleVideoPlayPause);
+
+  els.playerSeekSlider?.addEventListener('input', (e) => {
+    const dur = els.videoPlayer.duration || state.videoDuration || 0;
+    if (!dur) return;
+    const targetSec = (Number(e.target.value) / 1000) * dur;
+    els.videoPlayer.currentTime = targetSec;
+    if (state.dubbedAudioEl) state.dubbedAudioEl.currentTime = targetSec;
+    if (els.playerCurTime) els.playerCurTime.textContent = formatMMSS(targetSec);
+    updateLiveSubtitleAndHighlight(targetSec);
+  });
+
+  let lastNonZeroOrigVol = 50;
+  const syncPlayerVol = (pct) => {
+    const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+    if (clamped > 0) lastNonZeroOrigVol = clamped;
+    state.audioMix.charVoice = clamped;
+    if (els.charVoiceVolSlider) els.charVoiceVolSlider.value = String(clamped);
+    if (els.charVoiceVolVal) els.charVoiceVolVal.textContent = `${clamped}%`;
+    if (els.playerVolSlider) els.playerVolSlider.value = String(clamped);
+    if (els.playerVolPct) els.playerVolPct.textContent = `${clamped}%`;
+    if (els.muteIconGlyph) els.muteIconGlyph.textContent = clamped === 0 ? '🔇' : '🔊';
+    LiveAudioMixer.applyVolumes();
+  };
+
+  els.playerVolSlider?.addEventListener('input', (e) => syncPlayerVol(Number(e.target.value)));
+  els.playerMuteBtn?.addEventListener('click', () => {
+    const cur = Number(els.playerVolSlider?.value || 0);
+    syncPlayerVol(cur > 0 ? 0 : lastNonZeroOrigVol);
+  });
+
+  // Left Panel Bottom Quick Buttons: Blur | អក្សររត់
+  els.quickBlurBtn?.addEventListener('click', () => {
+    state.blur.enabled = !state.blur.enabled;
+    if (els.blurEnableToggle) els.blurEnableToggle.checked = state.blur.enabled;
+    els.quickBlurBtn.classList.toggle('is-active', state.blur.enabled);
+    updateBlurOverlay();
+    switchInspectorTab('text');
+    switchSubtool('blur');
+  });
+
+  els.quickSubBtn?.addEventListener('click', () => {
+    els.quickSubBtn.classList.toggle('is-active');
+    switchInspectorTab('text');
+    switchSubtool('marquee');
+    els.marqueeTextInput?.focus();
   });
 
   els.videoPlayer.addEventListener('timeupdate', () => {
     const cur = els.videoPlayer.currentTime || 0;
     const dur = els.videoPlayer.duration || state.videoDuration || 0;
-    els.videoTimeDisplay.textContent = `${formatMMSS(cur)} / ${formatMMSS(dur)}`;
+    if (els.playerCurTime) els.playerCurTime.textContent = formatMMSS(cur);
+    if (els.playerDurTime) els.playerDurTime.textContent = formatMMSS(dur);
+    if (els.playerSeekSlider && dur > 0) {
+      els.playerSeekSlider.value = String(Math.round((cur / dur) * 1000));
+    }
     updateLiveSubtitleAndHighlight(cur);
   });
 
@@ -2996,18 +3057,42 @@ function bindEvents() {
     stopReplay();
   });
 
-  // 4-Part Studio Toolbox Tab Switching
-  document.querySelectorAll('.toolbox-tab').forEach((tab) => {
-    tab.addEventListener('click', () => {
-      document.querySelectorAll('.toolbox-tab').forEach((tEl) => {
-        tEl.classList.toggle('active', tEl === tab);
-        tEl.setAttribute('aria-selected', String(tEl === tab));
-      });
-      document.querySelectorAll('.toolbox-panel').forEach((p) => {
-        p.classList.toggle('active', p.id === `tool-panel-${tab.dataset.tool}`);
-      });
+  // Center Panel Empty-State Actions & Export Jump
+  els.emptyStartBtn?.addEventListener('click', () => {
+    if (state.videoFile) handleDubAction();
+    else triggerVideoPicker();
+  });
+  els.emptyDubBtn?.addEventListener('click', handleDubAction);
+  els.quickExportJumpBtn?.addEventListener('click', () => {
+    switchInspectorTab('export');
+    els.inspectorPanel?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  });
+
+  // Right Panel 4-Tab Inspector Switching (តួអង្គ | ប្តូរអក្សរ | សំឡេង | នាំចេញ)
+  document.querySelectorAll('.inspector-tab').forEach((tab) => {
+    tab.addEventListener('click', () => switchInspectorTab(tab.dataset.tab));
+  });
+
+  // Sub-tool Pills inside Tab 2 (ប្តូរអក្សរ)
+  document.querySelectorAll('.subtool-pill').forEach((btn) => {
+    btn.addEventListener('click', () => switchSubtool(btn.dataset.subtool));
+  });
+
+  // Right Panel Voice Cards (Piseth / Sreymom / Auto)
+  document.querySelectorAll('.voice-card').forEach((card) => {
+    card.addEventListener('click', () => {
+      const voice = card.dataset.voicePick;
+      state.settings.defaultSpeaker = voice;
+      updateVoiceCardUI(voice);
+      saveSettings();
+      const label = voice === 'auto' ? 'Auto (Piseth & Sreymom)' : voice;
+      showToast(state.lang === 'km' ? `បានជ្រើសរើសសំឡេង ${label}` : `Selected voice: ${label}`);
     });
   });
+
+  // Export Secondary Cards inside Tab 4 (នាំចេញ)
+  els.exportAudioCardBtn?.addEventListener('click', handleDownloadAudio);
+  els.exportSrtCardBtn?.addEventListener('click', handleDownloadSrt);
 
   // --- TOOL 1: Logo Events ---
   els.logoUploadBox.addEventListener('click', (e) => {
@@ -3410,46 +3495,22 @@ function bindEvents() {
     });
   });
 
-  // System Diagnostics Controls
-  els.diagAutoScrollBtn.addEventListener('click', () => {
-    state.autoScroll = !state.autoScroll;
-    els.diagAutoScrollBtn.classList.toggle('active', state.autoScroll);
-    els.diagAutoScrollBtn.textContent = state.autoScroll ? '⏸ Auto-scroll' : '▶ Auto-scroll';
-  });
-
-  els.diagCopyBtn.addEventListener('click', async () => {
-    const text = state.logs.map((l) => `[${l.time}] [${l.badge}] ${l.message}`).join('\n');
-    try {
-      await navigator.clipboard.writeText(text);
-      showToast('Diagnostics log copied!');
-    } catch {
-      showToast('Could not access clipboard.');
-    }
-  });
-
-  els.diagClearBtn.addEventListener('click', () => {
-    state.logs = [];
-    renderLogs();
-  });
-
-  document.querySelectorAll('.diag-tab').forEach((tab) => {
-    tab.addEventListener('click', () => {
-      state.diagFilter = tab.dataset.filter;
-      document.querySelectorAll('.diag-tab').forEach((tEl) => tEl.classList.toggle('active', tEl === tab));
-      renderLogs();
-    });
+  // Sync quickBlurBtn visual active state when checkbox changes
+  els.blurEnableToggle.addEventListener('change', (e) => {
+    els.quickBlurBtn?.classList.toggle('is-active', e.target.checked);
   });
 }
 
 // ---------- Initialization ----------
 async function init() {
   applyTheme(localStorage.getItem(STORAGE_KEYS.THEME) || 'dark');
-  applyLanguage(localStorage.getItem(STORAGE_KEYS.LANG) || 'en');
-
   loadSettings();
+
+  applyLanguage(localStorage.getItem(STORAGE_KEYS.LANG) || 'km');
+
   els.geminiEnabled.checked = state.settings.geminiEnabled;
   els.voiceEngineSelect.value = state.settings.voiceEngine;
-  els.defaultSpeakerSelect.value = state.settings.defaultSpeaker;
+  updateVoiceCardUI(state.settings.defaultSpeaker);
   els.translationToneSelect.value = state.settings.translationTone;
   els.maxCompressSlider.value = Math.round(state.settings.maxCompress * 100);
   els.maxCompressVal.textContent = `${state.settings.maxCompress.toFixed(2)}x`;
@@ -3474,8 +3535,6 @@ async function init() {
 
   bindEvents();
 
-  addLog('info', 'system', 'LK Doubbering Studio initialized · 100% browser-local video privacy active.');
-
   if (state.settings.sessionPersist) {
     const saved = await SessionDB.load();
     if (saved && Array.isArray(saved.segments) && saved.segments.length > 0) {
@@ -3486,14 +3545,6 @@ async function init() {
         setDubbedAudioBlob(saved.dubbedWavBlob);
       }
       renderScriptList();
-      setStepProgress(1, 'done', 100, `${saved.segments.length} lines`);
-      setStepProgress(2, 'done', 100, `${saved.segments.length} lines`);
-      if (saved.dubbedWavBlob) setStepProgress(3, 'done', 100, `${saved.segments.length} clips`);
-      addLog(
-        'success',
-        'voice',
-        `✓ Restored your dubbed video session (${saved.segments.length} lines). Press ▶ Replay or 🎬 Export dubbed video.`
-      );
     } else {
       renderScriptList();
     }
