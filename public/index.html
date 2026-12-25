@@ -16,7 +16,7 @@
   <div class="bg-glow bg-glow-1" aria-hidden="true"></div>
   <div class="bg-glow bg-glow-2" aria-hidden="true"></div>
 
-  <!-- Top Sticky Header: Logo & Brand Name Only -->
+  <!-- Top Sticky Header: Logo + Name (Left) | KH/EN + Night🌙/Light☀️ (Right) -->
   <header class="topbar" id="topbar">
     <div class="topbar-inner">
       <a href="#top" class="brand" id="brandLink" aria-label="LK Doubbering Home">
@@ -58,11 +58,23 @@
           <span class="brand-mid">Doubbering</span>
         </div>
       </a>
+
+      <!-- Top-Right Controls: Khmer/English Switch & Night🌙 / Light☀️ Mode -->
+      <div class="header-controls">
+        <div class="seg-pill" role="group" aria-label="Language switch">
+          <button type="button" class="seg-btn active" id="langEnBtn" data-lang="en">EN</button>
+          <button type="button" class="seg-btn khmer-text" id="langKmBtn" data-lang="km">ខ្មែរ</button>
+        </div>
+        <div class="seg-pill theme-pill" role="group" aria-label="Theme switch">
+          <button type="button" class="seg-btn active" id="themeDarkBtn" data-theme-pick="dark" title="Night mode 🌙" aria-label="Night mode">🌙</button>
+          <button type="button" class="seg-btn" id="themeLightBtn" data-theme-pick="light" title="Light mode ☀️" aria-label="Light mode">☀️</button>
+        </div>
+      </div>
     </div>
   </header>
 
   <main class="container" id="top">
-    <!-- ROW 1: Studio Upload + 9:16 Video Preview + Dub Controls -->
+    <!-- ROW 1: Studio Upload + 9:16 Video Preview + Dub Controls + Live AI Visualizer -->
     <section class="card studio-card" id="studioCard">
       <!-- File Upload Dropzone -->
       <div class="upload-zone" id="uploadZone" role="button" tabindex="0" aria-label="Upload video file">
@@ -75,8 +87,8 @@
           </svg>
         </div>
         <div class="upload-copy">
-          <div class="upload-title" id="uploadTitle">Click or drop a video here</div>
-          <div class="upload-meta" id="uploadMeta">MP4, MOV, WebM · the file never leaves your device</div>
+          <div class="upload-title" id="uploadTitle" data-i18n="uploadTitle">Click or drop a video here</div>
+          <div class="upload-meta" id="uploadMeta" data-i18n="uploadMeta">MP4, MOV, WebM · the file never leaves your device</div>
         </div>
       </div>
 
@@ -90,8 +102,8 @@
               <path d="M17 10l4-2.5v9L17 14" />
             </svg>
           </div>
-          <p class="placeholder-title khmer-text">ប្រអប់បង្ហាញវីដេអូ 9:16</p>
-          <p class="placeholder-sub">Upload MP4, MOV, or WebM above</p>
+          <p class="placeholder-title khmer-text" data-i18n="videoBoxTitle">ប្រអប់បង្ហាញវីដេអូ 9:16</p>
+          <p class="placeholder-sub" data-i18n="videoBoxSub">Upload MP4, MOV, or WebM above</p>
         </div>
 
         <video id="videoPlayer" class="hidden" playsinline preload="metadata"></video>
@@ -115,7 +127,7 @@
       <div class="audio-mix-row">
         <div class="audio-mix-label">
           <span class="speaker-emoji" id="origSpeakerIcon">🔇</span>
-          <span>Original audio</span>
+          <span data-i18n="originalAudio">Original audio</span>
         </div>
         <div class="slider-wrap">
           <input type="range" id="origAudioSlider" min="0" max="100" value="0" aria-label="Original audio volume percentage" />
@@ -131,7 +143,7 @@
               <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z" />
               <path d="M19 3v4M17 5h4" />
             </svg>
-            <span id="dubMainBtnText">Dub to Khmer</span>
+            <span id="dubMainBtnText" data-i18n="dubToKhmer">Dub to Khmer</span>
           </button>
           <div class="dub-mode-wrap">
             <button type="button" class="dub-mode-btn" id="dubModeBtn" aria-haspopup="listbox" aria-expanded="false">
@@ -155,39 +167,66 @@
               </button>
               <button type="button" class="mode-option" data-mode="demo">
                 <strong>Load Demo Session</strong>
-                <span>Try Piseth &amp; Sreymom demo without API key</span>
+                <span>Preview full 1→2→3 animation without API key</span>
               </button>
             </div>
           </div>
         </div>
 
-        <!-- Progress Track -->
+        <!-- Master Progress Track -->
         <div class="progress-track" aria-label="Dubbing progress">
           <div class="progress-fill" id="pipelineProgress" style="width: 0%"></div>
         </div>
 
-        <!-- 3-Step Pipeline Tracker -->
+        <!-- 3-Step Pipeline Tracker (0% → 100% per step) -->
         <div class="pipeline-steps" id="pipelineSteps">
           <div class="step-item" data-step="1" id="stepTranscribe">
-            <span class="step-num">1</span>
-            <span class="step-name">Transcribe</span>
-            <span class="step-status" id="stepStatus1"></span>
+            <div class="step-row-top">
+              <span class="step-num">1</span>
+              <span class="step-name" data-i18n="stepTranscribe">Transcribe</span>
+              <span class="step-status" id="stepStatus1">0%</span>
+            </div>
+            <div class="step-mini-track"><div class="step-mini-fill" id="stepBar1" style="width: 0%"></div></div>
           </div>
           <div class="step-item" data-step="2" id="stepTranslate">
-            <span class="step-num">2</span>
-            <span class="step-name">Translate</span>
-            <span class="step-status" id="stepStatus2"></span>
+            <div class="step-row-top">
+              <span class="step-num">2</span>
+              <span class="step-name" data-i18n="stepTranslate">Translate</span>
+              <span class="step-status" id="stepStatus2">0%</span>
+            </div>
+            <div class="step-mini-track"><div class="step-mini-fill" id="stepBar2" style="width: 0%"></div></div>
           </div>
           <div class="step-item" data-step="3" id="stepVoice">
-            <span class="step-num">3</span>
-            <span class="step-name">Khmer voice</span>
-            <span class="step-status" id="stepStatus3"></span>
+            <div class="step-row-top">
+              <span class="step-num">3</span>
+              <span class="step-name" data-i18n="stepVoice">Khmer voice</span>
+              <span class="step-status" id="stepStatus3">0%</span>
+            </div>
+            <div class="step-mini-track"><div class="step-mini-fill" id="stepBar3" style="width: 0%"></div></div>
           </div>
+        </div>
+
+        <!-- Live AI Processing Visualizer Card (Photos 1–5: pops up during Dub to Khmer until 100% complete) -->
+        <div class="ai-visualizer-card hidden" id="aiVisualizerCard" aria-live="polite">
+          <div class="ai-orb-ring" aria-hidden="true">
+            <div class="ai-orb-inner">AI</div>
+          </div>
+          <div class="ai-waveform" aria-hidden="true">
+            <span></span><span></span><span></span><span></span><span></span><span></span>
+            <span></span><span></span><span></span><span></span><span></span><span></span>
+            <span></span><span></span><span></span><span></span>
+          </div>
+          <div class="ai-stage-badge">
+            <span class="dot-live"></span>
+            <span id="aiStageTitle">AI SPEECH RECOGNITION 🎧</span>
+          </div>
+          <div class="ai-stage-headline" id="aiStageHeadline">Filtering background noise and breaths...</div>
+          <div class="ai-stage-timer" id="aiStageTimer">Processing: 0:00 · please keep this tab open</div>
         </div>
       </div>
     </section>
 
-    <!-- ROW 2: System Diagnostics Terminal Card (Moved to 2nd position) -->
+    <!-- ROW 2: System Diagnostics Terminal Card (Clean — no 3 stage chips below header, matching Photo 1–5) -->
     <section class="card diagnostics-outer" id="diagnosticsCard">
       <div class="diagnostics-terminal">
         <div class="diag-header">
@@ -202,15 +241,6 @@
           <span class="diag-status-pill" id="diagStatusPill">
             <span class="dot-live"></span> ONLINE
           </span>
-        </div>
-
-        <!-- Live 3-Stage Pipeline Monitor inside System Diagnostics -->
-        <div class="diag-pipeline-strip" id="diagPipelineStrip">
-          <span class="diag-stage-chip" id="diagStage1">1. Transcribe</span>
-          <span class="diag-stage-arrow">→</span>
-          <span class="diag-stage-chip" id="diagStage2">2. Translate (♂ Piseth / ♀ Sreymom)</span>
-          <span class="diag-stage-arrow">→</span>
-          <span class="diag-stage-chip" id="diagStage3">3. Khmer voice</span>
         </div>
 
         <div class="diag-controls">
@@ -230,25 +260,25 @@
       </div>
     </section>
 
-    <!-- ROW 3: Khmer Script Card (Pops up dynamically once diagnostics runs / session ready) -->
+    <!-- ROW 3: Khmer Script Card (Photo 6: pops up dynamically when Khmer translation runs / completes) -->
     <section class="card script-card hidden" id="scriptCard">
       <div class="section-header-row">
-        <h2 class="section-label">KHMER SCRIPT</h2>
+        <h2 class="section-label" data-i18n="khmerScriptTitle">KHMER SCRIPT</h2>
         <div class="script-header-right">
           <span class="segment-counter" id="segmentCounter">0 lines</span>
-          <button type="button" class="mini-btn" id="addLineBtn">+ Add line</button>
+          <button type="button" class="mini-btn" id="addLineBtn" data-i18n="addLine">+ Add line</button>
         </div>
       </div>
 
       <div class="script-actions">
         <button type="button" class="action-pill" id="resynthVoiceBtn" title="Synthesize Khmer voices for all lines">
-          <span class="btn-emoji">🔊</span> Voice
+          <span class="btn-emoji">🔊</span> <span data-i18n="btnVoice">Voice</span>
         </button>
         <button type="button" class="action-pill" id="replayBtn" title="Replay video with Khmer dubbed voice">
-          <span class="btn-emoji" id="replayIcon">▶</span> <span id="replayLabel">Replay</span>
+          <span class="btn-emoji" id="replayIcon">▶</span> <span id="replayLabel" data-i18n="btnReplay">Replay</span>
         </button>
         <button type="button" class="action-pill" id="downloadAudioBtn" title="Download dubbed Khmer audio (.wav)">
-          <span class="btn-emoji">⬇️</span> Audio
+          <span class="btn-emoji">⬇️</span> <span data-i18n="btnAudio">Audio</span>
         </button>
         <button type="button" class="action-pill" id="downloadSrtBtn" title="Download Khmer subtitles (.srt)">
           <span class="btn-emoji">⬇️</span> .srt
@@ -258,7 +288,7 @@
       <div class="export-row">
         <button type="button" class="export-video-btn" id="exportVideoBtn">
           <span class="btn-emoji">🎬</span>
-          <span id="exportVideoLabel">Export dubbed video</span>
+          <span id="exportVideoLabel" data-i18n="exportDubbedVideo">Export dubbed video</span>
         </button>
         <div class="export-progress-wrap hidden" id="exportProgressWrap">
           <div class="progress-track">
@@ -270,7 +300,7 @@
 
       <div class="script-list-box" id="scriptListBox">
         <div class="script-empty" id="scriptEmpty">
-          <p>No Khmer script yet. Upload a video and press <strong>Dub to Khmer</strong>.</p>
+          <p data-i18n="scriptEmptyMsg">No Khmer script yet. Upload a video and press <strong>Dub to Khmer</strong>.</p>
           <button type="button" class="mini-btn accent-mini-btn" id="quickDemoBtn">✦ Load Sample Khmer Script</button>
         </div>
         <div class="script-list" id="scriptList"></div>
@@ -280,14 +310,14 @@
     <!-- ROW 4: Configuration Panel: Providers | Pipeline | Subtitles -->
     <section class="card config-card" id="configCard">
       <div class="config-tabs" role="tablist">
-        <button type="button" class="config-tab active" role="tab" aria-selected="true" data-tab="providers">Providers</button>
-        <button type="button" class="config-tab" role="tab" aria-selected="false" data-tab="pipeline">Pipeline</button>
-        <button type="button" class="config-tab" role="tab" aria-selected="false" data-tab="subtitles">Subtitles</button>
+        <button type="button" class="config-tab active" role="tab" aria-selected="true" data-tab="providers" data-i18n="tabProviders">Providers</button>
+        <button type="button" class="config-tab" role="tab" aria-selected="false" data-tab="pipeline" data-i18n="tabPipeline">Pipeline</button>
+        <button type="button" class="config-tab" role="tab" aria-selected="false" data-tab="subtitles" data-i18n="tabSubtitles">Subtitles</button>
       </div>
 
       <!-- TAB 1: Providers -->
       <div class="tab-panel active" id="tab-providers" role="tabpanel">
-        <p class="config-desc">
+        <p class="config-desc" data-i18n="providersDesc">
           Add your Google Gemini API key below. Keys are stored locally with hardware-salted encryption.
         </p>
 
@@ -299,7 +329,7 @@
               <span class="provider-name">Gemini</span>
             </label>
             <span class="provider-caps">transcribe · translate · voice</span>
-            <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="free-key-link">
+            <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="free-key-link" data-i18n="getFreeKey">
               Get free key ↗
             </a>
           </div>
@@ -308,9 +338,9 @@
 
           <div class="keys-toolbar">
             <div class="keys-toolbar-left">
-              <button type="button" class="tool-btn" id="addKeyBtn">+ Add key</button>
+              <button type="button" class="tool-btn" id="addKeyBtn" data-i18n="addKey">+ Add key</button>
               <button type="button" class="tool-btn" id="toggleKeysVisBtn">👁 Show</button>
-              <button type="button" class="tool-btn" id="checkKeysBtn">✓ Check keys</button>
+              <button type="button" class="tool-btn" id="checkKeysBtn" data-i18n="checkKeys">✓ Check keys</button>
             </div>
             <span class="keys-count" id="keysCountLabel">1 key(s)</span>
           </div>
@@ -318,7 +348,7 @@
           <div class="models-section">
             <div class="models-header">
               <span class="models-label">MODELS</span>
-              <button type="button" class="tool-btn" id="loadModelsBtn">↻ Load Models</button>
+              <button type="button" class="tool-btn" id="loadModelsBtn" data-i18n="loadModels">↻ Load Models</button>
             </div>
             <textarea
               id="modelsTextarea"
@@ -338,13 +368,13 @@ gemini-flash-lite-latest</textarea>
 
       <!-- TAB 2: Pipeline -->
       <div class="tab-panel" id="tab-pipeline" role="tabpanel">
-        <p class="config-desc">
+        <p class="config-desc" data-i18n="pipelineDesc">
           Tune transcription, Khmer translation style, voice synthesis engine (♂ Piseth / ♀ Sreymom), and timeline synchronization.
         </p>
 
         <div class="settings-grid">
           <div class="setting-field">
-            <label for="voiceEngineSelect">Khmer Voice Engine (Free)</label>
+            <label for="voiceEngineSelect" data-i18n="voiceEngineLabel">Khmer Voice Engine (Free)</label>
             <select id="voiceEngineSelect">
               <option value="auto" selected>Auto (Edge Neural Piseth/Sreymom → Gemini TTS)</option>
               <option value="edge">Microsoft Edge Neural (km-KH-PisethNeural / SreymomNeural)</option>
@@ -354,7 +384,7 @@ gemini-flash-lite-latest</textarea>
           </div>
 
           <div class="setting-field">
-            <label for="defaultSpeakerSelect">Speaker Gender Assignment</label>
+            <label for="defaultSpeakerSelect" data-i18n="speakerAssignLabel">Speaker Gender Assignment</label>
             <select id="defaultSpeakerSelect">
               <option value="auto" selected>Auto-detect from video: Male → ♂ Piseth (ពិសិដ្ឋ) / Female → ♀ Sreymom (ស្រីមុំ)</option>
               <option value="Piseth">Force Male — ♂ Piseth (ពិសិដ្ឋ)</option>
@@ -363,7 +393,7 @@ gemini-flash-lite-latest</textarea>
           </div>
 
           <div class="setting-field">
-            <label for="translationToneSelect">Khmer Translation Style</label>
+            <label for="translationToneSelect" data-i18n="translationStyleLabel">Khmer Translation Style</label>
             <select id="translationToneSelect">
               <option value="natural" selected>Natural Spoken Khmer (Movie / Drama Dubbing)</option>
               <option value="casual">Casual Everyday Khmer (Social / Reels / TikTok)</option>
@@ -394,14 +424,14 @@ gemini-flash-lite-latest</textarea>
           </label>
 
           <div class="pipeline-footer-actions">
-            <button type="button" class="tool-btn danger-btn" id="clearSessionBtn">🗑 Clear Saved Session</button>
+            <button type="button" class="tool-btn danger-btn" id="clearSessionBtn" data-i18n="clearSession">🗑 Clear Saved Session</button>
           </div>
         </div>
       </div>
 
       <!-- TAB 3: Subtitles -->
       <div class="tab-panel" id="tab-subtitles" role="tabpanel">
-        <p class="config-desc">
+        <p class="config-desc" data-i18n="subtitlesDesc">
           Customize live Khmer subtitles on the 9:16 video preview and burned-in captions during video export.
         </p>
 
