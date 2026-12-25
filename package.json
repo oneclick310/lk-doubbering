@@ -1,0 +1,13 @@
+{
+  "name": "lk-doubbering",
+  "version": "1.0.0",
+  "description": "LK Doubbering — Free Browser-Based AI Khmer Video Dubbing Studio",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

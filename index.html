@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LK Doubbering — Free AI Khmer Video Dubbing Studio</title>
+  <meta name="description" content="LK Doubbering: Transcribe, translate, and synthesize natural Khmer voices in one click — right in your browser. 100% private and free-tier friendly." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Kantumruy+Pro:wght@400;500;600;700&family=Noto+Sans+Khmer:wght@400;500;600;700&family=Battambang:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23a855f7'/%3E%3Cstop offset='100%25' stop-color='%2338bdf8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%230c0b1d'/%3E%3Cpath d='M16 34a16 16 0 0 1 32 0' fill='none' stroke='url(%23g)' stroke-width='4.5' stroke-linecap='round'/%3E%3Crect x='12' y='31' width='8' height='15' rx='4' fill='%23a855f7'/%3E%3Crect x='44' y='31' width='8' height='15' rx='4' fill='%2338bdf8'/%3E%3Crect x='25' y='24' width='14' height='22' rx='7' fill='url(%23g)'/%3E%3Cpolygon points='30,31 37,35 30,39' fill='%230c0b1d'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="bg-glow bg-glow-1" aria-hidden="true"></div>
+  <div class="bg-glow bg-glow-2" aria-hidden="true"></div>
+
+  <!-- Top Sticky Header -->
+  <header class="topbar" id="topbar">
+    <div class="topbar-inner">
+      <a href="#top" class="brand" id="brandLink" aria-label="LK Doubbering Home">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 64 64" width="44" height="44" fill="none">
+            <defs>
+              <linearGradient id="brandBg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#171232" />
+                <stop offset="50%" stop-color="#0b0c1e" />
+                <stop offset="100%" stop-color="#0f172a" />
+              </linearGradient>
+              <linearGradient id="brandNeon" x1="10" y1="14" x2="54" y2="50" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#c084fc" />
+                <stop offset="50%" stop-color="#818cf8" />
+                <stop offset="100%" stop-color="#38bdf8" />
+              </linearGradient>
+              <filter id="brandGlow" x="-30%" y="-30%" width="160%" height="160%">
+                <feGaussianBlur stdDeviation="2.5" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+            </defs>
+            <rect x="1.5" y="1.5" width="61" height="61" rx="15" fill="url(#brandBg)" stroke="url(#brandNeon)" stroke-opacity="0.45" stroke-width="1.5" />
+            <ellipse cx="32" cy="52" rx="18" ry="4" fill="#6366f1" fill-opacity="0.28" />
+            <g filter="url(#brandGlow)">
+              <path d="M15 35C15 24.5 22.6 16 32 16C41.4 16 49 24.5 49 35" stroke="url(#brandNeon)" stroke-width="3.6" stroke-linecap="round" />
+              <rect x="11" y="31" width="7.5" height="15" rx="3.75" fill="#a855f7" />
+              <rect x="45.5" y="31" width="7.5" height="15" rx="3.75" fill="#38bdf8" />
+              <rect x="24.5" y="22.5" width="15" height="23" rx="7.5" fill="url(#brandNeon)" />
+              <path d="M29.5 30.2L36.8 34L29.5 37.8V30.2Z" fill="#0b0c1e" />
+              <path d="M25 49H39" stroke="url(#brandNeon)" stroke-width="2.6" stroke-linecap="round" />
+            </g>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-top">LK</span>
+          <span class="brand-mid">Doubbering</span>
+          <span class="brand-sub">Free</span>
+        </div>
+      </a>
+
+      <div class="users-pill" title="Active community dubbing users">
+        <svg class="users-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+          <circle cx="9" cy="7" r="4" />
+          <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+          <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+        </svg>
+        <span class="users-label">users</span>
+        <span class="users-count" id="usersCount">20,634</span>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" class="icon-btn icon-btn-telegram" id="telegramBtn" title="Join LK Doubbering Telegram" aria-label="Telegram Community">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21.5 3.5L2.5 11l7 2.5L19 6l-7.5 9.5v5l3.5-3.5 4.5 3.5 2-17z" />
+          </svg>
+        </button>
+        <button type="button" class="icon-btn icon-btn-heart" id="supportBtn" title="About & Support LK Doubbering" aria-label="Support LK Doubbering">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+          </svg>
+        </button>
+        <button type="button" class="icon-btn icon-btn-theme" id="themeToggleBtn" title="Toggle Light / Dark theme" aria-label="Toggle Theme">
+          <svg id="themeIconSun" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+          </svg>
+          <svg id="themeIconMoon" class="hidden" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container" id="top">
+    <!-- Hero Section -->
+    <section class="hero">
+      <div class="hero-badge">
+        <span class="dot-live"></span>
+        <span>AI DUBBING STUDIO</span>
+        <span class="badge-sep">·</span>
+        <span class="khmer-text">ភាសាខ្មែរ</span>
+      </div>
+
+      <h1 class="hero-title">
+        Dub any video into <span class="gradient-khmer">Khmer</span>
+      </h1>
+
+      <p class="hero-subtitle">
+        Transcribe, translate, and synthesize natural Khmer voices in one click — right in your browser. Your video never leaves your device.
+      </p>
+
+      <div class="feature-pills">
+        <span class="feature-pill"><span class="sparkle">✦</span> Free-tier friendly</span>
+        <span class="feature-pill"><span class="sparkle">✦</span> Natural Khmer voices</span>
+        <span class="feature-pill"><span class="sparkle">✦</span> 100% private</span>
+        <span class="feature-pill"><span class="sparkle">✦</span> Frame-accurate export</span>
+      </div>
+    </section>
+
+    <!-- Studio Upload & Dubbing Panel -->
+    <section class="card studio-card" id="studioCard">
+      <!-- File Upload Dropzone -->
+      <div class="upload-zone" id="uploadZone" role="button" tabindex="0" aria-label="Upload video file">
+        <input type="file" id="videoInput" accept="video/mp4,video/quicktime,video/webm,video/*" hidden />
+        <div class="upload-icon-box" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="17 8 12 3 7 8" />
+            <line x1="12" y1="3" x2="12" y2="15" />
+          </svg>
+        </div>
+        <div class="upload-copy">
+          <div class="upload-title" id="uploadTitle">Click or drop a video here</div>
+          <div class="upload-meta" id="uploadMeta">MP4, MOV, WebM · the file never leaves your device</div>
+        </div>
+      </div>
+
+      <!-- Video Preview Container -->
+      <div class="video-stage hidden" id="videoStage">
+        <video id="videoPlayer" playsinline preload="metadata"></video>
+        <div class="subtitle-overlay hidden" id="subtitleOverlay"></div>
+        <button type="button" class="video-play-btn" id="videoPlayOverlay" aria-label="Play or pause video">
+          <svg id="playIconSvg" viewBox="0 0 24 24" width="30" height="30" fill="currentColor">
+            <polygon points="7,4 20,12 7,20" />
+          </svg>
+          <svg id="pauseIconSvg" class="hidden" viewBox="0 0 24 24" width="30" height="30" fill="currentColor">
+            <rect x="6" y="4" width="4.5" height="16" rx="1.2" />
+            <rect x="13.5" y="4" width="4.5" height="16" rx="1.2" />
+          </svg>
+        </button>
+        <div class="video-hud">
+          <span id="videoTimeDisplay">00:00 / 00:00</span>
+          <span class="hud-badge hidden" id="dubActiveBadge">KHMER DUB ACTIVE</span>
+        </div>
+      </div>
+
+      <!-- Original Audio Slider -->
+      <div class="audio-mix-row">
+        <div class="audio-mix-label">
+          <span class="speaker-emoji" id="origSpeakerIcon">🔇</span>
+          <span>Original audio</span>
+        </div>
+        <div class="slider-wrap">
+          <input type="range" id="origAudioSlider" min="0" max="100" value="0" aria-label="Original audio volume percentage" />
+        </div>
+        <span class="audio-mix-val" id="origAudioValue">0%</span>
+      </div>
+
+      <!-- Split Primary CTA: Dub to Khmer | Full Dub -->
+      <div class="dub-cta-group">
+        <div class="dub-split-btn" id="dubSplitBtn">
+          <button type="button" class="dub-main-btn" id="dubMainBtn">
+            <svg class="dub-sparkle-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z" />
+              <path d="M19 3v4M17 5h4" />
+            </svg>
+            <span id="dubMainBtnText">Dub to Khmer</span>
+          </button>
+          <div class="dub-mode-wrap">
+            <button type="button" class="dub-mode-btn" id="dubModeBtn" aria-haspopup="listbox" aria-expanded="false">
+              <span id="dubModeLabel">Full Dub</span>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
+            </button>
+            <div class="mode-dropdown hidden" id="modeDropdown" role="listbox">
+              <button type="button" class="mode-option active" data-mode="full">
+                <strong>Full Dub</strong>
+                <span>Transcribe → Translate → Khmer Voice</span>
+              </button>
+              <button type="button" class="mode-option" data-mode="script">
+                <strong>Script Only</strong>
+                <span>Transcribe &amp; translate to Khmer script</span>
+              </button>
+              <button type="button" class="mode-option" data-mode="voice">
+                <strong>Voice Only</strong>
+                <span>Re-synthesize existing Khmer script</span>
+              </button>
+              <button type="button" class="mode-option" data-mode="demo">
+                <strong>Load Demo Session</strong>
+                <span>Try LK Doubbering instantly without API key</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Progress Track -->
+        <div class="progress-track" aria-label="Dubbing progress">
+          <div class="progress-fill" id="pipelineProgress" style="width: 0%"></div>
+        </div>
+
+        <!-- 3-Step Pipeline Tracker -->
+        <div class="pipeline-steps" id="pipelineSteps">
+          <div class="step-item" data-step="1" id="stepTranscribe">
+            <span class="step-num">1</span>
+            <span class="step-name">Transcribe</span>
+            <span class="step-status" id="stepStatus1"></span>
+          </div>
+          <div class="step-item" data-step="2" id="stepTranslate">
+            <span class="step-num">2</span>
+            <span class="step-name">Translate</span>
+            <span class="step-status" id="stepStatus2"></span>
+          </div>
+          <div class="step-item" data-step="3" id="stepVoice">
+            <span class="step-num">3</span>
+            <span class="step-name">Khmer voice</span>
+            <span class="step-status" id="stepStatus3"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Khmer Script Card (Photo 4) -->
+    <section class="card script-card" id="scriptCard">
+      <div class="section-header-row">
+        <h2 class="section-label">KHMER SCRIPT</h2>
+        <div class="script-header-right">
+          <span class="segment-counter" id="segmentCounter">0 lines</span>
+          <button type="button" class="mini-btn" id="addLineBtn">+ Add line</button>
+        </div>
+      </div>
+
+      <div class="script-actions">
+        <button type="button" class="action-pill" id="resynthVoiceBtn" title="Synthesize Khmer voices for all lines">
+          <span class="btn-emoji">🔊</span> Voice
+        </button>
+        <button type="button" class="action-pill" id="replayBtn" title="Replay video with Khmer dubbed voice">
+          <span class="btn-emoji" id="replayIcon">▶</span> <span id="replayLabel">Replay</span>
+        </button>
+        <button type="button" class="action-pill" id="downloadAudioBtn" title="Download dubbed Khmer audio (.wav)">
+          <span class="btn-emoji">⬇️</span> Audio
+        </button>
+        <button type="button" class="action-pill" id="downloadSrtBtn" title="Download Khmer subtitles (.srt)">
+          <span class="btn-emoji">⬇️</span> .srt
+        </button>
+      </div>
+
+      <div class="export-row">
+        <button type="button" class="export-video-btn" id="exportVideoBtn">
+          <span class="btn-emoji">🎬</span>
+          <span id="exportVideoLabel">Export dubbed video</span>
+        </button>
+        <div class="export-progress-wrap hidden" id="exportProgressWrap">
+          <div class="progress-track">
+            <div class="progress-fill" id="exportProgressBar" style="width: 0%"></div>
+          </div>
+          <span class="export-progress-text" id="exportProgressText">Rendering 0%</span>
+        </div>
+      </div>
+
+      <div class="script-list-box" id="scriptListBox">
+        <div class="script-empty" id="scriptEmpty">
+          <p>No Khmer script yet. Upload a video and press <strong>Dub to Khmer</strong>, or click <strong>+ Add line</strong> / <strong>Load Demo Session</strong> to preview.</p>
+          <button type="button" class="mini-btn accent-mini-btn" id="quickDemoBtn">✦ Load Sample Khmer Script</button>
+        </div>
+        <div class="script-list" id="scriptList"></div>
+      </div>
+    </section>
+
+    <!-- Configuration Panel: Providers | Pipeline | Subtitles (Photo 5) -->
+    <section class="card config-card" id="configCard">
+      <div class="config-tabs" role="tablist">
+        <button type="button" class="config-tab active" role="tab" aria-selected="true" data-tab="providers">Providers</button>
+        <button type="button" class="config-tab" role="tab" aria-selected="false" data-tab="pipeline">Pipeline</button>
+        <button type="button" class="config-tab" role="tab" aria-selected="false" data-tab="subtitles">Subtitles</button>
+      </div>
+
+      <!-- TAB 1: Providers -->
+      <div class="tab-panel active" id="tab-providers" role="tabpanel">
+        <p class="config-desc">
+          Add your Google Gemini API key below. Keys are stored locally with hardware-salted encryption.
+        </p>
+
+        <div class="provider-box">
+          <div class="provider-header">
+            <label class="provider-check">
+              <input type="checkbox" id="geminiEnabled" checked />
+              <span class="custom-checkbox"></span>
+              <span class="provider-name">Gemini</span>
+            </label>
+            <span class="provider-caps">transcribe · translate · voice</span>
+            <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="free-key-link">
+              Get free key ↗
+            </a>
+          </div>
+
+          <div class="api-keys-list" id="apiKeysList"></div>
+
+          <div class="keys-toolbar">
+            <div class="keys-toolbar-left">
+              <button type="button" class="tool-btn" id="addKeyBtn">+ Add key</button>
+              <button type="button" class="tool-btn" id="toggleKeysVisBtn">👁 Show</button>
+              <button type="button" class="tool-btn" id="checkKeysBtn">✓ Check keys</button>
+            </div>
+            <span class="keys-count" id="keysCountLabel">1 key(s)</span>
+          </div>
+
+          <div class="models-section">
+            <div class="models-header">
+              <span class="models-label">MODELS</span>
+              <button type="button" class="tool-btn" id="loadModelsBtn">↻ Load Models</button>
+            </div>
+            <textarea
+              id="modelsTextarea"
+              class="models-textarea"
+              rows="6"
+              spellcheck="false"
+              aria-label="Gemini fallback models list"
+            >gemini-2.5-flash
+gemini-2.5-flash-lite
+gemini-2.0-flash
+gemini-2.0-flash-lite
+gemini-flash-latest
+gemini-flash-lite-latest</textarea>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: Pipeline -->
+      <div class="tab-panel" id="tab-pipeline" role="tabpanel">
+        <p class="config-desc">
+          Tune transcription, Khmer translation style, voice synthesis engine, and timeline synchronization.
+        </p>
+
+        <div class="settings-grid">
+          <div class="setting-field">
+            <label for="voiceEngineSelect">Khmer Voice Engine (Free)</label>
+            <select id="voiceEngineSelect">
+              <option value="auto" selected>Auto (Edge Neural Piseth/Sreymom → Gemini TTS)</option>
+              <option value="edge">Microsoft Edge Neural (km-KH-PisethNeural / SreymomNeural)</option>
+              <option value="gemini">Google Gemini Native TTS (Free API Key)</option>
+              <option value="browser">Browser SpeechSynthesis (Offline Fallback)</option>
+            </select>
+          </div>
+
+          <div class="setting-field">
+            <label for="defaultSpeakerSelect">Default Speaker Assignment</label>
+            <select id="defaultSpeakerSelect">
+              <option value="auto" selected>Auto-detect Male (Piseth) / Female (Sreymom)</option>
+              <option value="Piseth">Force Male — ♂ Piseth</option>
+              <option value="Sreymom">Force Female — ♀ Sreymom</option>
+            </select>
+          </div>
+
+          <div class="setting-field">
+            <label for="translationToneSelect">Khmer Translation Style</label>
+            <select id="translationToneSelect">
+              <option value="natural" selected>Natural Spoken Khmer (Movie / Drama Dubbing)</option>
+              <option value="casual">Casual Everyday Khmer (Social / Reels / TikTok)</option>
+              <option value="formal">Formal Khmer (Documentary / Education / News)</option>
+            </select>
+          </div>
+
+          <div class="setting-field">
+            <label for="maxCompressSlider">Max Timeline Time-Compression: <strong id="maxCompressVal">1.35x</strong></label>
+            <input type="range" id="maxCompressSlider" min="100" max="175" value="135" />
+            <span class="field-hint">Automatically speeds up long Khmer lines so clips never overlap.</span>
+          </div>
+
+          <label class="toggle-row">
+            <div>
+              <strong>Timeline auto-fit sync</strong>
+              <span>Align and time-compress Khmer voice clips to match original video timing</span>
+            </div>
+            <input type="checkbox" id="timelineFitToggle" checked />
+          </label>
+
+          <label class="toggle-row">
+            <div>
+              <strong>Auto-save session locally (IndexedDB)</strong>
+              <span>Restore your Khmer script and dubbed audio automatically on refresh</span>
+            </div>
+            <input type="checkbox" id="sessionPersistToggle" checked />
+          </label>
+
+          <div class="pipeline-footer-actions">
+            <button type="button" class="tool-btn danger-btn" id="clearSessionBtn">🗑 Clear Saved Session</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: Subtitles -->
+      <div class="tab-panel" id="tab-subtitles" role="tabpanel">
+        <p class="config-desc">
+          Customize live Khmer subtitles on the video preview and burned-in captions during video export.
+        </p>
+
+        <div class="settings-grid">
+          <label class="toggle-row">
+            <div>
+              <strong>Show live subtitles on preview</strong>
+              <span>Display synced Khmer text while replaying the dubbed video</span>
+            </div>
+            <input type="checkbox" id="subPreviewToggle" checked />
+          </label>
+
+          <label class="toggle-row">
+            <div>
+              <strong>Burn subtitles into exported video</strong>
+              <span>Render crisp Khmer subtitles directly onto exported video frames</span>
+            </div>
+            <input type="checkbox" id="subBurnToggle" checked />
+          </label>
+
+          <div class="setting-row-2col">
+            <div class="setting-field">
+              <label for="subFontSelect">Khmer Font</label>
+              <select id="subFontSelect">
+                <option value="'Kantumruy Pro', 'Noto Sans Khmer', sans-serif" selected>Kantumruy Pro</option>
+                <option value="'Noto Sans Khmer', sans-serif">Noto Sans Khmer</option>
+                <option value="'Battambang', 'Noto Sans Khmer', sans-serif">Battambang</option>
+                <option value="system-ui, sans-serif">System Default</option>
+              </select>
+            </div>
+
+            <div class="setting-field">
+              <label for="subPosSelect">Vertical Position</label>
+              <select id="subPosSelect">
+                <option value="bottom" selected>Bottom</option>
+                <option value="middle">Middle</option>
+                <option value="top">Top</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="setting-row-2col">
+            <div class="setting-field">
+              <label for="subSizeSlider">Font Size: <strong id="subSizeVal">22px</strong></label>
+              <input type="range" id="subSizeSlider" min="14" max="42" value="22" />
+            </div>
+
+            <div class="setting-field">
+              <label for="subBgOpacitySlider">Box Opacity: <strong id="subBgOpacityVal">70%</strong></label>
+              <input type="range" id="subBgOpacitySlider" min="0" max="100" value="70" />
+            </div>
+          </div>
+
+          <div class="setting-field">
+            <label for="subColorPicker">Subtitle Text Color</label>
+            <div class="color-picker-row">
+              <input type="color" id="subColorPicker" value="#ffffff" />
+              <button type="button" class="color-swatch" data-color="#ffffff" style="background:#ffffff" title="White"></button>
+              <button type="button" class="color-swatch" data-color="#fde047" style="background:#fde047" title="Cinema Yellow"></button>
+              <button type="button" class="color-swatch" data-color="#67e8f9" style="background:#67e8f9" title="Cyan"></button>
+              <button type="button" class="color-swatch" data-color="#f9a8d4" style="background:#f9a8d4" title="Soft Pink"></button>
+            </div>
+          </div>
+
+          <div class="subtitle-preview-box">
+            <div class="subtitle-preview-label">LIVE SUBTITLE PREVIEW</div>
+            <div class="subtitle-preview-sample" id="subPreviewSample">បង ជួយខ្ញុំផង។ — LK Doubbering</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- System Diagnostics Terminal Card (Photo 3) -->
+    <section class="card diagnostics-outer" id="diagnosticsCard">
+      <div class="diagnostics-terminal">
+        <div class="diag-header">
+          <div class="diag-header-left">
+            <div class="mac-dots" aria-hidden="true">
+              <span class="dot-red"></span>
+              <span class="dot-yellow"></span>
+              <span class="dot-green"></span>
+            </div>
+            <span class="diag-title">&gt;_ SYSTEM DIAGNOSTICS</span>
+          </div>
+          <span class="diag-status-pill" id="diagStatusPill">
+            <span class="dot-live"></span> ONLINE
+          </span>
+        </div>
+
+        <div class="diag-controls">
+          <button type="button" class="diag-btn active" id="diagAutoScrollBtn">⏸ Auto-scroll</button>
+          <button type="button" class="diag-btn" id="diagCopyBtn">📋 Copy</button>
+          <button type="button" class="diag-btn" id="diagClearBtn">🗑 Clear</button>
+        </div>
+
+        <div class="diag-tabs" role="tablist">
+          <button type="button" class="diag-tab active" data-filter="all">All (<span id="diagCountAll">0</span>)</button>
+          <button type="button" class="diag-tab" data-filter="gemini">Gemini AI</button>
+          <button type="button" class="diag-tab" data-filter="voice">Voice &amp; Audio</button>
+          <button type="button" class="diag-tab" data-filter="issues">Issues / Retries</button>
+        </div>
+
+        <div class="diag-log-list" id="diagLogList" role="log" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <footer class="site-footer">
+      <p><strong>LK Doubbering</strong> — Free Browser AI Khmer Dubbing Studio · 100% Local Video Privacy</p>
+    </footer>
+  </main>
+
+  <!-- Modal Dialog -->
+  <div class="modal-backdrop hidden" id="modalBackdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modalTitle">LK Doubbering</h3>
+        <button type="button" class="modal-close" id="modalCloseBtn" aria-label="Close dialog">×</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <script src="./app.js" type="module"></script>
+</body>
+</html>
