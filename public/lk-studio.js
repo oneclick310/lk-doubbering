@@ -273,7 +273,7 @@ const state = {
   },
 
   settings: {
-    geminiEnabled: true,
+    geminiEnabled: false,
     voiceEngine: 'auto',
     defaultSpeaker: 'auto',
     translationTone: 'natural',
@@ -416,24 +416,7 @@ const els = {
   voiceBadgePiseth: $('voiceBadgePiseth'),
   voiceBadgeSreymom: $('voiceBadgeSreymom'),
   voiceBadgeAuto: $('voiceBadgeAuto'),
-  apiSettingsCard: $('apiSettingsCard'),
-  apiConfigDetails: $('apiConfigDetails'),
-  apiQuotaSummaryBadge: $('apiQuotaSummaryBadge'),
-  kiriApiKeyInput: $('kiriApiKeyInput'),
-
-  geminiEnabled: $('geminiEnabled'),
-  apiKeysList: $('apiKeysList'),
-  addKeyBtn: $('addKeyBtn'),
-  toggleKeysVisBtn: $('toggleKeysVisBtn'),
-  checkKeysBtn: $('checkKeysBtn'),
-  resetQuotaBtn: $('resetQuotaBtn'),
-  keysCountLabel: $('keysCountLabel'),
-  loadModelsBtn: $('loadModelsBtn'),
-  modelsTextarea: $('modelsTextarea'),
-
-  voiceEngineSelect: $('voiceEngineSelect'),
   defaultSpeakerSelect: $('defaultSpeakerSelect'),
-  translationToneSelect: $('translationToneSelect'),
   maxCompressSlider: $('maxCompressSlider'),
   maxCompressVal: $('maxCompressVal'),
   timelineFitToggle: $('timelineFitToggle'),
@@ -2008,9 +1991,10 @@ function updateApiQuotaSummary() {
 
 // ---------- API Keys UI ----------
 function renderApiKeys() {
+  if (!els.apiKeysList) return;
   if (state.apiKeys.length === 0) state.apiKeys = [''];
   const nonEmptyCount = state.apiKeys.filter((k) => k.trim().length > 0).length;
-  els.keysCountLabel.textContent = `${nonEmptyCount || state.apiKeys.length} key(s)`;
+  if (els.keysCountLabel) els.keysCountLabel.textContent = `${nonEmptyCount || state.apiKeys.length} key(s)`;
 
   els.apiKeysList.innerHTML = state.apiKeys
     .map((key, idx) => {
@@ -2099,7 +2083,7 @@ function getActiveApiKeys() {
 }
 
 function getModelList() {
-  return els.modelsTextarea.value
+  return (els.modelsTextarea?.value || '')
     .split('\n')
     .map((m) => m.trim())
     .filter(Boolean);
@@ -6278,59 +6262,25 @@ function bindEvents() {
     }
   });
 
-  // Providers Events
-  els.geminiEnabled.addEventListener('change', (e) => {
+  // Providers Events (guarded when API panel is removed for Pure Zero-Key Free Mode)
+  els.geminiEnabled?.addEventListener('change', (e) => {
     state.settings.geminiEnabled = e.target.checked;
     saveSettings();
   });
 
-  els.apiKeysList.addEventListener('input', async (e) => {
+  els.apiKeysList?.addEventListener('input', async (e) => {
     if (!e.target.classList.contains('api-key-input')) return;
     const idx = Number(e.target.dataset.keyIndex);
     const val = e.target.value;
     state.apiKeys[idx] = val;
     state.keyStatuses[idx] = '';
     const nonEmpty = state.apiKeys.filter((k) => k.trim().length > 0).length;
-    els.keysCountLabel.textContent = `${nonEmpty || state.apiKeys.length} key(s)`;
-
-    // Update this row's quota bar smoothly in place without breaking typing/pasting focus
-    const itemEl = e.target.closest('.api-key-item');
-    if (itemEl) {
-      const pctEl = itemEl.querySelector('.key-quota-pct');
-      const hintEl = itemEl.querySelector('.key-quota-hint');
-      const fillEl = itemEl.querySelector('.key-quota-fill');
-      const quota = val.trim() ? GeminiQuotaTracker.getInfo(val.trim()) : null;
-      if (pctEl && hintEl && fillEl) {
-        pctEl.className = `key-quota-pct ${quota ? quota.level : 'is-empty'}`;
-        fillEl.className = `key-quota-fill ${quota ? quota.level : 'is-empty'}`;
-        if (quota) {
-          pctEl.textContent = state.lang === 'km' ? `នៅសល់ ${quota.pct}%` : `${quota.pct}% left`;
-          fillEl.style.width = `${quota.pct}%`;
-          hintEl.className = `key-quota-hint ${quota.pct === 0 || quota.invalid ? 'is-low' : quota.pct <= 25 ? 'is-warn' : ''}`;
-          hintEl.textContent =
-            quota.exhausted || quota.pct === 0
-              ? state.lang === 'km'
-                ? '❌ អស់ Quota ហើយ! សូមប្តូរ Key ថ្មី'
-                : '❌ Quota 0% · Swap new key'
-              : state.lang === 'km'
-                ? `ប្រើអស់ ${quota.used}/${quota.limit} សំណើថ្ងៃនេះ`
-                : `Used ${quota.used}/${quota.limit} reqs today`;
-        } else {
-          pctEl.textContent = '--%';
-          fillEl.style.width = '0%';
-          hintEl.className = 'key-quota-hint';
-          hintEl.textContent =
-            state.lang === 'km'
-              ? 'បញ្ចូល Key ដើម្បីមើលភាគរយនៅសល់ (%)'
-              : 'Paste key to track remaining quota (%)';
-        }
-      }
-    }
+    if (els.keysCountLabel) els.keysCountLabel.textContent = `${nonEmpty || state.apiKeys.length} key(s)`;
     updateApiQuotaSummary();
     await SecureKeyStore.saveKeys(state.apiKeys);
   });
 
-  els.apiKeysList.addEventListener('click', async (e) => {
+  els.apiKeysList?.addEventListener('click', async (e) => {
     const btn = e.target.closest('button[data-remove-key]');
     if (!btn) return;
     const idx = Number(btn.dataset.removeKey);
@@ -6341,39 +6291,39 @@ function bindEvents() {
     await SecureKeyStore.saveKeys(state.apiKeys);
   });
 
-  els.addKeyBtn.addEventListener('click', async () => {
+  els.addKeyBtn?.addEventListener('click', async () => {
     state.apiKeys.push('');
     renderApiKeys();
     await SecureKeyStore.saveKeys(state.apiKeys);
   });
 
-  els.toggleKeysVisBtn.addEventListener('click', () => {
+  els.toggleKeysVisBtn?.addEventListener('click', () => {
     state.showKeys = !state.showKeys;
-    els.toggleKeysVisBtn.textContent = state.showKeys ? '🙈 Hide' : '👁 Show';
+    if (els.toggleKeysVisBtn) els.toggleKeysVisBtn.textContent = state.showKeys ? '🙈 Hide' : '👁 Show';
     renderApiKeys();
   });
 
-  els.checkKeysBtn.addEventListener('click', handleCheckKeys);
+  els.checkKeysBtn?.addEventListener('click', handleCheckKeys);
   els.resetQuotaBtn?.addEventListener('click', () => {
     GeminiQuotaTracker.resetAllForActiveKeys();
     showToast(state.lang === 'km' ? 'បានកំណត់ភាគរយ Quota ឡើងវិញ 100%!' : 'Key quota tracker reset to 100%!');
   });
-  els.loadModelsBtn.addEventListener('click', handleLoadModels);
+  els.loadModelsBtn?.addEventListener('click', handleLoadModels);
 
-  els.modelsTextarea.addEventListener('change', () => {
+  els.modelsTextarea?.addEventListener('change', () => {
     localStorage.setItem(STORAGE_KEYS.MODELS, els.modelsTextarea.value);
   });
 
   // Pipeline Settings Events
-  els.voiceEngineSelect.addEventListener('change', (e) => {
+  els.voiceEngineSelect?.addEventListener('change', (e) => {
     state.settings.voiceEngine = e.target.value;
     saveSettings();
   });
-  els.defaultSpeakerSelect.addEventListener('change', (e) => {
+  els.defaultSpeakerSelect?.addEventListener('change', (e) => {
     state.settings.defaultSpeaker = e.target.value;
     saveSettings();
   });
-  els.translationToneSelect.addEventListener('change', (e) => {
+  els.translationToneSelect?.addEventListener('change', (e) => {
     state.settings.translationTone = e.target.value;
     saveSettings();
   });
@@ -6493,12 +6443,17 @@ async function init() {
 
   applyLanguage(localStorage.getItem(STORAGE_KEYS.LANG) || 'km');
 
-  els.geminiEnabled.checked = state.settings.geminiEnabled;
-  if (els.kiriApiKeyInput) els.kiriApiKeyInput.value = state.settings.kiriApiKey || '';
-  els.voiceEngineSelect.value = state.settings.voiceEngine;
+  // Pure Zero-API-Key Free Mode (API Key UI panel removed per user request)
+  state.settings.geminiEnabled = false;
+  state.settings.voiceEngine = 'edge';
+  state.apiKeys = [];
+
+  if (els.geminiEnabled) els.geminiEnabled.checked = false;
+  if (els.kiriApiKeyInput) els.kiriApiKeyInput.value = '';
+  if (els.voiceEngineSelect) els.voiceEngineSelect.value = state.settings.voiceEngine;
   updateVoiceCardUI(state.settings.defaultSpeaker);
   updateQualityUI(state.settings.exportQuality);
-  els.translationToneSelect.value = state.settings.translationTone;
+  if (els.translationToneSelect) els.translationToneSelect.value = state.settings.translationTone;
   els.maxCompressSlider.value = Math.round(state.settings.maxCompress * 100);
   els.maxCompressVal.textContent = `${state.settings.maxCompress.toFixed(2)}x`;
   if (els.syncOffsetSlider) els.syncOffsetSlider.value = String(state.settings.syncOffsetMs || 0);
@@ -6520,9 +6475,8 @@ async function init() {
   applySubtitleOverlayStyles();
 
   const savedModels = localStorage.getItem(STORAGE_KEYS.MODELS);
-  if (savedModels) els.modelsTextarea.value = savedModels;
+  if (savedModels && els.modelsTextarea) els.modelsTextarea.value = savedModels;
 
-  state.apiKeys = await SecureKeyStore.loadKeys();
   renderApiKeys();
 
   bindEvents();
