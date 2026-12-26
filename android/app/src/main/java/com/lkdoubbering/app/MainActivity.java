@@ -289,6 +289,9 @@ public class MainActivity extends AppCompatActivity {
         webView = new WebView(this);
         webView.setBackgroundColor(Color.parseColor("#060913"));
         webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        webView.setLongClickable(false);
+        webView.setOnLongClickListener(v -> true);
+        webView.setHapticFeedbackEnabled(false);
         root.addView(webView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
@@ -712,7 +715,7 @@ public class MainActivity extends AppCompatActivity {
                     return name.startsWith("v") ? name : ("v" + name);
                 }
             } catch (Exception ignored) {}
-            return "v0.0.1";
+            return "v0.0.10";
         }
 
         @JavascriptInterface
@@ -727,7 +730,7 @@ public class MainActivity extends AppCompatActivity {
                     return code;
                 }
             } catch (Exception ignored) {}
-            return 5;
+            return 6;
         }
 
         @JavascriptInterface

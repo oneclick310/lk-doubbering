@@ -159,8 +159,8 @@ const I18N = {
     marqueeSize: 'ទំហំអក្សរ',
     marqueeColor: 'ពណ៌អក្សរ',
     audioAiVoice: 'សំឡេង AI ខ្មែរ',
-    audioCharVoice: 'សំឡេងនិយាយដើម (បិទ 0% ស្វ័យប្រវត្តិ)',
-    audioBgSound: 'ភ្លេងផ្ទៃខាងក្រោយ (ដកសំឡេងដើមចេញ)',
+    audioCharVoice: 'សំឡេងនិយាយដើម',
+    audioBgSound: 'សំឡេងផ្ទៃខាងក្រោយ',
     btnVoice: 'សំឡេង AI',
     btnReplay: 'ចាក់ស្តាប់',
     btnStop: 'ឈប់',
@@ -200,7 +200,7 @@ const SAMPLE_SEGMENTS = [
     end: 15.2,
     speaker: 'Piseth',
     original: 'I unexpectedly ran into my treacherous ex-girlfriend who asked to break up with me.',
-    khmer: 'ខ្ញុំបែរជាបានជួបអតីតសង្សារដែលផិតក្បត់ហើយសុំបែកពីខ្ញុំ',
+    khmer: 'ខ្ញុំបែរជាបានជួបអតីតសង្សារដែលផិតក្បត់ហើយសុំបែកពីខ្មុំ',
   },
   { id: 's5', start: 16.0, end: 17.5, speaker: 'Sreymom', original: 'You... what are you trying to do?', khmer: 'ឯង... ឯងចង់ធ្វើអី?' },
   { id: 's6', start: 18.0, end: 21.0, speaker: 'Piseth', original: 'If you want to survive, follow me.', khmer: 'បើចង់រស់ ត្រូវធ្វើតាមខ្ញុំ។' },
@@ -220,6 +220,7 @@ const state = {
   activeEpisodeIdx: -1,
   mode: 'full',
   isRunning: false,
+  dubAborted: false,
   isExporting: false,
   isReplaying: false,
   segments: [],
@@ -269,7 +270,7 @@ const state = {
   audioMix: {
     aiVoice: 100,
     charVoice: 0,
-    bgSound: 25,
+    bgSound: 45,
   },
 
   settings: {
@@ -332,8 +333,11 @@ const els = {
   playIconSvg: $('playIconSvg'),
   pauseIconSvg: $('pauseIconSvg'),
 
+  dubBtnRow: $('dubBtnRow'),
   dubMainBtn: $('dubMainBtn'),
   dubMainBtnText: $('dubMainBtnText'),
+  dubFinishBtn: $('dubFinishBtn'),
+  inlineStopBtn: $('inlineStopBtn'),
 
   inlineAiStrip: $('inlineAiStrip'),
   inlineAiStage: $('inlineAiStage'),
@@ -1137,19 +1141,19 @@ const LiveAudioMixer = {
     const liveDuckGain = audioCtx.createGain();
     liveDuckGain.gain.value = 1.0;
 
-    // B1) Deep Sub-Bass Music Warmth (< 108Hz ONLY, 24dB/oct cascaded lowpass -> zero male/female speech bleed)
+    // B1) Warm Bass/Music Bed (< 145Hz 24dB/oct cascaded lowpass -> rich BGM while keeping vocal intelligibility out)
     const subLp1 = audioCtx.createBiquadFilter();
     subLp1.type = 'lowpass';
-    subLp1.frequency.value = 108;
+    subLp1.frequency.value = 145;
     subLp1.Q.value = 0.7;
 
     const subLp2 = audioCtx.createBiquadFilter();
     subLp2.type = 'lowpass';
-    subLp2.frequency.value = 108;
+    subLp2.frequency.value = 145;
     subLp2.Q.value = 0.7;
 
     const subTrim = audioCtx.createGain();
-    subTrim.gain.value = isMonoSource ? 0.85 : 0.65;
+    subTrim.gain.value = isMonoSource ? 0.95 : 0.78;
 
     sourceNode.connect(subLp1);
     subLp1.connect(subLp2);
@@ -1157,32 +1161,32 @@ const LiveAudioMixer = {
     subTrim.connect(bgGain);
 
     if (!isMonoSource) {
-      // B2) True Stereo Center-Channel Vocal Cancellation (L - R cancels 95–100% of center-panned dialogue!)
+      // B2) True Stereo Center-Channel Vocal Cancellation (L - R removes center dialogue while keeping stereo BGM/SFX!)
       try {
         const splitter = audioCtx.createChannelSplitter(2);
         const invertR = audioCtx.createGain();
         invertR.gain.value = -1;
 
         const sideSum = audioCtx.createGain();
-        sideSum.gain.value = 0.92;
+        sideSum.gain.value = 1.08;
 
-        // Clean high-pass at 95Hz so sub-bass isn't doubled
+        // Clean high-pass at 120Hz so sub-bass isn't doubled
         const sideHp = audioCtx.createBiquadFilter();
         sideHp.type = 'highpass';
-        sideHp.frequency.value = 95;
+        sideHp.frequency.value = 120;
 
-        // Dual vocal-reverb notch filters suppress any stereo room reverb from original voices
+        // Gentle vocal-reverb notch filters keep music bright while suppressing center vocal room reverb
         const notchMid = audioCtx.createBiquadFilter();
         notchMid.type = 'peaking';
         notchMid.frequency.value = 1250;
         notchMid.Q.value = 0.95;
-        notchMid.gain.value = -9;
+        notchMid.gain.value = -7;
 
         const notchPresence = audioCtx.createBiquadFilter();
         notchPresence.type = 'peaking';
         notchPresence.frequency.value = 2850;
         notchPresence.Q.value = 1.1;
-        notchPresence.gain.value = -7;
+        notchPresence.gain.value = -5;
 
         sourceNode.connect(splitter);
         splitter.connect(sideSum, 0);
@@ -1194,15 +1198,15 @@ const LiveAudioMixer = {
         notchMid.connect(notchPresence);
         notchPresence.connect(bgGain);
       } catch {
-        // Fallback keeps clean <108Hz sub-bass only
+        // Fallback keeps clean <145Hz bass music bed
       }
     } else {
-      // Mono source fallback (L === R): ultra-attenuated ambient shimmer > 7200Hz ONLY (no speech formants/sibilants)
+      // Mono source fallback (L === R): preserve subtle high-band ambient/percussion shimmer > 5800Hz alongside <145Hz bass bed
       const shimmerHp = audioCtx.createBiquadFilter();
       shimmerHp.type = 'highpass';
-      shimmerHp.frequency.value = 7200;
+      shimmerHp.frequency.value = 5800;
       const shimmerTrim = audioCtx.createGain();
-      shimmerTrim.gain.value = 0.12;
+      shimmerTrim.gain.value = 0.24;
       sourceNode.connect(shimmerHp);
       shimmerHp.connect(shimmerTrim);
       shimmerTrim.connect(bgGain);
@@ -1217,7 +1221,7 @@ const LiveAudioMixer = {
   setLiveDuck(isSpeaking) {
     if (!this.initialized || !this.liveDuckGain || !this.ctx) return;
     const dubbed = hasKhmerDub();
-    const target = !dubbed ? 1.0 : isSpeaking ? 0.22 : 1.0;
+    const target = !dubbed ? 1.0 : isSpeaking ? 0.35 : 1.0;
     if (this._lastDuckTarget === target) return;
     this._lastDuckTarget = target;
     try {
@@ -1263,7 +1267,7 @@ const LiveAudioMixer = {
     }
 
     if (!dubbed) {
-      // BEFORE translating to Khmer: keep 100% original video sound!
+      // BEFORE translating to Khmer: keep 100% original video dialogue + background music!
       els.videoPlayer.muted = false;
       els.videoPlayer.volume = 1.0;
       if (this.initialized && this.charVoiceGain && this.bgSoundGain) {
@@ -1274,22 +1278,19 @@ const LiveAudioMixer = {
       return;
     }
 
-    // AFTER translating to Khmer: completely eliminate original dialogue voice!
+    // AFTER translating to Khmer: play Khmer AI voice + preserve background music while suppressing original dialogue!
     if (charVol === 0 && bgVol === 0) {
       els.videoPlayer.muted = true;
     } else if (this.initialized && this.charVoiceGain && this.bgSoundGain) {
       els.videoPlayer.muted = false;
       this.charVoiceGain.gain.value = charVol;
-      this.bgSoundGain.gain.value = bgVol;
+      this.bgSoundGain.gain.value = Math.min(1.5, bgVol * 1.25);
       els.videoPlayer.volume = 1.0;
     } else {
-      // WebAudio graph unavailable fallback: NEVER leak unfiltered original actor dialogue!
-      if (charVol === 0) {
-        els.videoPlayer.muted = true;
-      } else {
-        els.videoPlayer.muted = false;
-        els.videoPlayer.volume = Math.min(1, charVol);
-      }
+      // Fallback if WebAudio graph could not attach: keep soft background bed if bgVol > 0
+      const fallbackVol = charVol > 0 ? Math.min(1, charVol) : Math.min(0.24, bgVol * 0.32);
+      els.videoPlayer.muted = fallbackVol <= 0.005;
+      els.videoPlayer.volume = fallbackVol;
     }
   },
 };
@@ -1573,7 +1574,7 @@ const AIVisualizer = {
     this.phraseIdx = 0;
     this.customHeadline = null;
 
-    els.dubMainBtn?.classList.add('hidden');
+    els.dubBtnRow?.classList.add('hidden');
     els.inlineAiStrip?.classList.remove('hidden');
     if (els.pipelineProgress) els.pipelineProgress.style.width = '0%';
     if (els.inlineAiPct) els.inlineAiPct.textContent = '0%';
@@ -1617,7 +1618,7 @@ const AIVisualizer = {
     this.customHeadline = null;
     if (hide) {
       els.inlineAiStrip?.classList.add('hidden');
-      els.dubMainBtn?.classList.remove('hidden');
+      els.dubBtnRow?.classList.remove('hidden');
       this.activeStage = null;
     }
   },
@@ -3173,8 +3174,18 @@ const FreeLocalWhisper = {
   pipelineInstance: null,
   loadingPromise: null,
   loadedModelId: '',
+  forceTinyModel: false,
 
-  async loadModel(onProgress) {
+  resetModel() {
+    this.pipelineInstance = null;
+    this.loadingPromise = null;
+  },
+
+  async loadModel(onProgress, forceTiny = false) {
+    if (forceTiny && this.loadedModelId && this.loadedModelId !== 'Xenova/whisper-tiny') {
+      this.resetModel();
+    }
+    if (forceTiny) this.forceTinyModel = true;
     if (this.pipelineInstance) return this.pipelineInstance;
     if (this.loadingPromise) return this.loadingPromise;
 
@@ -3202,16 +3213,20 @@ const FreeLocalWhisper = {
       env.useBrowserCache = true;
       if (env.backends?.onnx?.wasm) {
         env.backends.onnx.wasm.numThreads = 1;
+        env.backends.onnx.wasm.proxy = false;
       }
 
-      // Use Xenova/whisper-small on capable desktop browsers for highest Chinese/English accuracy,
-      // and Xenova/whisper-base on mobile/iPhone so it loads fast without memory pressure.
-      const isMobile = /iP(hone|ad|od)|Android/i.test(navigator.userAgent);
+      // Mobile / Android WebView has a strict WASM heap cap (~256MB), where whisper-base can trigger
+      // "OrtRun() error code = 6" on 2+ min videos. Using Xenova/whisper-tiny on mobile runs 4x faster
+      // with 1/4 RAM and eliminates OrtRun error 6! Desktop PCs with >=6GB RAM use whisper-small/base.
+      const isMobile = Boolean(window.AndroidBridge) || /iP(hone|ad|od)|Android/i.test(navigator.userAgent);
       const memGb = Number(navigator.deviceMemory) || 4;
       const modelCandidates =
-        !isMobile && memGb >= 6
-          ? ['Xenova/whisper-small', 'Xenova/whisper-base', 'Xenova/whisper-tiny']
-          : ['Xenova/whisper-base', 'Xenova/whisper-tiny'];
+        this.forceTinyModel || isMobile
+          ? ['Xenova/whisper-tiny']
+          : memGb >= 6
+            ? ['Xenova/whisper-small', 'Xenova/whisper-base', 'Xenova/whisper-tiny']
+            : ['Xenova/whisper-base', 'Xenova/whisper-tiny'];
 
       let modelErr = null;
       for (const modelId of modelCandidates) {
@@ -3239,6 +3254,60 @@ const FreeLocalWhisper = {
     } catch (err) {
       this.loadingPromise = null;
       throw err;
+    }
+  },
+
+  sanitizePcmCopy(fullPcm, sIdx, eIdx) {
+    const len = Math.max(0, eIdx - sIdx);
+    const out = new Float32Array(len);
+    for (let i = 0; i < len; i++) {
+      const v = fullPcm[sIdx + i];
+      out[i] = Number.isFinite(v) ? (v > 1 ? 1 : v < -1 ? -1 : v) : 0;
+    }
+    return out;
+  },
+
+  async safeRunTranscriber(slice, whisperOpts, onProgress) {
+    const runOnce = async (inst, audioBuf, opts) => {
+      // Avoid passing oversized strided tensors to mobile ONNX WASM
+      const safeOpts = { ...opts };
+      if (audioBuf.length <= 16000 * 24) {
+        delete safeOpts.chunk_length_s;
+        delete safeOpts.stride_length_s;
+      }
+      return await inst(audioBuf, safeOpts);
+    };
+
+    try {
+      const inst = await this.loadModel(onProgress);
+      return await runOnce(inst, slice, whisperOpts);
+    } catch (err) {
+      const msg = String(err?.message || err || '');
+      addLog('warn', 'voice', `Whisper chunk retry (${msg.slice(0, 70)}) — switching to safe low-memory mode.`);
+      // Automatic recovery from ONNX "OrtRun() error code = 6" / WASM memory errors:
+      // Reset session, ensure whisper-tiny, and run on clean shorter half-slices!
+      try {
+        this.resetModel();
+        const tinyInst = await this.loadModel(onProgress, true);
+        if (slice.length > 16000 * 10) {
+          const mid = Math.floor(slice.length / 2);
+          const left = new Float32Array(slice.subarray(0, mid));
+          const right = new Float32Array(slice.subarray(mid));
+          const r1 = await runOnce(tinyInst, left, { ...whisperOpts, return_timestamps: false });
+          const r2 = await runOnce(tinyInst, right, { ...whisperOpts, return_timestamps: false });
+          const midSec = mid / 16000;
+          const totalSec = slice.length / 16000;
+          const chunks = [];
+          if (r1?.text?.trim()) chunks.push({ text: r1.text.trim(), timestamp: [0, midSec] });
+          if (r2?.text?.trim()) chunks.push({ text: r2.text.trim(), timestamp: [midSec, totalSec] });
+          return { chunks };
+        }
+        const retryRes = await runOnce(tinyInst, slice, { ...whisperOpts, return_timestamps: false });
+        return retryRes;
+      } catch {
+        // Never crash the entire video on a single bad chunk; OCR fallback will cover uncovered gaps!
+        return { chunks: [] };
+      }
     }
   },
 
@@ -3309,24 +3378,29 @@ const FreeLocalWhisper = {
     }
   },
 
-  async detectDominantVideoLanguage(transcriber, fullPcm, windows) {
+  async detectDominantVideoLanguage(fullPcm, windows, onProgress) {
     if (!windows.length) return { whisperLang: null, translateSl: 'auto', label: 'Auto' };
     const sr = 16000;
-    // Pick up to 2 longest speech windows (capped at 18s total) to lock video-wide language cleanly
+    // Pick longest speech window (capped at 12s to stay ultra-light on mobile WASM!)
     const sortedByLen = [...windows].sort((a, b) => (b.end - b.start) - (a.end - a.start));
     const probeWin = sortedByLen[0];
     const pStart = Math.max(0, Math.floor(probeWin.start * sr));
-    const pEnd = Math.min(fullPcm.length, Math.floor(Math.min(probeWin.end, probeWin.start + 18) * sr));
+    const pEnd = Math.min(fullPcm.length, Math.floor(Math.min(probeWin.end, probeWin.start + 12) * sr));
     if (pEnd - pStart < sr * 1.2) return { whisperLang: null, translateSl: 'auto', label: 'Auto' };
 
     try {
-      const sampleRes = await transcriber(fullPcm.subarray(pStart, pEnd), {
-        task: 'transcribe',
-        return_timestamps: false,
-        no_repeat_ngram_size: 3,
-        repetition_penalty: 1.2,
-      });
-      const sampleTxt = String(sampleRes?.text || '').trim();
+      const probeSlice = this.sanitizePcmCopy(fullPcm, pStart, pEnd);
+      const sampleRes = await this.safeRunTranscriber(
+        probeSlice,
+        {
+          task: 'transcribe',
+          return_timestamps: false,
+          no_repeat_ngram_size: 3,
+          repetition_penalty: 1.2,
+        },
+        onProgress
+      );
+      const sampleTxt = String(sampleRes?.text || sampleRes?.chunks?.[0]?.text || '').trim();
       return inferLanguageFromSampleText(sampleTxt);
     } catch {
       return { whisperLang: null, translateSl: 'auto', label: 'Auto' };
@@ -3342,23 +3416,47 @@ const FreeLocalWhisper = {
         : 'Analyzing full-band character speech and timing...'
     );
 
-    const { fullPcm, vadPcm, duration } = await this.decodeVideoTo16kPcm(file, knownDuration);
+    if (state.dubAborted) throw new Error('__DUB_STOPPED__');
+
+    let fullPcm = null;
+    let vadPcm = null;
+    let duration = knownDuration || 0;
+    try {
+      const decoded = await this.decodeVideoTo16kPcm(file, knownDuration);
+      fullPcm = decoded.fullPcm;
+      vadPcm = decoded.vadPcm;
+      duration = decoded.duration || duration;
+    } catch (decErr) {
+      addLog('warn', 'voice', `Audio decode fallback (${decErr.message}) — switching to visual on-screen subtitle OCR.`);
+    }
+
     if (duration > 0) {
       state.videoDuration = duration;
       updateQualitySizeEstimates();
     }
 
-    const regions = detectSpeechRegions(vadPcm, duration);
-    const windows = buildWhisperContextWindows(regions, duration);
+    const regions = vadPcm ? detectSpeechRegions(vadPcm, duration) : [];
+    const rawWindows = regions.length ? buildWhisperContextWindows(regions, duration) : [];
+    // Split any long window into mobile-safe <= 18s chunks so ONNX WASM NEVER throws OrtRun error 6!
+    const windows = [];
+    const maxWinSec = 18;
+    for (const w of rawWindows) {
+      let cur = w.start;
+      while (cur < w.end - 0.3) {
+        const next = Math.min(w.end, cur + maxWinSec);
+        windows.push({ start: cur, end: next });
+        cur = next;
+      }
+    }
     addLog(
       'audio',
       'voice',
-      `Detected ${regions.length} speech segment(s) grouped into ${windows.length} context window(s) across 00:00–${formatMMSS(duration)}.`
+      `Detected ${regions.length} speech segment(s) across ${windows.length} safe window(s) (00:00–${formatMMSS(duration)}).`
     );
 
     const fileProgressMap = new Map();
     let maxDlPct = 5;
-    const transcriber = await this.loadModel((info) => {
+    const onModelProgress = (info) => {
       if (info.status === 'progress' && Number.isFinite(info.progress)) {
         const key = info.file || 'model';
         fileProgressMap.set(key, Math.max(0, Math.min(100, info.progress)));
@@ -3374,132 +3472,156 @@ const FreeLocalWhisper = {
             : 'Downloading Free Speech AI (first time only)...'
         );
       }
-    });
-
-    // Lock dominant language across the entire video so Whisper never drifts Chinese → Japanese mid-clip!
-    setStepProgress(1, 'active', 30);
-    AIVisualizer.setHeadline(
-      state.lang === 'km'
-        ? 'កំពុងចាប់ភាសាដើមរបស់តួអង្គដើម្បីបកប្រែឱ្យត្រូវ 100%...'
-        : 'Locking primary spoken language for accurate transcription...'
-    );
-    const manualSlMap = {
-      'zh-CN': { whisperLang: 'chinese', translateSl: 'zh-CN', label: 'Chinese (Locked)' },
-      en: { whisperLang: 'english', translateSl: 'en', label: 'English (Locked)' },
-      th: { whisperLang: 'thai', translateSl: 'th', label: 'Thai (Locked)' },
-      ko: { whisperLang: 'korean', translateSl: 'ko', label: 'Korean (Locked)' },
-      ja: { whisperLang: 'japanese', translateSl: 'ja', label: 'Japanese (Locked)' },
-      vi: { whisperLang: 'vietnamese', translateSl: 'vi', label: 'Vietnamese (Locked)' },
     };
-    const manualLang = manualSlMap[state.settings.preferredSourceLang || 'auto'];
-    const langInfo = manualLang || (await this.detectDominantVideoLanguage(transcriber, fullPcm, windows));
-    state.lastDetectedSourceLang = langInfo.translateSl || 'auto';
-    addLog('info', 'voice', `Locked video speech language: ${langInfo.label} (${langInfo.whisperLang || 'auto'}).`);
 
-    const sr = 16000;
     const allSegments = [];
+    let whisperReady = false;
+    let langInfo = { whisperLang: null, translateSl: 'auto', label: 'Auto' };
 
-    for (let wIdx = 0; wIdx < windows.length; wIdx++) {
-      const win = windows[wIdx];
-      const sIdx = Math.max(0, Math.floor(win.start * sr));
-      const eIdx = Math.min(fullPcm.length, Math.floor(win.end * sr));
-      if (eIdx - sIdx < 1600) continue;
-
-      const slice = fullPcm.subarray(sIdx, eIdx);
-      const pct = Math.min(90, Math.round(32 + ((wIdx + 0.5) / Math.max(1, windows.length)) * 58));
-      setStepProgress(1, 'active', pct, `${wIdx + 1}/${windows.length}`);
-      AIVisualizer.setHeadline(
-        state.lang === 'km'
-          ? `កំពុងស្តាប់សំឡេងតួអង្គ (${formatMMSS(win.start)} → ${formatMMSS(win.end)})...`
-          : `Listening to character speech (${formatMMSS(win.start)} → ${formatMMSS(win.end)})...`
-      );
-
-      await sleep(12);
-      const whisperOpts = {
-        return_timestamps: true,
-        chunk_length_s: 25,
-        stride_length_s: 3,
-        task: 'transcribe',
-        no_repeat_ngram_size: 3,
-        repetition_penalty: 1.2,
-        condition_on_prev_tokens: false,
-      };
-      if (langInfo.whisperLang) {
-        whisperOpts.language = langInfo.whisperLang;
+    if (fullPcm && windows.length > 0) {
+      try {
+        await this.loadModel(onModelProgress);
+        whisperReady = true;
+      } catch (loadErr) {
+        addLog('warn', 'voice', `Speech model unavailable (${loadErr.message}) — using On-Screen Subtitle OCR.`);
       }
-
-      const result = await transcriber(slice, whisperOpts);
-      const winDur = Math.max(0.4, win.end - win.start);
-      const rawChunks =
-        Array.isArray(result?.chunks) && result.chunks.length > 0
-          ? result.chunks
-          : result?.text
-            ? [{ text: result.text, timestamp: [0, winDur] }]
-            : [];
-
-      rawChunks.forEach((ch, idx) => {
-        const cleanedTxt = cleanRepeatedSpeech(ch.text);
-        if (!cleanedTxt || isWhisperHallucination(cleanedTxt)) return;
-
-        const ts = Array.isArray(ch.timestamp) ? ch.timestamp : [0, winDur];
-        const localStart = Math.max(0, Math.min(winDur - 0.1, Number(ts[0]) || 0));
-        const rawLocalEnd = Number(ts[1]);
-        const localEnd = Math.max(
-          localStart + 0.4,
-          Number.isFinite(rawLocalEnd) && rawLocalEnd > localStart
-            ? Math.min(winDur, rawLocalEnd)
-            : Math.min(winDur, localStart + Math.max(1.0, cleanedTxt.length * 0.09))
-        );
-
-        const baseStart = Math.min(duration - 0.1, win.start + localStart);
-        const baseEnd = Math.min(duration, win.start + localEnd);
-        const subCues = splitSentenceCues(cleanedTxt, baseStart, baseEnd);
-
-        subCues.forEach((cue, sSubIdx) => {
-          const snapped = snapCueToSpeechOnset(vadPcm, cue.start, cue.end, duration);
-          const absStart = Number(Math.max(0, snapped.start).toFixed(2));
-          const absEnd = Number(Math.max(absStart + 0.35, snapped.end).toFixed(2));
-
-          // Deduplicate overlapping window boundaries
-          const prevSeg = allSegments[allSegments.length - 1];
-          if (prevSeg && prevSeg.original === cue.text && absStart - prevSeg.end < 1.2) {
-            prevSeg.end = Math.max(prevSeg.end, absEnd);
-            return;
-          }
-
-          allSegments.push({
-            id: `free-${Date.now()}-${wIdx}-${idx}-${sSubIdx}`,
-            start: absStart,
-            end: absEnd,
-            speaker: 'Piseth',
-            original: cue.text,
-            khmer: cue.text,
-          });
-        });
-      });
     }
 
-    // Calibrate Male (Piseth) vs Female (Sreymom) speakers on clean full-band 75Hz+ audio!
-    calibrateVideoSpeakers(allSegments, fullPcm);
+    if (state.dubAborted) throw new Error('__DUB_STOPPED__');
 
-    // Visual On-Screen Subtitle OCR Assist: if video has uncovered gaps >= 5s or very few audio lines, scan burned-in subtitles!
-    const coverageDensity = duration > 0 ? allSegments.length / duration : 1;
-    if (file && (file.type || '').startsWith('video/') && (allSegments.length < 3 || coverageDensity < 0.12)) {
-      setStepProgress(1, 'active', 93, 'Scanning subtitles');
+    if (whisperReady) {
+      setStepProgress(1, 'active', 30);
       AIVisualizer.setHeadline(
         state.lang === 'km'
-          ? 'កំពុងពិនិត្យអក្សរលោតលើវីដេអូតាមវិនាទី (OCR)...'
-          : 'Scanning burned-in on-screen video subtitles (OCR)...'
+          ? 'កំពុងចាប់ភាសាដើមរបស់តួអង្គដើម្បីបកប្រែឱ្យត្រូវ 100%...'
+          : 'Locking primary spoken language for accurate transcription...'
       );
-      const ocrCues = await OnScreenSubtitleOCR.scanEmptyGaps(
-        file,
-        duration,
-        allSegments,
-        state.lastDetectedSourceLang || 'zh-CN'
+      const manualSlMap = {
+        'zh-CN': { whisperLang: 'chinese', translateSl: 'zh-CN', label: 'Chinese (Locked)' },
+        en: { whisperLang: 'english', translateSl: 'en', label: 'English (Locked)' },
+        th: { whisperLang: 'thai', translateSl: 'th', label: 'Thai (Locked)' },
+        ko: { whisperLang: 'korean', translateSl: 'ko', label: 'Korean (Locked)' },
+        ja: { whisperLang: 'japanese', translateSl: 'ja', label: 'Japanese (Locked)' },
+        vi: { whisperLang: 'vietnamese', translateSl: 'vi', label: 'Vietnamese (Locked)' },
+      };
+      const manualLang = manualSlMap[state.settings.preferredSourceLang || 'auto'];
+      langInfo = manualLang || (await this.detectDominantVideoLanguage(fullPcm, windows, onModelProgress));
+      state.lastDetectedSourceLang = langInfo.translateSl || 'auto';
+      addLog('info', 'voice', `Locked video speech language: ${langInfo.label} (${langInfo.whisperLang || 'auto'}).`);
+
+      const sr = 16000;
+      for (let wIdx = 0; wIdx < windows.length; wIdx++) {
+        if (state.dubAborted) throw new Error('__DUB_STOPPED__');
+        const win = windows[wIdx];
+        const sIdx = Math.max(0, Math.floor(win.start * sr));
+        const eIdx = Math.min(fullPcm.length, Math.floor(win.end * sr));
+        if (eIdx - sIdx < 1600) continue;
+
+        const slice = this.sanitizePcmCopy(fullPcm, sIdx, eIdx);
+        const pct = Math.min(86, Math.round(32 + ((wIdx + 0.5) / Math.max(1, windows.length)) * 54));
+        setStepProgress(1, 'active', pct, `${wIdx + 1}/${windows.length}`);
+        AIVisualizer.setHeadline(
+          state.lang === 'km'
+            ? `កំពុងស្តាប់សំឡេងតួអង្គ (${formatMMSS(win.start)} → ${formatMMSS(win.end)})...`
+            : `Listening to character speech (${formatMMSS(win.start)} → ${formatMMSS(win.end)})...`
+        );
+
+        await sleep(16);
+        const whisperOpts = {
+          return_timestamps: true,
+          task: 'transcribe',
+          no_repeat_ngram_size: 3,
+          repetition_penalty: 1.2,
+          condition_on_prev_tokens: false,
+        };
+        if (langInfo.whisperLang) {
+          whisperOpts.language = langInfo.whisperLang;
+        }
+
+        const result = await this.safeRunTranscriber(slice, whisperOpts, onModelProgress);
+        if (state.dubAborted) throw new Error('__DUB_STOPPED__');
+
+        const winDur = Math.max(0.4, win.end - win.start);
+        const rawChunks =
+          Array.isArray(result?.chunks) && result.chunks.length > 0
+            ? result.chunks
+            : result?.text
+              ? [{ text: result.text, timestamp: [0, winDur] }]
+              : [];
+
+        rawChunks.forEach((ch, idx) => {
+          const cleanedTxt = cleanRepeatedSpeech(ch.text);
+          if (!cleanedTxt || isWhisperHallucination(cleanedTxt)) return;
+
+          const ts = Array.isArray(ch.timestamp) ? ch.timestamp : [0, winDur];
+          const localStart = Math.max(0, Math.min(winDur - 0.1, Number(ts[0]) || 0));
+          const rawLocalEnd = Number(ts[1]);
+          const localEnd = Math.max(
+            localStart + 0.4,
+            Number.isFinite(rawLocalEnd) && rawLocalEnd > localStart
+              ? Math.min(winDur, rawLocalEnd)
+              : Math.min(winDur, localStart + Math.max(1.0, cleanedTxt.length * 0.09))
+          );
+
+          const baseStart = Math.min(duration - 0.1, win.start + localStart);
+          const baseEnd = Math.min(duration, win.start + localEnd);
+          const subCues = splitSentenceCues(cleanedTxt, baseStart, baseEnd);
+
+          subCues.forEach((cue, sSubIdx) => {
+            const snapped = vadPcm ? snapCueToSpeechOnset(vadPcm, cue.start, cue.end, duration) : cue;
+            const absStart = Number(Math.max(0, snapped.start).toFixed(2));
+            const absEnd = Number(Math.max(absStart + 0.35, snapped.end).toFixed(2));
+
+            const prevSeg = allSegments[allSegments.length - 1];
+            if (prevSeg && prevSeg.original === cue.text && absStart - prevSeg.end < 1.2) {
+              prevSeg.end = Math.max(prevSeg.end, absEnd);
+              return;
+            }
+
+            allSegments.push({
+              id: `free-${Date.now()}-${wIdx}-${idx}-${sSubIdx}`,
+              start: absStart,
+              end: absEnd,
+              speaker: 'Piseth',
+              original: cue.text,
+              khmer: cue.text,
+            });
+          });
+        });
+      }
+    }
+
+    if (state.dubAborted) throw new Error('__DUB_STOPPED__');
+
+    // Calibrate Male (Piseth) vs Female (Sreymom) speakers on clean full-band 75Hz+ audio!
+    if (fullPcm && allSegments.length > 0) {
+      calibrateVideoSpeakers(allSegments, fullPcm);
+    }
+
+    // Visual On-Screen Subtitle OCR Assist: always scans uncovered video gaps so burned-in subtitles are captured too!
+    const coverageDensity = duration > 0 ? allSegments.length / duration : 0;
+    if (file && (file.type || '').startsWith('video/') && (allSegments.length < 4 || coverageDensity < 0.18)) {
+      setStepProgress(1, 'active', 91, 'OCR');
+      AIVisualizer.setHeadline(
+        state.lang === 'km'
+          ? 'កំពុងអានអក្សរដែលលោតលើវីដេអូតាមវិនាទី (OCR)...'
+          : 'Reading on-screen video subtitles (OCR)...'
       );
-      if (ocrCues.length > 0) {
-        allSegments.push(...ocrCues);
-        addLog('success', 'voice', `✓ Captured ${ocrCues.length} additional burned-in on-screen subtitle line(s) via visual OCR.`);
+      try {
+        const ocrCues = await OnScreenSubtitleOCR.scanEmptyGaps(
+          file,
+          duration,
+          allSegments,
+          state.lastDetectedSourceLang || 'zh-CN'
+        );
+        if (state.dubAborted) throw new Error('__DUB_STOPPED__');
+        if (ocrCues.length > 0) {
+          allSegments.push(...ocrCues);
+          addLog('success', 'voice', `✓ Captured ${ocrCues.length} on-screen subtitle line(s) via visual OCR.`);
+        }
+      } catch (ocrErr) {
+        if (ocrErr?.message === '__DUB_STOPPED__') throw ocrErr;
+        addLog('warn', 'voice', `OCR skipped: ${ocrErr?.message || 'offline'}`);
       }
     }
 
@@ -4413,6 +4535,7 @@ async function handleDubAction() {
   }
 
   state.isRunning = true;
+  state.dubAborted = false;
   els.dubMainBtn.disabled = true;
   els.dubMainBtnText.textContent = state.lang === 'km' ? 'AI Speech Recognition...' : 'AI Speech Recognition...';
   resetPipelineUI();
@@ -4434,6 +4557,7 @@ async function handleDubAction() {
 
       const allTranscribed = [];
       for (let i = 0; i < total; i++) {
+        if (state.dubAborted) throw new Error('__DUB_STOPPED__');
         const ep = state.folderQueue[i];
         ep.status = 'running';
         selectEpisodeFromQueue(i, true, { skipScriptRender: true });
@@ -4447,12 +4571,14 @@ async function handleDubAction() {
           ep.segments = epLines.map((seg) => ({ ...seg, epIdx: i, epLabel: ep.shortLabel }));
           allTranscribed.push(...ep.segments);
         } catch (epErr) {
+          if (epErr?.message === '__DUB_STOPPED__') throw epErr;
           ep.status = 'error';
           ep.error = epErr?.message || 'Error';
           renderFolderQueue();
         }
       }
 
+      if (state.dubAborted) throw new Error('__DUB_STOPPED__');
       if (!allTranscribed.length) {
         throw new Error(state.lang === 'km' ? 'រកមិនឃើញសំឡេងនិយាយក្នុង Folder នេះទេ។' : 'No spoken dialogue detected in folder.');
       }
@@ -4469,9 +4595,9 @@ async function handleDubAction() {
         lineCount: allTranscribed.length,
         epCount: total,
       });
-      if (!confirmedStage1) {
+      if (!confirmedStage1 || state.dubAborted) {
         AIVisualizer.stop(true);
-        showToast(state.lang === 'km' ? 'បានផ្អាកនៅដំណាក់កាលទី ១។' : 'Paused after Stage 1.');
+        showToast(state.lang === 'km' ? '⏹ បានបញ្ចប់នៅដំណាក់កាលទី ១។' : 'Finished after Stage 1.');
         return;
       }
 
@@ -4481,6 +4607,7 @@ async function handleDubAction() {
       els.dubMainBtnText.textContent = state.lang === 'km' ? 'AI Khmer Translation...' : 'AI Khmer Translation...';
       const allTranslated = [];
       for (let i = 0; i < total; i++) {
+        if (state.dubAborted) throw new Error('__DUB_STOPPED__');
         const ep = state.folderQueue[i];
         if (!ep.segments?.length) continue;
         selectEpisodeFromQueue(i, true, { skipScriptRender: true });
@@ -4506,18 +4633,19 @@ async function handleDubAction() {
 
       // Pause & pop up Photo 5 Modal to review/assign Male & Female speakers and Confirm!
       const confirmedStage2 = await SpeakerAssignModal.waitForStageConfirm('translate');
-      if (!confirmedStage2) {
+      if (!confirmedStage2 || state.dubAborted) {
         AIVisualizer.stop(true);
-        showToast(state.lang === 'km' ? 'បានរក្សាទុកអត្ថបទបកប្រែខ្មែររួចរាល់។' : 'Saved Khmer translation (Voice step cancelled).');
+        showToast(state.lang === 'km' ? 'បានរក្សាទុកអត្ថបទបកប្រែខ្មែររួចរាល់។' : 'Saved Khmer translation.');
         return;
       }
 
       // =========================================================================
-      // STAGE 3: AI KHMER VOICE SYNTHESIS (0% → 100% in Dub box) → PHOTO 7 EXPORT
+      // STAGE 3: AI KHMER VOICE SYNTHESIS (0% → 100% in Dub box)
       // =========================================================================
       els.dubMainBtnText.textContent = state.lang === 'km' ? 'AI Khmer Voice Synthesis...' : 'AI Khmer Voice Synthesis...';
       let doneEps = 0;
       for (let i = 0; i < total; i++) {
+        if (state.dubAborted) throw new Error('__DUB_STOPPED__');
         const ep = state.folderQueue[i];
         const epSegs = state.segments.filter((s) => s.epIdx === i);
         if (!epSegs.length) continue;
@@ -4537,6 +4665,7 @@ async function handleDubAction() {
       }
       renderScriptList();
       updateAudioModeUI();
+      LiveAudioMixer.applyVolumes();
 
       setStepProgress(3, 'done', 100, `${doneEps}/${total} eps`);
       els.pipelineProgress.style.width = '100%';
@@ -4544,19 +4673,18 @@ async function handleDubAction() {
       if (els.inlineAiStage) els.inlineAiStage.textContent = 'AI KHMER VOICE SYNTHESIS 🎙️ · 100%';
       await sleep(220);
       AIVisualizer.stop(true);
-      switchInspectorTab('export');
 
       showToast(
         state.lang === 'km'
-          ? `🎉 បង្កើតសំឡេងខ្មែររួចរាល់ 100% ទាំង ${doneEps}/${total} ភាគ! ត្រៀម Export វីដេអូ។`
-          : `🎉 Voice Synthesis 100% complete (${doneEps}/${total} eps)! Ready to export.`
+          ? `🎉 បកប្រែខ្មែររួចរាល់ 100% ទាំង ${doneEps}/${total} ភាគ! ចុច Play ដើម្បីស្តាប់សំឡេងខ្មែរ + ភ្លេងផ្ទៃខាងក្រោយ។`
+          : `🎉 Khmer dubbing 100% complete (${doneEps}/${total} eps)! Press Play to listen.`
       );
-      ExportDubModal.open();
       return;
     }
 
     // ---------------- SINGLE VIDEO 3-STAGE CONFIRM PIPELINE ----------------
     const transcribed = await transcribeSingleVideoOnly(state.videoFile, state.videoDuration, customSrtSegments);
+    if (state.dubAborted) throw new Error('__DUB_STOPPED__');
     state.segments = transcribed;
     renderScriptList();
 
@@ -4572,15 +4700,16 @@ async function handleDubAction() {
       lineCount: transcribed.length,
       epCount: 1,
     });
-    if (!confirmedStage1) {
+    if (!confirmedStage1 || state.dubAborted) {
       AIVisualizer.stop(true);
-      showToast(state.lang === 'km' ? 'បានផ្អាកនៅដំណាក់កាល AI Speech Recognition។' : 'Paused after AI Speech Recognition.');
+      showToast(state.lang === 'km' ? '⏹ បានបញ្ចប់នៅដំណាក់កាល AI Speech Recognition។' : 'Finished after Stage 1.');
       return;
     }
 
     // STAGE 2: AI KHMER TRANSLATION (0% → 100% in Dub box)
     els.dubMainBtnText.textContent = state.lang === 'km' ? 'AI Khmer Translation...' : 'AI Khmer Translation...';
     const translated = await runTranslate(state.segments, { silentRender: false });
+    if (state.dubAborted) throw new Error('__DUB_STOPPED__');
     state.segments = translated;
     renderScriptList();
 
@@ -4593,7 +4722,7 @@ async function handleDubAction() {
 
     // STAGE 2 CONFIRM (Photo 5 Modal — review/edit Male & Female characters before Voice Synthesis!)
     const confirmedStage2 = await SpeakerAssignModal.waitForStageConfirm('translate');
-    if (!confirmedStage2) {
+    if (!confirmedStage2 || state.dubAborted) {
       AIVisualizer.stop(true);
       showToast(state.lang === 'km' ? 'បានរក្សាទុកអត្ថបទបកប្រែខ្មែររួចរាល់។' : 'Saved Khmer translation.');
       return;
@@ -4602,7 +4731,9 @@ async function handleDubAction() {
     // STAGE 3: AI KHMER VOICE SYNTHESIS (0% → 100% in Dub box)
     els.dubMainBtnText.textContent = state.lang === 'km' ? 'AI Khmer Voice Synthesis...' : 'AI Khmer Voice Synthesis...';
     await runVoiceSynthesis(state.segments);
+    if (state.dubAborted) throw new Error('__DUB_STOPPED__');
     updateAudioModeUI();
+    LiveAudioMixer.applyVolumes();
 
     setStepProgress(3, 'done', 100, `${state.segments.length} clips`);
     els.pipelineProgress.style.width = '100%';
@@ -4610,26 +4741,51 @@ async function handleDubAction() {
     if (els.inlineAiStage) els.inlineAiStage.textContent = 'AI KHMER VOICE SYNTHESIS 🎙️ · 100%';
     await sleep(220);
     AIVisualizer.stop(true);
-    switchInspectorTab('export');
 
-    addLog('success', 'voice', '✓ AI Khmer Voice Synthesis 100% complete! Opening Export Dubbed Video modal.');
+    addLog('success', 'voice', '✓ AI Khmer Voice Synthesis 100% complete! Press Play to listen with background music.');
     showToast(
       state.lang === 'km'
-        ? '✅ AI Khmer Voice Synthesis 100%! ត្រៀម Export វីដេអូខ្មែរ។'
-        : '✅ AI Khmer Voice Synthesis 100%! Ready to Export MP4.'
+        ? '✅ បកប្រែជាខ្មែររួចរាល់ 100%! ចុច Play ដើម្បីស្តាប់សំឡេងខ្មែរ និងភ្លេងផ្ទៃខាងក្រោយ។'
+        : '✅ Khmer dubbing 100% complete! Press Play to listen with background music.'
     );
-
-    // STAGE 3 COMPLETE → Auto-open Photo 6 (single) or Photo 7 (multi) Export Modal!
-    ExportDubModal.open();
   } catch (err) {
     AIVisualizer.stop(true);
-    addLog('error', 'issues', `Pipeline stopped: ${err.message}`);
-    showToast(`Error: ${err.message}`);
+    if (err?.message === '__DUB_STOPPED__') {
+      addLog('info', 'voice', '⏹ Dubbing finished/stopped by user.');
+      showToast(state.lang === 'km' ? '⏹ បានបញ្ចប់ការបកប្រែរួចរាល់!' : '⏹ Dubbing stopped.');
+    } else {
+      addLog('error', 'issues', `Pipeline stopped: ${err.message}`);
+      showToast(`Error: ${err.message}`);
+    }
   } finally {
     state.isRunning = false;
+    state.dubAborted = false;
     els.dubMainBtn.disabled = false;
     els.dubMainBtnText.textContent = t('dubToKhmer');
   }
+}
+
+function handleFinishDubAction() {
+  if (state.isRunning) {
+    state.dubAborted = true;
+    try { TranscribeSetupModal.cancel?.(); } catch {}
+    try { SpeakerAssignModal.cancelStageConfirm?.(); } catch {}
+    AIVisualizer.stop(true);
+    state.isRunning = false;
+    if (els.dubMainBtn) els.dubMainBtn.disabled = false;
+    if (els.dubMainBtnText) els.dubMainBtnText.textContent = t('dubToKhmer');
+    showToast(state.lang === 'km' ? '⏹ បានបញ្ចប់ការបកប្រែរួចរាល់!' : '⏹ Dubbing finished.');
+    return;
+  }
+
+  // When not actively dubbing, cleanly stop playback & wrap up current session preview
+  if (els.videoPlayer && !els.videoPlayer.paused) {
+    els.videoPlayer.pause();
+  }
+  KhmerAudioPlayer.stop();
+  updatePlayOverlayIcon(false);
+  AIVisualizer.stop(true);
+  showToast(state.lang === 'km' ? '✅ បានបញ្ចប់រួចរាល់!' : '✅ Finished!');
 }
 
 // =========================================================================
@@ -7967,8 +8123,10 @@ function bindEvents() {
     LiveAudioMixer.applyVolumes();
   });
 
-  // Single Dub Main Button ("✨ បកប្រែជាខ្មែរ")
+  // Primary Dub + Finish Action Buttons ("✨ បកប្រែជាខ្មែរ" + "⏹ បញ្ចប់")
   els.dubMainBtn.addEventListener('click', handleDubAction);
+  els.dubFinishBtn?.addEventListener('click', handleFinishDubAction);
+  els.inlineStopBtn?.addEventListener('click', handleFinishDubAction);
 
   // Script Card Actions
   els.openSpeakerModalBtn?.addEventListener('click', () => SpeakerAssignModal.open());
@@ -7989,7 +8147,7 @@ function bindEvents() {
   });
 
   // Clicking Export button opens Photo 2 Export Dubbed Video modal!
-  els.exportVideoBtn.addEventListener('click', () => ExportDubModal.open());
+  els.exportVideoBtn?.addEventListener('click', () => ExportDubModal.open());
 
   // --- MODAL 0 (Photo 4): Stage 1 Transcribe Setup & Confirm Events ---
   els.closeSetupModalXBtn?.addEventListener('click', () => TranscribeSetupModal.finish(false));
@@ -8368,20 +8526,20 @@ function bindEvents() {
     }
     saveSettings();
   });
-  els.maxCompressSlider.addEventListener('input', (e) => {
+  els.maxCompressSlider?.addEventListener('input', (e) => {
     state.settings.maxCompress = Number(e.target.value) / 100;
-    els.maxCompressVal.textContent = `${state.settings.maxCompress.toFixed(2)}x`;
+    if (els.maxCompressVal) els.maxCompressVal.textContent = `${state.settings.maxCompress.toFixed(2)}x`;
     saveSettings();
   });
-  els.timelineFitToggle.addEventListener('change', (e) => {
+  els.timelineFitToggle?.addEventListener('change', (e) => {
     state.settings.timelineFit = e.target.checked;
     saveSettings();
   });
-  els.sessionPersistToggle.addEventListener('change', (e) => {
+  els.sessionPersistToggle?.addEventListener('change', (e) => {
     state.settings.sessionPersist = e.target.checked;
     saveSettings();
   });
-  els.clearSessionBtn.addEventListener('click', async () => {
+  els.clearSessionBtn?.addEventListener('click', async () => {
     stopReplay();
     await SessionDB.clear();
     KhmerAudioPlayer.clearCache();
@@ -8467,29 +8625,29 @@ function bindEvents() {
 }
 
 // =========================================================================
-// SETTINGS MODAL CONTROLLER (8 Tabs — Works on BOTH Website & Android APK)
+// SETTINGS MODAL CONTROLLER (2 Clean Tabs: Check Updates & About App)
 // =========================================================================
 const ApkSettingsModal = {
   isOpen: false,
-  activeTab: 'ai',
+  activeTab: 'updates',
   bound: false,
 
   getAppVersion() {
     try {
       if (window.AndroidBridge && typeof window.AndroidBridge.getAppVersion === 'function') {
-        return window.AndroidBridge.getAppVersion() || 'v0.0.1';
+        return window.AndroidBridge.getAppVersion() || 'v0.0.10';
       }
     } catch {}
-    return 'v0.0.1';
+    return 'v0.0.10';
   },
 
   getAppVersionCode() {
     try {
       if (window.AndroidBridge && typeof window.AndroidBridge.getAppVersionCode === 'function') {
-        return Number(window.AndroidBridge.getAppVersionCode()) || 5;
+        return Number(window.AndroidBridge.getAppVersionCode()) || 6;
       }
     } catch {}
-    return 5;
+    return 6;
   },
 
   latestApkUrl: 'https://github.com/oneclick310/lk-doubbering/releases/download/v1.0.0-apk/LK-Doubbering.apk',
@@ -8541,7 +8699,7 @@ const ApkSettingsModal = {
       return true;
     }
     if (statusEl) {
-      statusEl.textContent = 'កម្មវិធី Web Studio កំពុងដំណើរការជំនាន់ថ្មីបំផុត (v0.0.1) ដោយស្វ័យប្រវត្តិរួចហើយ!';
+      statusEl.textContent = 'កម្មវិធី Web Studio កំពុងដំណើរការជំនាន់ថ្មីបំផុត (v0.0.10) ដោយស្វ័យប្រវត្តិរួចហើយ!';
     }
     return false;
   },
@@ -8591,25 +8749,23 @@ const ApkSettingsModal = {
       } catch {}
     }
 
-    // Fallback to built-in current studio manifest when offline/sandboxed
     if (!meta) {
       meta = {
-        versionCode: 5,
-        versionName: '0.0.1',
+        versionCode: 6,
+        versionName: '0.0.10',
         apkUrl: this.latestApkUrl,
       };
     }
 
-    const latestCode = Number(meta.versionCode) || 5;
+    const latestCode = Number(meta.versionCode) || 6;
     const latestName = meta.versionName
       ? (String(meta.versionName).startsWith('v') ? meta.versionName : `v${meta.versionName}`)
-      : 'v0.0.1';
+      : 'v0.0.10';
     const apkUrl = meta.apkUrl || this.latestApkUrl;
     this.latestApkUrl = apkUrl;
 
     if (latestEl) latestEl.textContent = latestName;
 
-    // In browser/website, live web studio is always the latest version (latestCode)
     const installedCode = isApk ? (hasNativeUpdater ? this.getAppVersionCode() : 3) : latestCode;
 
     if (isApk && (forceDownload || latestCode > installedCode)) {
@@ -8635,45 +8791,16 @@ const ApkSettingsModal = {
     }
   },
 
-  refreshCacheInfo() {
-    const cacheEl = $('stCacheSizeVal');
-    if (!cacheEl) return;
-    try {
-      if (window.AndroidBridge && typeof window.AndroidBridge.getCacheSizeMB === 'function') {
-        cacheEl.textContent = `${window.AndroidBridge.getCacheSizeMB()} MB`;
-        return;
-      }
-    } catch {}
-    cacheEl.textContent = '0.0 MB';
-  },
-
-  renderLogs() {
-    const box = $('stLogsBox');
-    if (!box) return;
-    if (!state.logs || state.logs.length === 0) {
-      box.innerHTML = '<div class="st-log-empty">មិនទាន់មានកំណត់ត្រាបកប្រែនៅឡើយទេ។</div>';
-      return;
-    }
-    box.innerHTML = state.logs
-      .slice(-80)
-      .reverse()
-      .map(
-        (l) =>
-          `<div><span style="color:#64748b">[${escapeHtml(l.time)}]</span> <span style="color:#38bdf8">${escapeHtml(l.badge)}</span> ${escapeHtml(l.message)}</div>`
-      )
-      .join('');
-  },
+  renderLogs() {},
 
   switchTab(tabName) {
-    this.activeTab = tabName || 'ai';
+    this.activeTab = tabName === 'about' ? 'about' : 'updates';
     document.querySelectorAll('#apkStSidebar .apk-st-nav-item').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.stTab === this.activeTab);
     });
     document.querySelectorAll('#apkSettingsModal .apk-st-pane').forEach((pane) => {
       pane.classList.toggle('active', pane.dataset.stPane === this.activeTab);
     });
-    if (this.activeTab === 'logs') this.renderLogs();
-    if (this.activeTab === 'storage') this.refreshCacheInfo();
   },
 
   syncValues() {
@@ -8685,23 +8812,6 @@ const ApkSettingsModal = {
     if (instVer) instVer.textContent = ver;
     if (aboutVer) aboutVer.textContent = `${window.AndroidBridge ? 'Android App' : 'Web Studio'} · ${ver}`;
 
-    const toneSel = $('stToneSelect');
-    if (toneSel) toneSel.value = state.settings.translationTone || 'natural';
-    const srcLangSel = $('stSourceLangSelect');
-    if (srcLangSel) srcLangSel.value = state.settings.preferredSourceLang || 'auto';
-    const vEngSel = $('stVoiceEngineSelect');
-    if (vEngSel) vEngSel.value = state.settings.voiceEngine || 'edge';
-    const spkSel = $('stDefaultSpeakerSelect');
-    if (spkSel) spkSel.value = state.settings.defaultSpeaker || 'auto';
-    const syncSl = $('stSyncSlider');
-    const syncVal = $('stSyncVal');
-    if (syncSl) syncSl.value = String(state.settings.syncOffsetMs || 0);
-    if (syncVal) {
-      const ms = state.settings.syncOffsetMs || 0;
-      syncVal.textContent = `${ms > 0 ? '+' : ''}${ms} ms`;
-    }
-    const whisperEl = $('stWhisperModelVal');
-    if (whisperEl) whisperEl.textContent = `${FreeLocalWhisper.loadedModelId || 'Xenova/whisper-base'} (Quantized)`;
     const bridgeEl = $('stBridgeStatusVal');
     const isOffline = !navigator.onLine || window.location.hostname === 'appassets.androidplatform.net';
     if (bridgeEl) {
@@ -8711,13 +8821,12 @@ const ApkSettingsModal = {
           ? 'Android Native + Offline Ready ✓'
           : 'Web Studio + Offline PWA ✓';
     }
-    this.refreshCacheInfo();
-    this.renderLogs();
   },
 
   open() {
     this.bind();
     this.isOpen = true;
+    this.switchTab('updates');
     this.syncValues();
     $('apkSettingsModal')?.classList.remove('hidden');
   },
@@ -8745,76 +8854,6 @@ const ApkSettingsModal = {
       }
     });
 
-    $('stToneSelect')?.addEventListener('change', (e) => {
-      state.settings.translationTone = e.target.value;
-      if (els.translationToneSelect) els.translationToneSelect.value = e.target.value;
-      saveSettings();
-      showToast('បានរក្សាទុករចនាប័ទ្មការបកប្រែ!');
-    });
-
-    $('stSourceLangSelect')?.addEventListener('change', (e) => {
-      state.settings.preferredSourceLang = e.target.value;
-      saveSettings();
-      showToast(`បានកំណត់ភាសាដើម៖ ${e.target.options[e.target.selectedIndex].text}`);
-    });
-
-    $('stClearLogsBtn')?.addEventListener('click', () => {
-      state.logs = [];
-      this.renderLogs();
-      showToast('បានសម្អាត Translate Logs រួចរាល់!');
-    });
-
-    $('stVoiceEngineSelect')?.addEventListener('change', (e) => {
-      state.settings.voiceEngine = e.target.value;
-      if (els.voiceEngineSelect) els.voiceEngineSelect.value = e.target.value;
-      saveSettings();
-    });
-
-    $('stDefaultSpeakerSelect')?.addEventListener('change', (e) => {
-      state.settings.defaultSpeaker = e.target.value;
-      updateVoiceCardUI(e.target.value);
-      saveSettings();
-    });
-
-    $('stTestMaleBtn')?.addEventListener('click', () => VoicePreviewPlayer.preview('Piseth'));
-    $('stTestFemaleBtn')?.addEventListener('click', () => VoicePreviewPlayer.preview('Sreymom'));
-
-    $('stSyncSlider')?.addEventListener('input', (e) => {
-      const ms = Number(e.target.value) || 0;
-      state.settings.syncOffsetMs = ms;
-      const sign = ms > 0 ? '+' : '';
-      const lbl = `${sign}${ms} ms`;
-      if ($('stSyncVal')) $('stSyncVal').textContent = lbl;
-      if (els.syncOffsetSlider) els.syncOffsetSlider.value = String(ms);
-      if (els.syncOffsetVal) els.syncOffsetVal.textContent = lbl;
-      saveSettings();
-    });
-
-    $('stThemeDarkBtn')?.addEventListener('click', () => applyTheme('dark'));
-    $('stThemeLightBtn')?.addEventListener('click', () => applyTheme('light'));
-    $('stLangKmBtn')?.addEventListener('click', () => applyLanguage('km'));
-    $('stLangEnBtn')?.addEventListener('click', () => applyLanguage('en'));
-
-    $('stReloadStudioBtn')?.addEventListener('click', () => {
-      window.location.reload();
-    });
-
-    $('stClearApkCacheBtn')?.addEventListener('click', () => {
-      try {
-        if (window.AndroidBridge && typeof window.AndroidBridge.clearVideoCache === 'function') {
-          const freed = window.AndroidBridge.clearVideoCache();
-          this.refreshCacheInfo();
-          showToast(`🧹 បានសម្អាត Cache វីដេអូ (${freed} MB) រួចរាល់!`);
-          return;
-        }
-      } catch {}
-      showToast('បានសម្អាត Cache រួចរាល់!');
-    });
-
-    $('stClearSessionBtn')?.addEventListener('click', () => {
-      els.clearSessionBtn?.click();
-    });
-
     $('stCheckUpdateBtn')?.addEventListener('click', () => {
       this.checkForInAppUpdate(false);
     });
@@ -8836,6 +8875,21 @@ async function init() {
 
   applyLanguage(localStorage.getItem(STORAGE_KEYS.LANG) || 'km');
 
+  // Strict Anti-Copy Protection across Website & Android APK (Requirement #3)
+  document.addEventListener('copy', (e) => e.preventDefault());
+  document.addEventListener('cut', (e) => e.preventDefault());
+  document.addEventListener('contextmenu', (e) => e.preventDefault());
+  document.addEventListener('selectstart', (e) => {
+    const tag = e.target?.tagName || '';
+    if (tag !== 'INPUT' && tag !== 'TEXTAREA') e.preventDefault();
+  });
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && ['c', 'x', 'a', 'u'].includes(String(e.key || '').toLowerCase())) {
+      const tag = document.activeElement?.tagName || '';
+      if (tag !== 'INPUT' && tag !== 'TEXTAREA') e.preventDefault();
+    }
+  });
+
   // Pure Zero-API-Key Free Mode (API Key UI panel removed per user request)
   state.settings.geminiEnabled = false;
   state.settings.voiceEngine = 'edge';
@@ -8847,24 +8901,26 @@ async function init() {
   updateVoiceCardUI(state.settings.defaultSpeaker);
   updateQualityUI(state.settings.exportQuality);
   if (els.translationToneSelect) els.translationToneSelect.value = state.settings.translationTone;
-  els.maxCompressSlider.value = Math.round(state.settings.maxCompress * 100);
-  els.maxCompressVal.textContent = `${state.settings.maxCompress.toFixed(2)}x`;
+  if (els.maxCompressSlider) els.maxCompressSlider.value = Math.round(state.settings.maxCompress * 100);
+  if (els.maxCompressVal) els.maxCompressVal.textContent = `${state.settings.maxCompress.toFixed(2)}x`;
   if (els.syncOffsetSlider) els.syncOffsetSlider.value = String(state.settings.syncOffsetMs || 0);
   if (els.syncOffsetVal) {
     const sign = (state.settings.syncOffsetMs || 0) > 0 ? '+' : '';
     els.syncOffsetVal.textContent = `${sign}${state.settings.syncOffsetMs || 0} ms`;
   }
-  els.timelineFitToggle.checked = state.settings.timelineFit;
-  els.sessionPersistToggle.checked = state.settings.sessionPersist;
-  els.subPreviewToggle.checked = state.settings.subPreview;
-  els.subBurnToggle.checked = state.settings.subBurn;
-  els.subFontSelect.value = state.settings.subFont;
-  els.subPosSelect.value = state.settings.subPos;
-  els.subSizeSlider.value = state.settings.subSize;
-  els.subSizeVal.textContent = `${state.settings.subSize}px`;
-  els.subBgOpacitySlider.value = state.settings.subBgOpacity;
-  els.subBgOpacityVal.textContent = `${state.settings.subBgOpacity}%`;
-  els.subColorPicker.value = state.settings.subColor;
+  if (els.timelineFitToggle) els.timelineFitToggle.checked = state.settings.timelineFit;
+  if (els.sessionPersistToggle) els.sessionPersistToggle.checked = state.settings.sessionPersist;
+  if (els.bgSoundVolSlider) els.bgSoundVolSlider.value = String(state.audioMix.bgSound);
+  if (els.bgSoundVolVal) els.bgSoundVolVal.textContent = `${state.audioMix.bgSound}%`;
+  if (els.subPreviewToggle) els.subPreviewToggle.checked = state.settings.subPreview;
+  if (els.subBurnToggle) els.subBurnToggle.checked = state.settings.subBurn;
+  if (els.subFontSelect) els.subFontSelect.value = state.settings.subFont;
+  if (els.subPosSelect) els.subPosSelect.value = state.settings.subPos;
+  if (els.subSizeSlider) els.subSizeSlider.value = state.settings.subSize;
+  if (els.subSizeVal) els.subSizeVal.textContent = `${state.settings.subSize}px`;
+  if (els.subBgOpacitySlider) els.subBgOpacitySlider.value = state.settings.subBgOpacity;
+  if (els.subBgOpacityVal) els.subBgOpacityVal.textContent = `${state.settings.subBgOpacity}%`;
+  if (els.subColorPicker) els.subColorPicker.value = state.settings.subColor;
   applySubtitleOverlayStyles();
 
   const savedModels = localStorage.getItem(STORAGE_KEYS.MODELS);

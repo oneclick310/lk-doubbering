@@ -1,6 +1,6 @@
-// LK Doubbering — Full Offline-Capable PWA Service Worker (v0.0.1)
+// LK Doubbering — Full Offline-Capable PWA Service Worker (v0.0.10)
 // Precaches core studio shell so Website & PWA launch and run 100% Offline (No Internet)!
-const CACHE_NAME = 'lk-doubbering-offline-v0.0.1';
+const CACHE_NAME = 'lk-doubbering-offline-v0.0.10';
 const CORE_SHELL = [
   './',
   './index.html',

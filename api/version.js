@@ -5,10 +5,10 @@ export default function handler(req, res) {
   res.statusCode = 200;
   res.end(
     JSON.stringify({
-      versionCode: 5,
-      versionName: '0.0.1',
+      versionCode: 6,
+      versionName: '0.0.10',
       apkUrl: 'https://github.com/oneclick310/lk-doubbering/releases/download/v1.0.0-apk/LK-Doubbering.apk',
-      notes: 'ប្តូរជំនាន់មក v0.0.1 + បង្កើនល្បឿនចាក់វីដេអូ និងសំឡេងបកប្រែខ្មែរឱ្យរលូន 100% និងបង្ហាញប៊ូតុង Setting ទាំងលើ Website និង App។',
+      notes: 'ជួសជុល OrtRun error 6 + បន្ថែមប៊ូតុង បញ្ចប់ + បិទការចម្លងអក្សរ + កែលម្អ Setting & សំឡេងផ្ទៃខាងក្រោយ (v0.0.10)។',
     })
   );
 }
