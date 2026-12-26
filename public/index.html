@@ -565,7 +565,10 @@
           <h2 class="panel-title" data-i18n="scriptPanelTitle">តារាងអក្សររត់ និងពាក្យសន្ទនា</h2>
           <span class="row-count-badge" id="segmentCounter">0 ជួរ</span>
         </div>
-        <button type="button" class="panel-pill-btn" id="addLineBtn" data-i18n="addLine">+ បន្ថែមបន្ទាត់ថ្មី</button>
+        <div class="panel-header-actions">
+          <button type="button" class="panel-pill-btn hidden" id="openSpeakerModalBtn" title="កំណត់សំឡេងតួអង្គដោយដៃ">👥 តួអង្គ</button>
+          <button type="button" class="panel-pill-btn" id="addLineBtn" data-i18n="addLine">+ បន្ថែមបន្ទាត់ថ្មី</button>
+        </div>
       </div>
 
       <!-- Compact Inline AI Progress Strip (only visible while AI is actively processing) -->
@@ -679,6 +682,234 @@ gemini-flash-lite-latest</textarea>
       </details>
     </section>
   </main>
+
+  <!-- ====================================================================== -->
+  <!-- MODAL 1 (Photo 1): កំណត់សំឡេងតួអង្គដោយដៃ (Manual Character Assignment)  -->
+  <!-- Pops up automatically after clicking «បកប្រែជាខ្មែរ» completes!           -->
+  <!-- ====================================================================== -->
+  <div class="studio-modal-backdrop hidden" id="speakerAssignModal" role="dialog" aria-modal="true" aria-labelledby="speakerModalHeading">
+    <div class="studio-modal speaker-modal">
+      <div class="studio-modal-header">
+        <div class="studio-modal-title-group">
+          <span class="modal-hdr-ico">👥</span>
+          <h3 id="speakerModalHeading">កំណត់សំឡេងតួអង្គដោយដៃ</h3>
+          <span class="modal-hint-pill">ចុចលេខ 1-2 ខណៈពេល Play · Space ដើម្បីឈប់/លេង</span>
+        </div>
+        <button type="button" class="modal-done-btn" id="closeSpeakerModalBtn">× រួចរាល់ (បិទ)</button>
+      </div>
+
+      <div class="speaker-modal-grid">
+        <!-- Left Pane: Video + Live Subtitle + Transport & Speed Bar (Photo 1 Left) -->
+        <div class="speaker-modal-left">
+          <div class="speaker-video-box">
+            <video id="speakerModalVideo" playsinline webkit-playsinline preload="auto"></video>
+            <div class="speaker-video-sub-wrap" id="speakerVideoSubWrap">
+              <span class="speaker-video-badge is-male" id="speakerVideoBadge">★ តួឯកប្រុស</span>
+              <div class="speaker-video-sub-text" id="speakerVideoSubText"></div>
+            </div>
+          </div>
+
+          <input type="range" id="speakerModalSeek" class="modal-seek-slider" min="0" max="1000" value="0" aria-label="Seek modal video" />
+
+          <div class="speaker-transport-row">
+            <div class="speaker-transport-left">
+              <button type="button" class="sm-ctrl-btn" id="speakerPrevLineBtn" title="ឃ្លាមុន">⏮</button>
+              <button type="button" class="sm-play-btn" id="speakerPlayBtn">▶ Play</button>
+              <button type="button" class="sm-ctrl-btn" id="speakerNextLineBtn" title="ឃ្លាបន្ទាប់">⏭</button>
+              <span class="sm-time-label" id="speakerTimeLabel">0:00 / 0:00</span>
+            </div>
+
+            <div class="speaker-speed-group" id="speakerSpeedGroup">
+              <span class="sm-speed-ico" aria-hidden="true">⏱</span>
+              <button type="button" class="sm-speed-btn" data-speed="0.75">0.75x</button>
+              <button type="button" class="sm-speed-btn active" data-speed="1">1x</button>
+              <button type="button" class="sm-speed-btn" data-speed="1.25">1.25x</button>
+              <button type="button" class="sm-speed-btn" data-speed="1.5">1.5x</button>
+              <button type="button" class="sm-speed-btn" data-speed="2">2x</button>
+              <button type="button" class="sm-speed-btn" data-speed="2.5">2.5x</button>
+              <button type="button" class="sm-speed-btn" data-speed="3">3x</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Pane: Active Line Box + Quick 1/2 Buttons + Scrollable Line List (Photo 1 Right) -->
+        <div class="speaker-modal-right">
+          <div class="speaker-active-card">
+            <div class="speaker-active-top">
+              <span class="speaker-active-meta" id="speakerActiveMeta">ឃ្លាទី #1 / 0 (0:00 → 0:00)</span>
+              <span class="speaker-current-pill is-male" id="speakerCurrentPill">បច្ចុប្បន្ន: ★ តួឯកប្រុស</span>
+            </div>
+            <div class="speaker-active-text" id="speakerActiveText">—</div>
+          </div>
+
+          <div class="speaker-options-row">
+            <label class="speaker-check-opt">
+              <input type="checkbox" id="applySameSpeakerToggle" />
+              <span>👥 ប្ដូរគ្រប់ឃ្លារបស់តួដដែល (Apply to same speaker)</span>
+            </label>
+            <label class="speaker-check-opt">
+              <input type="checkbox" id="autoNextLineToggle" checked />
+              <span>លោតទៅឃ្លាបន្ទាប់ពេលចុច</span>
+            </label>
+          </div>
+
+          <div class="speaker-quick-grid">
+            <div class="speaker-quick-btn is-male" id="assignMaleBtn" role="button" tabindex="0">
+              <span class="sq-num">1</span>
+              <span class="sq-label">តួឯកប្រុស</span>
+              <button type="button" class="sq-audio-btn" id="modalPreviewMaleBtn" title="ស្តាប់ piseth-km-kh">🔊</button>
+            </div>
+            <div class="speaker-quick-btn is-female" id="assignFemaleBtn" role="button" tabindex="0">
+              <span class="sq-num">2</span>
+              <span class="sq-label">តួឯកស្រី</span>
+              <button type="button" class="sq-audio-btn" id="modalPreviewFemaleBtn" title="ស្តាប់ sreymom-km-kh">🔊</button>
+            </div>
+          </div>
+
+          <div class="speaker-lines-list" id="speakerModalLinesList"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- MODAL 2 (Photo 2): នាំចេញវីដេអូ (Export Dubbed Video)                   -->
+  <!-- Pops up when clicking «នាំចេញ» / «Export MP4»!                           -->
+  <!-- ====================================================================== -->
+  <div class="studio-modal-backdrop hidden" id="exportDubModal" role="dialog" aria-modal="true" aria-labelledby="exportModalHeading">
+    <div class="studio-modal export-modal">
+      <div class="studio-modal-header">
+        <div class="studio-modal-title-group">
+          <span class="modal-hdr-ico">🎞️</span>
+          <h3 id="exportModalHeading">នាំចេញវីដេអូ (Export Dubbed Video)</h3>
+        </div>
+        <button type="button" class="modal-x-btn" id="closeExportModalXBtn" aria-label="Close">×</button>
+      </div>
+
+      <div class="export-modal-body">
+        <!-- Hardware Encoder Strip -->
+        <div class="exp-box-row exp-hw-row">
+          <span class="exp-hw-label">🔲 Hardware Encoder:</span>
+          <span class="exp-hw-badge">Auto GPU (NVENC/QSV/AMF) → CPU</span>
+        </div>
+
+        <!-- Audio Mix Card (Background/SFX + Dub TTS) -->
+        <div class="exp-box-card">
+          <div class="exp-sfx-status">
+            ✓ ប្រើសំឡេង Background/SFX ដែលបានញែក (គ្មានសំឡេងនិយាយដើម)
+          </div>
+
+          <div class="exp-sliders-grid">
+            <div class="exp-slider-col">
+              <div class="exp-slider-top">
+                <span>🔊 Background / SFX:</span>
+                <strong class="exp-pct-cyan" id="expBgSfxVal">25%</strong>
+              </div>
+              <input type="range" id="expBgSfxSlider" class="exp-range cyan" min="0" max="100" value="25" />
+              <div class="exp-slider-ticks">
+                <span>បិទ (0%)</span>
+                <span>តិចៗ (15%)</span>
+                <span>30%</span>
+              </div>
+            </div>
+
+            <div class="exp-slider-col">
+              <div class="exp-slider-top">
+                <span>🔊 សំឡេងបកប្រែ (Dub TTS):</span>
+                <strong class="exp-pct-green" id="expDubTtsVal">100%</strong>
+              </div>
+              <input type="range" id="expDubTtsSlider" class="exp-range green" min="50" max="150" value="100" />
+              <div class="exp-slider-ticks">
+                <span>100%</span>
+                <span>125%</span>
+                <span>150%</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Resolution & Quality Dropdowns -->
+        <div class="exp-two-col">
+          <div class="exp-field">
+            <label for="expModalResSelect">កម្រិតរូបភាព (Resolution)</label>
+            <select id="expModalResSelect">
+              <option value="original">Original (ដូចដើម)</option>
+              <option value="720p">720p HD</option>
+              <option value="1080p" selected>1080p Full HD</option>
+              <option value="2k">2K QHD</option>
+              <option value="4k">4K Ultra HD</option>
+            </select>
+          </div>
+          <div class="exp-field">
+            <label for="expModalQualitySelect">គុណភាព (Quality)</label>
+            <select id="expModalQualitySelect">
+              <option value="high">ខ្ពស់ (High)</option>
+              <option value="balanced" selected>ល្មម (Balanced)</option>
+              <option value="compact">តូច (Compact)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Auto Ducking & Burn Subtitles Toggles -->
+        <div class="exp-two-col">
+          <label class="exp-toggle-box is-cyan">
+            <span>🔊 Auto Ducking (បន្ថយភ្លេងពេលនិយាយ)</span>
+            <input type="checkbox" id="expAutoDuckToggle" checked />
+          </label>
+          <label class="exp-toggle-box">
+            <span id="expBurnSubLabel">⌨️ Burn Subtitles (Hidden)</span>
+            <input type="checkbox" id="expBurnSubToggle" />
+          </label>
+        </div>
+
+        <!-- Save Folder Card -->
+        <div class="exp-box-card">
+          <div class="exp-folder-hdr">
+            <span>📁 ទីតាំងរក្សាទុក (Save Folder):</span>
+            <div class="exp-folder-btns">
+              <button type="button" class="exp-mini-btn" id="expClearFolderBtn">សម្អាត</button>
+              <button type="button" class="exp-mini-btn is-green" id="expPickFolderBtn">រើស Folder</button>
+            </div>
+          </div>
+          <div class="exp-two-col">
+            <input type="text" id="expSavePathInput" class="exp-text-input" value="Downloads / Gallery (Default)" readonly />
+            <input type="text" id="expSubfolderInput" class="exp-text-input" placeholder="បង្កើត Folder ថ្មី (ស្រេចចិត្ត ឧ. Episode 1)" />
+          </div>
+        </div>
+
+        <!-- Recap Auto-Cut Card (Pink/Red Accent per Photo 2) -->
+        <label class="exp-recap-card">
+          <div class="exp-recap-copy">
+            <strong>🎞️ Recap Auto-Cut (កាត់វីដេអូតាមសំឡេងសង្ខេប)</strong>
+            <span>កាត់យកតែឈុតក្នុងតារាង ហើយ Sync ប្រវែងរូបភាពឱ្យស្មើសំឡេង TTS ខ្មែរដោយស្វ័យប្រវត្តិ</span>
+          </div>
+          <input type="checkbox" id="expRecapAutoCutToggle" />
+        </label>
+
+        <!-- Live Modal Export Progress & Result -->
+        <div class="export-progress-wrap hidden" id="expModalProgressWrap">
+          <div class="inline-ai-bar">
+            <div class="inline-ai-fill" id="expModalProgressBar" style="width: 0%"></div>
+          </div>
+          <span class="export-progress-text" id="expModalProgressText">Rendering 0%</span>
+        </div>
+
+        <div class="export-ready-bar hidden" id="expModalReadyBar">
+          <button type="button" id="expModalSaveGalleryBtn" class="export-save-link" data-i18n="saveToGallery">📱 រក្សាទុកចូល Gallery / Photos</button>
+          <a id="expModalDownloadLink" class="export-dl-sublink" download="LK_Doubbering_video.mp4" data-i18n="directDownloadLink">⬇️ ទាញយកឯកសារ MP4 ផ្ទាល់</a>
+          <span class="export-ready-meta" id="expModalReadyMeta"></span>
+        </div>
+      </div>
+
+      <div class="export-modal-footer">
+        <button type="button" class="exp-close-btn" id="closeExportModalBtn">បិទ</button>
+        <button type="button" class="exp-start-btn" id="expModalStartBtn">
+          <span>⬇️</span>
+          <span id="expModalStartLabel">Export MP4</span>
+        </button>
+      </div>
+    </div>
+  </div>
 
   <!-- Persistent DOM Audio Elements (plays loudly on iPhone even in Silent Mode!) -->
   <audio id="voicePreviewAudio" playsinline preload="auto" style="display:none;"></audio>
