@@ -6,6 +6,7 @@ import android.app.Activity;
 import android.content.ClipData;
 import android.content.ContentResolver;
 import android.content.ContentValues;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
@@ -13,6 +14,9 @@ import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.media.MediaScannerConnection;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -31,6 +35,7 @@ import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -48,6 +53,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
+import androidx.webkit.WebViewAssetLoader;
 
 import org.json.JSONObject;
 
@@ -70,10 +76,14 @@ public class MainActivity extends AppCompatActivity {
 
     private static final String APP_URL = "https://lk-doubbering-pv9n.vercel.app/";
     private static final String APP_HOST = "lk-doubbering-pv9n.vercel.app";
+    private static final String OFFLINE_HOST = "appassets.androidplatform.net";
+    private static final String OFFLINE_APP_URL = "https://appassets.androidplatform.net/assets/www/index.html";
     private static final String DEFAULT_APK_UPDATE_URL = "https://github.com/oneclick310/lk-doubbering/releases/download/v1.0.0-apk/LK-Doubbering.apk";
     private static final int REQ_MEDIA_PERMS = 2001;
 
     private WebView webView;
+    private WebViewAssetLoader assetLoader;
+    private volatile boolean loadedOfflineAssets = false;
     private ProgressBar loadingBar;
     private LinearLayout errorOverlay;
     private ValueCallback<Uri[]> pendingFileCallback;
@@ -303,6 +313,10 @@ public class MainActivity extends AppCompatActivity {
 
         setContentView(root);
 
+        assetLoader = new WebViewAssetLoader.Builder()
+                .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
+                .build();
+
         configureWebView();
         requestMediaPermissionsIfNeeded();
 
@@ -326,8 +340,38 @@ public class MainActivity extends AppCompatActivity {
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState);
         } else {
-            webView.loadUrl(APP_URL);
+            loadStudioSmart();
         }
+    }
+
+    private boolean isNetworkAvailable() {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return false;
+            Network active = cm.getActiveNetwork();
+            if (active == null) return false;
+            NetworkCapabilities caps = cm.getNetworkCapabilities(active);
+            return caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private void loadStudioSmart() {
+        if (isNetworkAvailable()) {
+            loadedOfflineAssets = false;
+            webView.getSettings().setCacheMode(WebSettings.LOAD_DEFAULT);
+            webView.loadUrl(APP_URL);
+        } else {
+            loadBundledOfflineStudio();
+        }
+    }
+
+    private void loadBundledOfflineStudio() {
+        loadedOfflineAssets = true;
+        errorOverlay.setVisibility(View.GONE);
+        webView.getSettings().setCacheMode(WebSettings.LOAD_CACHE_ELSE_NETWORK);
+        webView.loadUrl(OFFLINE_APP_URL);
     }
 
     private LinearLayout buildOfflineOverlay() {
@@ -344,24 +388,32 @@ public class MainActivity extends AppCompatActivity {
         title.setGravity(Gravity.CENTER);
 
         TextView msg = new TextView(this);
-        msg.setText("សូមភ្ជាប់អ៊ីនធឺណិត រួចចុចសាកល្បងម្តងទៀត\nPlease connect to the internet and retry.");
+        msg.setText("អ្នកអាចបើកប្រើរបៀប Offline (No Internet) ភ្លាមៗបាន\nOpen Offline Studio immediately or retry online.");
         msg.setTextColor(Color.parseColor("#CBD5E1"));
         msg.setTextSize(14f);
         msg.setGravity(Gravity.CENTER);
         msg.setPadding(0, 24, 0, 40);
 
+        Button offlineBtn = new Button(this);
+        offlineBtn.setText("📡 បើករបៀប Offline (No Internet)");
+        offlineBtn.setAllCaps(false);
+        offlineBtn.setBackgroundColor(Color.parseColor("#10B981"));
+        offlineBtn.setTextColor(Color.WHITE);
+        offlineBtn.setOnClickListener(v -> loadBundledOfflineStudio());
+
         Button retryBtn = new Button(this);
-        retryBtn.setText("សាកល្បងម្តងទៀត (Retry)");
+        retryBtn.setText("សាកល្បង Online ម្តងទៀត (Retry)");
         retryBtn.setAllCaps(false);
         retryBtn.setBackgroundColor(Color.parseColor("#0EA5E9"));
         retryBtn.setTextColor(Color.WHITE);
         retryBtn.setOnClickListener(v -> {
             errorOverlay.setVisibility(View.GONE);
-            webView.loadUrl(APP_URL);
+            loadStudioSmart();
         });
 
         box.addView(title);
         box.addView(msg);
+        box.addView(offlineBtn);
         box.addView(retryBtn);
         return box;
     }
@@ -383,7 +435,7 @@ public class MainActivity extends AppCompatActivity {
         s.setUseWideViewPort(true);
         s.setBuiltInZoomControls(false);
         s.setDisplayZoomControls(false);
-        s.setCacheMode(WebSettings.LOAD_DEFAULT);
+        s.setCacheMode(isNetworkAvailable() ? WebSettings.LOAD_DEFAULT : WebSettings.LOAD_CACHE_ELSE_NETWORK);
 
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true);
@@ -391,6 +443,20 @@ public class MainActivity extends AppCompatActivity {
         webView.addJavascriptInterface(new AndroidFileBridge(), "AndroidBridge");
 
         webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                if (assetLoader != null && request != null && request.getUrl() != null) {
+                    Uri u = request.getUrl();
+                    if (OFFLINE_HOST.equalsIgnoreCase(u.getHost())) {
+                        // Strip query string (?v=...) so bundled local assets always match offline!
+                        Uri cleanUri = u.buildUpon().clearQuery().build();
+                        WebResourceResponse resp = assetLoader.shouldInterceptRequest(cleanUri);
+                        if (resp != null) return resp;
+                    }
+                }
+                return super.shouldInterceptRequest(view, request);
+            }
+
             @Override
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
                 loadingBar.setVisibility(View.VISIBLE);
@@ -406,7 +472,12 @@ public class MainActivity extends AppCompatActivity {
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 if (request != null && request.isForMainFrame()) {
                     loadingBar.setVisibility(View.GONE);
-                    errorOverlay.setVisibility(View.VISIBLE);
+                    // Automatically open bundled Offline Studio seamlessly whenever online URL is unreachable!
+                    if (!loadedOfflineAssets) {
+                        loadBundledOfflineStudio();
+                    } else {
+                        errorOverlay.setVisibility(View.VISIBLE);
+                    }
                 }
             }
 
@@ -417,7 +488,7 @@ public class MainActivity extends AppCompatActivity {
                 String scheme = uri.getScheme();
                 if ("http".equals(scheme) || "https".equals(scheme)) {
                     String host = uri.getHost();
-                    if (host != null && (host.equals(APP_HOST) || host.endsWith(".vercel.app"))) {
+                    if (host != null && (host.equals(APP_HOST) || host.equals(OFFLINE_HOST) || host.endsWith(".vercel.app"))) {
                         return false;
                     }
                     try {
@@ -641,7 +712,7 @@ public class MainActivity extends AppCompatActivity {
                     return name.startsWith("v") ? name : ("v" + name);
                 }
             } catch (Exception ignored) {}
-            return "v1.0.3";
+            return "v0.0.1";
         }
 
         @JavascriptInterface
@@ -656,7 +727,7 @@ public class MainActivity extends AppCompatActivity {
                     return code;
                 }
             } catch (Exception ignored) {}
-            return 4;
+            return 5;
         }
 
         @JavascriptInterface

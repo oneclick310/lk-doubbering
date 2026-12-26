@@ -4184,6 +4184,29 @@ html.is-android-apk .apk-only {
   transition: width 0.2s ease;
 }
 
+.apk-setting-btn {
+  display: inline-flex;
+}
+
+.st-last-ver-note {
+  margin-top: 2px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  color: #34d399;
+  font-size: 12.5px;
+  font-weight: 800;
+  text-align: center;
+  letter-spacing: 0.02em;
+}
+
+#videoPlayer {
+  transform: translateZ(0);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
 
 
 

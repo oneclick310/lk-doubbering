@@ -1218,8 +1218,10 @@ const LiveAudioMixer = {
     if (!this.initialized || !this.liveDuckGain || !this.ctx) return;
     const dubbed = hasKhmerDub();
     const target = !dubbed ? 1.0 : isSpeaking ? 0.22 : 1.0;
+    if (this._lastDuckTarget === target) return;
+    this._lastDuckTarget = target;
     try {
-      this.liveDuckGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.06);
+      this.liveDuckGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.08);
     } catch {}
   },
 
@@ -1301,7 +1303,7 @@ const KhmerAudioPlayer = {
   cachedBlob: null,
   cachedBuffer: null,
   isPlaying: false,
-  syncRafId: null,
+  syncTimerId: null,
   syncTargetVideo: null,
   lastDriftFixMs: 0,
 
@@ -1338,17 +1340,32 @@ const KhmerAudioPlayer = {
   syncTo(videoSec, playbackRate = 1.0, force = false) {
     const el = els.khmerDubAudio;
     if (!el || !this.isPlaying || el.paused) return;
-    const rate = Math.max(0.5, Math.min(3.0, Number(playbackRate) || 1.0));
-    if (Math.abs((el.playbackRate || 1) - rate) > 0.01) {
-      try { el.playbackRate = rate; } catch {}
-    }
+    const baseRate = Math.max(0.5, Math.min(3.0, Number(playbackRate) || 1.0));
     const desired = this.getTargetAudioTime(videoSec);
     if (Number.isFinite(el.duration) && desired >= el.duration - 0.05) return;
-    const drift = Math.abs((el.currentTime || 0) - desired);
+
+    const signedDrift = (el.currentTime || 0) - desired;
+    const absDrift = Math.abs(signedDrift);
     const now = performance.now();
-    if (force || (drift > 0.065 && now - this.lastDriftFixMs > 220)) {
+
+    // Silky-smooth audio sync without choppy hard-seeking:
+    // - Only hard-seek on explicit seek or large drift (> 280ms) with 1200ms cooldown
+    // - For tiny drift (90ms..280ms), gently nudge playbackRate by +/-3% so Khmer speech flows seamlessly!
+    if (force || (absDrift > 0.28 && now - this.lastDriftFixMs > 1200)) {
       this.lastDriftFixMs = now;
-      try { el.currentTime = desired; } catch {}
+      try { el.playbackRate = baseRate; } catch {}
+      if (absDrift > 0.08) {
+        try { el.currentTime = desired; } catch {}
+      }
+      return;
+    }
+
+    let targetRate = baseRate;
+    if (absDrift > 0.09) {
+      targetRate = signedDrift > 0 ? baseRate * 0.97 : baseRate * 1.03;
+    }
+    if (Math.abs((el.playbackRate || 1) - targetRate) > 0.008) {
+      try { el.playbackRate = targetRate; } catch {}
     }
   },
 
@@ -1356,21 +1373,20 @@ const KhmerAudioPlayer = {
     this.stopSyncLoop();
     if (!videoEl) return;
     this.syncTargetVideo = videoEl;
-    const tick = () => {
+    // Gentle 4Hz (250ms) sync check keeps CPU cool and completely eliminates playback stuttering
+    this.syncTimerId = setInterval(() => {
       if (!this.isPlaying || !this.syncTargetVideo || this.syncTargetVideo.paused) {
-        this.syncRafId = null;
+        this.stopSyncLoop();
         return;
       }
       this.syncTo(this.syncTargetVideo.currentTime || 0, this.syncTargetVideo.playbackRate || 1.0, false);
-      this.syncRafId = requestAnimationFrame(tick);
-    };
-    this.syncRafId = requestAnimationFrame(tick);
+    }, 250);
   },
 
   stopSyncLoop() {
-    if (this.syncRafId) {
-      cancelAnimationFrame(this.syncRafId);
-      this.syncRafId = null;
+    if (this.syncTimerId) {
+      clearInterval(this.syncTimerId);
+      this.syncTimerId = null;
     }
     this.syncTargetVideo = null;
   },
@@ -5108,29 +5124,38 @@ function updatePlayOverlayIcon(playing) {
 }
 
 let lastHighlightedRowIdx = -1;
+let lastRenderedSubtitleText = null;
 const LiveScriptTracker = {
-  rafId: null,
+  timerId: null,
   start() {
     this.stop();
-    const step = () => {
-      if (!els.videoPlayer || els.videoPlayer.paused || els.videoPlayer.ended) {
-        this.rafId = null;
+    if (!state.segments || state.segments.length === 0) return;
+    // Smooth 12Hz (~85ms) tracker avoids 60fps layout thrashing while staying crisp for subtitle/row sync
+    this.timerId = setInterval(() => {
+      if (!els.videoPlayer || els.videoPlayer.paused || els.videoPlayer.ended || state.segments.length === 0) {
+        this.stop();
         return;
       }
       updateLiveSubtitleAndHighlight(els.videoPlayer.currentTime || 0);
-      this.rafId = requestAnimationFrame(step);
-    };
-    this.rafId = requestAnimationFrame(step);
+    }, 85);
   },
   stop() {
-    if (this.rafId) {
-      cancelAnimationFrame(this.rafId);
-      this.rafId = null;
+    if (this.timerId) {
+      clearInterval(this.timerId);
+      this.timerId = null;
     }
   },
 };
 
 function updateLiveSubtitleAndHighlight(currentSec) {
+  if (!state.segments || state.segments.length === 0) {
+    if (lastRenderedSubtitleText !== '') {
+      lastRenderedSubtitleText = '';
+      els.subtitleOverlay?.classList.add('hidden');
+    }
+    return;
+  }
+
   let activeSeg = null;
   let activeIdx = -1;
   const hasFolder = state.folderQueue.length > 0 && state.activeEpisodeIdx >= 0;
@@ -5150,12 +5175,14 @@ function updateLiveSubtitleAndHighlight(currentSec) {
 
   if (activeIdx !== lastHighlightedRowIdx) {
     const rows = els.scriptList.querySelectorAll('.script-row');
-    rows.forEach((row, idx) => {
-      row.classList.toggle('speaking', idx === activeIdx);
-    });
+    if (lastHighlightedRowIdx >= 0 && rows[lastHighlightedRowIdx]) {
+      rows[lastHighlightedRowIdx].classList.remove('speaking');
+    }
+    if (activeIdx >= 0 && rows[activeIdx]) {
+      rows[activeIdx].classList.add('speaking');
+    }
 
     // Smoothly auto-scroll & center the actively spoken line inside តារាងអក្សររត់ និងពាក្យសន្ទនា
-    // Uses getBoundingClientRect() (accurate regardless of offsetParent) and never scrolls the outer page!
     if (activeIdx !== -1 && els.scriptPanelBody && rows[activeIdx]) {
       const box = els.scriptPanelBody;
       const isUserTypingInside = box.contains(document.activeElement) && document.activeElement?.tagName === 'TEXTAREA';
@@ -5170,12 +5197,15 @@ function updateLiveSubtitleAndHighlight(currentSec) {
     lastHighlightedRowIdx = activeIdx;
   }
 
-  if (activeSeg && state.settings.subPreview) {
-    els.subtitleOverlay.textContent = activeSeg.khmer;
-    els.subtitleOverlay.classList.remove('hidden');
-    applySubtitleOverlayStyles();
-  } else {
-    els.subtitleOverlay.classList.add('hidden');
+  const nextText = activeSeg && state.settings.subPreview ? (activeSeg.khmer || '') : '';
+  if (nextText !== lastRenderedSubtitleText) {
+    lastRenderedSubtitleText = nextText;
+    if (nextText) {
+      els.subtitleOverlay.textContent = nextText;
+      els.subtitleOverlay.classList.remove('hidden');
+    } else {
+      els.subtitleOverlay.classList.add('hidden');
+    }
   }
 }
 
@@ -7384,8 +7414,14 @@ const VideoFrameKeeper = {
     }
   },
 
+  abortProbe() {
+    this.captureToken++;
+  },
+
   captureFromMainPlayer(force = false) {
     if (!state.videoUrl || !els.videoPlayer) return;
+    // NEVER stall the GPU video decoder with synchronous drawImage/toDataURL while video is actively playing!
+    if (!force && !els.videoPlayer.paused) return;
     const now = performance.now();
     if (!force && now - this.lastCaptureMs < 900) return;
     const dataUrl = this.captureFromVideoEl(els.videoPlayer, !this.lastDataUrl);
@@ -7403,7 +7439,7 @@ const VideoFrameKeeper = {
     probe.playsInline = true;
     probe.setAttribute('playsinline', '');
     probe.setAttribute('webkit-playsinline', '');
-    probe.preload = 'auto';
+    probe.preload = 'metadata';
     probe.src = videoUrl;
 
     try {
@@ -7524,8 +7560,8 @@ function handleVideoFile(file, opts = {}) {
   updateQualitySizeEstimates();
 
   els.videoPlaceholder.classList.add('hidden');
-  // #t=0.05 forces iOS Safari to decode and paint the initial video frame immediately instead of a black box
-  els.videoPlayer.src = `${state.videoUrl}#t=0.05`;
+  // Direct blob URL without #t= fragment avoids Android/Chrome Play re-seek stutter!
+  els.videoPlayer.src = state.videoUrl;
   els.videoPlayer.muted = false;
   els.videoPlayer.volume = 1.0;
   els.videoPlayer.classList.remove('hidden');
@@ -7628,6 +7664,8 @@ function bindEvents() {
 
     const dubbed = hasKhmerDub();
     if (els.videoPlayer.paused) {
+      // Stop any background poster <video> decoder immediately so main playback gets 100% hardware GPU/decoder bandwidth
+      VideoFrameKeeper.abortProbe();
       if (dubbed) {
         KhmerAudioPlayer.unlockSync();
         LiveAudioMixer.ensureLiveGraph();
@@ -7642,8 +7680,7 @@ function bindEvents() {
         playTasks.push(KhmerAudioPlayer.playFrom(startPos, els.videoPlayer, els.videoPlayer.playbackRate || 1.0));
       }
       await Promise.all(playTasks);
-      if (dubbed) {
-        KhmerAudioPlayer.syncTo(els.videoPlayer.currentTime || 0, els.videoPlayer.playbackRate || 1.0, true);
+      if (dubbed && !KhmerAudioPlayer.syncTimerId) {
         KhmerAudioPlayer.startSyncLoop(els.videoPlayer);
       }
       updatePlayOverlayIcon(true);
@@ -7663,7 +7700,7 @@ function bindEvents() {
     const targetSec = (Number(e.target.value) / 1000) * dur;
     els.videoPlayer.currentTime = targetSec;
     if (!els.videoPlayer.paused && hasKhmerDub()) {
-      KhmerAudioPlayer.playFrom(targetSec, els.videoPlayer, els.videoPlayer.playbackRate || 1.0);
+      KhmerAudioPlayer.syncTo(targetSec, els.videoPlayer.playbackRate || 1.0, true);
     }
     if (els.playerCurTime) els.playerCurTime.textContent = formatMMSS(targetSec);
     updateLiveSubtitleAndHighlight(targetSec);
@@ -7682,10 +7719,10 @@ function bindEvents() {
   });
 
   els.videoPlayer.addEventListener('loadeddata', () => {
-    VideoFrameKeeper.captureFromMainPlayer(true);
+    if (els.videoPlayer.paused) VideoFrameKeeper.captureFromMainPlayer(true);
   });
   els.videoPlayer.addEventListener('seeked', () => {
-    VideoFrameKeeper.captureFromMainPlayer(true);
+    if (els.videoPlayer.paused) VideoFrameKeeper.captureFromMainPlayer(true);
     updateLiveSubtitleAndHighlight(els.videoPlayer.currentTime || 0);
   });
   els.videoPlayer.addEventListener('pause', () => {
@@ -7694,6 +7731,7 @@ function bindEvents() {
     updatePlayOverlayIcon(false);
   });
   els.videoPlayer.addEventListener('play', () => {
+    VideoFrameKeeper.abortProbe();
     updatePlayOverlayIcon(true);
     LiveScriptTracker.start();
   });
@@ -7706,13 +7744,9 @@ function bindEvents() {
     if (els.playerSeekSlider && dur > 0) {
       els.playerSeekSlider.value = String(Math.round((cur / dur) * 1000));
     }
-    if (!els.videoPlayer.paused) {
-      if (hasKhmerDub()) {
-        KhmerAudioPlayer.syncTo(cur, els.videoPlayer.playbackRate || 1.0, false);
-      }
-      VideoFrameKeeper.captureFromMainPlayer(false);
+    if (state.segments.length > 0) {
+      updateLiveSubtitleAndHighlight(cur);
     }
-    updateLiveSubtitleAndHighlight(cur);
   });
 
   els.videoPlayer.addEventListener('ended', () => {
@@ -8433,8 +8467,7 @@ function bindEvents() {
 }
 
 // =========================================================================
-// APK-ONLY SETTINGS MODAL CONTROLLER (8 Tabs matching Photo 2)
-// Strictly visible ONLY inside Android APK (window.AndroidBridge)!
+// SETTINGS MODAL CONTROLLER (8 Tabs — Works on BOTH Website & Android APK)
 // =========================================================================
 const ApkSettingsModal = {
   isOpen: false,
@@ -8444,19 +8477,19 @@ const ApkSettingsModal = {
   getAppVersion() {
     try {
       if (window.AndroidBridge && typeof window.AndroidBridge.getAppVersion === 'function') {
-        return window.AndroidBridge.getAppVersion() || 'v1.0.3';
+        return window.AndroidBridge.getAppVersion() || 'v0.0.1';
       }
     } catch {}
-    return 'v1.0.3';
+    return 'v0.0.1';
   },
 
   getAppVersionCode() {
     try {
       if (window.AndroidBridge && typeof window.AndroidBridge.getAppVersionCode === 'function') {
-        return Number(window.AndroidBridge.getAppVersionCode()) || 4;
+        return Number(window.AndroidBridge.getAppVersionCode()) || 5;
       }
     } catch {}
-    return 4;
+    return 5;
   },
 
   latestApkUrl: 'https://github.com/oneclick310/lk-doubbering/releases/download/v1.0.0-apk/LK-Doubbering.apk',
@@ -8470,9 +8503,11 @@ const ApkSettingsModal = {
     const statusEl = $('stUpdateStatusText');
     const checkBtn = $('stCheckUpdateBtn');
     const forceBtn = $('stForceUpdateBtn');
+    const lastVerNote = $('stLastVersionNote');
 
     const pct = Math.max(0, Math.min(100, Number(info.percent) || 0));
     if (wrap) wrap.classList.remove('hidden');
+    if (lastVerNote) lastVerNote.classList.add('hidden');
     if (pctEl) pctEl.textContent = `${pct}%`;
     if (fill) fill.style.width = `${pct}%`;
     if (statusEl && info.message) statusEl.textContent = info.message;
@@ -8506,7 +8541,7 @@ const ApkSettingsModal = {
       return true;
     }
     if (statusEl) {
-      statusEl.textContent = 'ជំនាន់ APK ចាស់នេះមិនទាន់មានប្រព័ន្ធ In-App Updater ទេ។ សូមដំឡើង v1.0.3 ម្ដងសិន ដើម្បីឱ្យលើកក្រោយ Update ផ្ទាល់ក្នុង App តែម្តង!';
+      statusEl.textContent = 'កម្មវិធី Web Studio កំពុងដំណើរការជំនាន់ថ្មីបំផុត (v0.0.1) ដោយស្វ័យប្រវត្តិរួចហើយ!';
     }
     return false;
   },
@@ -8517,47 +8552,86 @@ const ApkSettingsModal = {
     const checkBtn = $('stCheckUpdateBtn');
     const forceBtn = $('stForceUpdateBtn');
     const wrap = $('stUpdateProgressWrap');
+    const lastVerNote = $('stLastVersionNote');
 
     if (checkBtn) checkBtn.disabled = true;
     if (forceBtn) forceBtn.disabled = true;
+    if (lastVerNote) lastVerNote.classList.add('hidden');
     if (statusEl) statusEl.textContent = 'កំពុងពិនិត្យជំនាន់ថ្មីក្នុងកម្មវិធី...';
 
-    try {
-      const resp = await fetch(`./apk-version.json?t=${Date.now()}`, { cache: 'no-store' });
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      const meta = await resp.json();
+    const isApk = Boolean(window.AndroidBridge);
+    const hasNativeUpdater = Boolean(window.AndroidBridge && typeof window.AndroidBridge.startInAppApkUpdate === 'function');
+    const installedVerName = this.getAppVersion();
+    const isOfflineNow = !navigator.onLine || window.location.hostname === 'appassets.androidplatform.net';
 
-      const latestCode = Number(meta.versionCode) || 4;
-      const latestName = meta.versionName ? (String(meta.versionName).startsWith('v') ? meta.versionName : `v${meta.versionName}`) : 'v1.0.3';
-      const apkUrl = meta.apkUrl || this.latestApkUrl;
-      this.latestApkUrl = apkUrl;
-
-      if (latestEl) latestEl.textContent = latestName;
-
-      const hasNativeUpdater = Boolean(window.AndroidBridge && typeof window.AndroidBridge.startInAppApkUpdate === 'function');
-      const installedCode = hasNativeUpdater ? this.getAppVersionCode() : 3;
-
-      if (forceDownload || latestCode > installedCode) {
-        if (statusEl) {
-          statusEl.textContent = `រកឃើញជំនាន់ថ្មី ${latestName}! កំពុងទាញយក និងដំឡើងផ្ទាល់ក្នុងកម្មវិធី...`;
-        }
-        this.startNativeApkInstall(apkUrl);
-      } else {
-        if (wrap) wrap.classList.add('hidden');
-        if (statusEl) {
-          statusEl.textContent = `✅ កម្មវិធីរបស់អ្នកជាជំនាន់ថ្មីបំផុតរួចហើយ (${latestName})! ${meta.notes || ''}`;
-        }
-        if (forceBtn) forceBtn.classList.remove('hidden');
-        if (checkBtn) checkBtn.disabled = false;
-        if (forceBtn) forceBtn.disabled = false;
-        showToast(`✅ LK Doubbering ${latestName} គឺជាជំនាន់ថ្មីបំផុត!`);
-      }
-    } catch (err) {
+    if (isOfflineNow && !forceDownload) {
+      if (wrap) wrap.classList.add('hidden');
+      if (latestEl) latestEl.textContent = installedVerName;
       if (statusEl) {
-        statusEl.textContent = `មិនអាចពិនិត្យជំនាន់ថ្មីបានទេ (${err.message || 'គ្មានអ៊ីនធឺណិត'})។ សូមព្យាយាមម្តងទៀត។`;
+        statusEl.textContent = `📡 កំពុងដំណើរការរបៀប Offline (No Internet) · ជំនាន់បច្ចុប្បន្ន ${installedVerName}`;
+      }
+      if (lastVerNote) {
+        lastVerNote.textContent = `✓ Last Version (${installedVerName})`;
+        lastVerNote.classList.remove('hidden');
       }
       if (checkBtn) checkBtn.disabled = false;
       if (forceBtn) forceBtn.disabled = false;
+      return;
+    }
+
+    let meta = null;
+    const endpoints = [`./api/version?t=${Date.now()}`, `./apk-version.json?t=${Date.now()}`];
+    for (const ep of endpoints) {
+      try {
+        const resp = await fetch(ep, { cache: 'no-store' });
+        if (resp.ok) {
+          meta = await resp.json();
+          break;
+        }
+      } catch {}
+    }
+
+    // Fallback to built-in current studio manifest when offline/sandboxed
+    if (!meta) {
+      meta = {
+        versionCode: 5,
+        versionName: '0.0.1',
+        apkUrl: this.latestApkUrl,
+      };
+    }
+
+    const latestCode = Number(meta.versionCode) || 5;
+    const latestName = meta.versionName
+      ? (String(meta.versionName).startsWith('v') ? meta.versionName : `v${meta.versionName}`)
+      : 'v0.0.1';
+    const apkUrl = meta.apkUrl || this.latestApkUrl;
+    this.latestApkUrl = apkUrl;
+
+    if (latestEl) latestEl.textContent = latestName;
+
+    // In browser/website, live web studio is always the latest version (latestCode)
+    const installedCode = isApk ? (hasNativeUpdater ? this.getAppVersionCode() : 3) : latestCode;
+
+    if (isApk && (forceDownload || latestCode > installedCode)) {
+      if (statusEl) {
+        statusEl.textContent = `រកឃើញជំនាន់ថ្មី ${latestName}! កំពុងទាញយក និងដំឡើងផ្ទាល់ក្នុងកម្មវិធី...`;
+      }
+      this.startNativeApkInstall(apkUrl);
+    } else {
+      if (wrap) wrap.classList.add('hidden');
+      if (statusEl) {
+        statusEl.textContent = `✅ កម្មវិធីរបស់អ្នកជាជំនាន់ចុងក្រោយបំផុតរួចហើយ (${latestName})!`;
+      }
+      if (lastVerNote) {
+        lastVerNote.textContent = `✓ Last Version (${latestName})`;
+        lastVerNote.classList.remove('hidden');
+      }
+      if (forceBtn) {
+        forceBtn.classList.toggle('hidden', !hasNativeUpdater);
+      }
+      if (checkBtn) checkBtn.disabled = false;
+      if (forceBtn) forceBtn.disabled = false;
+      showToast(`✅ Last Version (${latestName})`);
     }
   },
 
@@ -8609,7 +8683,7 @@ const ApkSettingsModal = {
     const aboutVer = $('stAboutVerVal');
     if (verTag) verTag.textContent = ver;
     if (instVer) instVer.textContent = ver;
-    if (aboutVer) aboutVer.textContent = `Android App · ${ver}`;
+    if (aboutVer) aboutVer.textContent = `${window.AndroidBridge ? 'Android App' : 'Web Studio'} · ${ver}`;
 
     const toneSel = $('stToneSelect');
     if (toneSel) toneSel.value = state.settings.translationTone || 'natural';
@@ -8629,7 +8703,14 @@ const ApkSettingsModal = {
     const whisperEl = $('stWhisperModelVal');
     if (whisperEl) whisperEl.textContent = `${FreeLocalWhisper.loadedModelId || 'Xenova/whisper-base'} (Quantized)`;
     const bridgeEl = $('stBridgeStatusVal');
-    if (bridgeEl) bridgeEl.textContent = window.AndroidBridge ? 'Android Native Connected ✓' : 'Browser Preview';
+    const isOffline = !navigator.onLine || window.location.hostname === 'appassets.androidplatform.net';
+    if (bridgeEl) {
+      bridgeEl.textContent = isOffline
+        ? 'Offline Mode Ready ✓ (No Internet)'
+        : window.AndroidBridge
+          ? 'Android Native + Offline Ready ✓'
+          : 'Web Studio + Offline PWA ✓';
+    }
     this.refreshCacheInfo();
     this.renderLogs();
   },
@@ -8809,12 +8890,24 @@ async function init() {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
 
-  // Show ⚙️ Setting button ONLY when running inside Android APK (per user request: update តែលើ apk ទេ)
-  const isAndroidApk = Boolean(window.AndroidBridge);
-  if (isAndroidApk) {
+  // Enable ⚙️ Setting button on BOTH Website & Android APK!
+  if (window.AndroidBridge) {
     document.documentElement.classList.add('is-android-apk');
-    $('apkSettingsBtn')?.addEventListener('click', () => ApkSettingsModal.open());
   }
+  $('apkSettingsBtn')?.addEventListener('click', () => ApkSettingsModal.open());
+
+  // Offline (No Internet) status awareness for both Website PWA and Android APK
+  if (!navigator.onLine || window.location.hostname === 'appassets.androidplatform.net') {
+    showToast('📡 របៀប Offline (No Internet) — អាចចាក់វីដេអូ កែសម្រួល និង Export បានដោយគ្មានអ៊ីនធឺណិត!');
+  }
+  window.addEventListener('offline', () => {
+    showToast('📡 បានប្តូរទៅរបៀប Offline (No Internet) — កម្មវិធីនៅតែដំណើរការធម្មតា!');
+    if (ApkSettingsModal.isOpen) ApkSettingsModal.syncValues();
+  });
+  window.addEventListener('online', () => {
+    showToast('🌐 បានភ្ជាប់អ៊ីនធឺណិតឡើងវិញ!');
+    if (ApkSettingsModal.isOpen) ApkSettingsModal.syncValues();
+  });
 
   // Always start fresh on page load/refresh so old dialogue lines never remain stuck.
   // Saved Gemini/Kiri API keys, voice choice, theme, language, and export quality stay preserved in localStorage.
