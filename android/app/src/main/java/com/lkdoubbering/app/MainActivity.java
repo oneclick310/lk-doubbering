@@ -1,11 +1,14 @@
 package com.lkdoubbering.app;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.ClipData;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.media.MediaScannerConnection;
@@ -14,6 +17,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
+import android.provider.OpenableColumns;
 import android.util.Base64;
 import android.view.Gravity;
 import android.view.View;
@@ -39,26 +43,34 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class MainActivity extends AppCompatActivity {
 
     private static final String APP_URL = "https://lk-doubbering-pv9n.vercel.app/";
     private static final String APP_HOST = "lk-doubbering-pv9n.vercel.app";
+    private static final int REQ_MEDIA_PERMS = 2001;
 
     private WebView webView;
     private ProgressBar loadingBar;
     private LinearLayout errorOverlay;
     private ValueCallback<Uri[]> pendingFileCallback;
     private long lastBackPressMs = 0L;
+    private final ExecutorService ioExecutor = Executors.newSingleThreadExecutor();
+    private Bitmap transparentPoster;
 
     private static class SaveSession {
         final String fileName;
@@ -90,34 +102,159 @@ public class MainActivity extends AppCompatActivity {
                 }
 
                 Intent data = result.getData();
-                List<Uri> uris = new ArrayList<>();
+                List<Uri> pickedUris = new ArrayList<>();
                 ClipData clipData = data.getClipData();
                 if (clipData != null && clipData.getItemCount() > 0) {
                     for (int i = 0; i < clipData.getItemCount(); i++) {
                         Uri u = clipData.getItemAt(i).getUri();
-                        if (u != null) uris.add(u);
+                        if (u != null) pickedUris.add(u);
                     }
                 } else if (data.getData() != null) {
-                    uris.add(data.getData());
+                    pickedUris.add(data.getData());
                 }
 
-                if (uris.isEmpty()) {
+                if (pickedUris.isEmpty()) {
                     callback.onReceiveValue(null);
-                } else {
-                    callback.onReceiveValue(uris.toArray(new Uri[0]));
+                    return;
                 }
+
+                // Copy picked content:// URIs into a direct seekable local cache file so older Android
+                // OEM WebViews (Xiaomi/MIUI, Oppo, Vivo, Android 7-11) NEVER get stuck at 00:00!
+                ioExecutor.execute(() -> {
+                    List<Uri> resolved = copyPickedUrisToLocalCache(pickedUris);
+                    runOnUiThread(() -> {
+                        if (resolved.isEmpty()) {
+                            callback.onReceiveValue(pickedUris.toArray(new Uri[0]));
+                        } else {
+                            callback.onReceiveValue(resolved.toArray(new Uri[0]));
+                        }
+                    });
+                });
             });
+
+    private List<Uri> copyPickedUrisToLocalCache(List<Uri> sourceUris) {
+        List<Uri> out = new ArrayList<>();
+        File cacheDir = new File(getCacheDir(), "lk_picked");
+        if (cacheDir.exists()) {
+            File[] oldFiles = cacheDir.listFiles();
+            if (oldFiles != null) {
+                for (File f : oldFiles) {
+                    try { f.delete(); } catch (Exception ignored) {}
+                }
+            }
+        } else {
+            cacheDir.mkdirs();
+        }
+
+        ContentResolver resolver = getContentResolver();
+        int idx = 0;
+        for (Uri srcUri : sourceUris) {
+            idx++;
+            if (srcUri == null) continue;
+            if ("file".equalsIgnoreCase(srcUri.getScheme())) {
+                out.add(srcUri);
+                continue;
+            }
+            try {
+                String displayName = queryDisplayName(resolver, srcUri);
+                if (displayName == null || displayName.trim().isEmpty()) {
+                    String mime = resolver.getType(srcUri);
+                    String ext = ".mp4";
+                    if (mime != null && mime.startsWith("image/")) ext = ".png";
+                    else if (mime != null && mime.contains("subrip")) ext = ".srt";
+                    displayName = "video_" + idx + ext;
+                }
+                displayName = displayName.replaceAll("[\\\\/:*?\"<>|]", "_");
+
+                File dst = new File(cacheDir, displayName);
+                if (dst.exists()) {
+                    dst = new File(cacheDir, idx + "_" + displayName);
+                }
+
+                try (InputStream in = resolver.openInputStream(srcUri);
+                     OutputStream os = new FileOutputStream(dst)) {
+                    if (in == null) {
+                        out.add(srcUri);
+                        continue;
+                    }
+                    byte[] buf = new byte[64 * 1024];
+                    int len;
+                    while ((len = in.read(buf)) != -1) {
+                        os.write(buf, 0, len);
+                    }
+                    os.flush();
+                }
+
+                if (dst.length() > 0) {
+                    out.add(Uri.fromFile(dst));
+                } else {
+                    out.add(srcUri);
+                }
+            } catch (Exception e) {
+                out.add(srcUri);
+            }
+        }
+        return out;
+    }
+
+    private String queryDisplayName(ContentResolver resolver, Uri uri) {
+        Cursor cursor = null;
+        try {
+            cursor = resolver.query(uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null);
+            if (cursor != null && cursor.moveToFirst()) {
+                int col = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                if (col >= 0) return cursor.getString(col);
+            }
+        } catch (Exception ignored) {
+        } finally {
+            if (cursor != null) {
+                try { cursor.close(); } catch (Exception ignored) {}
+            }
+        }
+        return null;
+    }
+
+    private void requestMediaPermissionsIfNeeded() {
+        List<String> needed = new ArrayList<>();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_VIDEO)
+                    != PackageManager.PERMISSION_GRANTED) {
+                needed.add(Manifest.permission.READ_MEDIA_VIDEO);
+            }
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_IMAGES)
+                    != PackageManager.PERMISSION_GRANTED) {
+                needed.add(Manifest.permission.READ_MEDIA_IMAGES);
+            }
+        } else {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE)
+                    != PackageManager.PERMISSION_GRANTED) {
+                needed.add(Manifest.permission.READ_EXTERNAL_STORAGE);
+            }
+            if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P
+                    && ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                    != PackageManager.PERMISSION_GRANTED) {
+                needed.add(Manifest.permission.WRITE_EXTERNAL_STORAGE);
+            }
+        }
+        if (!needed.isEmpty()) {
+            ActivityCompat.requestPermissions(this, needed.toArray(new String[0]), REQ_MEDIA_PERMS);
+        }
+    }
 
     @SuppressLint({"SetJavaScriptEnabled", "JavascriptInterface"})
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        transparentPoster = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
+        transparentPoster.eraseColor(Color.TRANSPARENT);
+
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.parseColor("#060913"));
 
         webView = new WebView(this);
         webView.setBackgroundColor(Color.parseColor("#060913"));
+        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         root.addView(webView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
@@ -143,6 +280,7 @@ public class MainActivity extends AppCompatActivity {
         setContentView(root);
 
         configureWebView();
+        requestMediaPermissionsIfNeeded();
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
@@ -205,6 +343,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @SuppressLint({"SetJavaScriptEnabled", "JavascriptInterface"})
+    @SuppressWarnings("deprecation")
     private void configureWebView() {
         WebSettings s = webView.getSettings();
         s.setJavaScriptEnabled(true);
@@ -212,6 +351,8 @@ public class MainActivity extends AppCompatActivity {
         s.setDatabaseEnabled(true);
         s.setAllowFileAccess(true);
         s.setAllowContentAccess(true);
+        s.setAllowFileAccessFromFileURLs(true);
+        s.setAllowUniversalAccessFromFileURLs(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
         s.setLoadWithOverviewMode(true);
@@ -268,6 +409,12 @@ public class MainActivity extends AppCompatActivity {
 
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
+            public Bitmap getDefaultVideoPoster() {
+                // Eliminates Android WebView's giant white/grey oval Play button placeholder on <video>!
+                return transparentPoster;
+            }
+
+            @Override
             public void onProgressChanged(WebView view, int newProgress) {
                 loadingBar.setProgress(newProgress);
                 if (newProgress >= 100) {
@@ -295,6 +442,7 @@ public class MainActivity extends AppCompatActivity {
 
                 Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
                 intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
 
                 String[] acceptTypes = fileChooserParams != null ? fileChooserParams.getAcceptTypes() : null;
                 String primaryMime = "*/*";
@@ -470,6 +618,7 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        ioExecutor.shutdownNow();
         for (String id : new ArrayList<>(saveSessions.keySet())) {
             SaveSession s = saveSessions.remove(id);
             if (s != null) {

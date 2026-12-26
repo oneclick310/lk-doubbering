@@ -7304,7 +7304,7 @@ const VideoFrameKeeper = {
       els.videoFramePoster.classList.add('hidden');
     }
     if (els.videoPlayer) {
-      els.videoPlayer.removeAttribute('poster');
+      els.videoPlayer.poster = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
     }
   },
 
