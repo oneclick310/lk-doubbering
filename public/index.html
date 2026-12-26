@@ -109,7 +109,8 @@
           <p class="placeholder-sub" data-i18n="videoBoxSub">MP4, MOV, WebM</p>
         </div>
 
-        <video id="videoPlayer" class="hidden" playsinline webkit-playsinline preload="metadata"></video>
+        <img id="videoFramePoster" class="video-frame-poster hidden" alt="Video preview frame" draggable="false" />
+        <video id="videoPlayer" class="hidden" playsinline webkit-playsinline preload="auto"></video>
 
         <!-- Live Studio Overlays inside Video Frame -->
         <div class="video-blur-overlay hidden" id="videoBlurOverlay" aria-hidden="true"></div>

@@ -315,6 +315,7 @@ const els = {
 
   videoStage: $('videoStage'),
   videoPlaceholder: $('videoPlaceholder'),
+  videoFramePoster: $('videoFramePoster'),
   videoPlayer: $('videoPlayer'),
   videoBlurOverlay: $('videoBlurOverlay'),
   videoLogoOverlay: $('videoLogoOverlay'),
@@ -3853,17 +3854,21 @@ const SpeakerAssignModal = {
 
   loadVideoForSegment(seg) {
     if (!els.speakerModalVideo) return;
+    if (VideoFrameKeeper.lastDataUrl) {
+      els.speakerModalVideo.poster = VideoFrameKeeper.lastDataUrl;
+    }
     if (seg && Number.isInteger(seg.epIdx) && state.folderQueue[seg.epIdx]) {
       if (this.loadedEpIdx !== seg.epIdx) {
         if (this.modalVideoUrl) URL.revokeObjectURL(this.modalVideoUrl);
         this.modalVideoUrl = URL.createObjectURL(state.folderQueue[seg.epIdx].file);
-        els.speakerModalVideo.src = this.modalVideoUrl;
+        els.speakerModalVideo.src = `${this.modalVideoUrl}#t=0.05`;
         els.speakerModalVideo.load();
         this.loadedEpIdx = seg.epIdx;
       }
     } else if (state.videoUrl) {
-      if (els.speakerModalVideo.src !== state.videoUrl) {
-        els.speakerModalVideo.src = state.videoUrl;
+      const targetSrc = `${state.videoUrl}#t=0.05`;
+      if (els.speakerModalVideo.getAttribute('src') !== targetSrc) {
+        els.speakerModalVideo.src = targetSrc;
         els.speakerModalVideo.load();
       }
       this.loadedEpIdx = -1;
@@ -3880,6 +3885,7 @@ const SpeakerAssignModal = {
     }
     els.speakerAssignModal?.classList.add('hidden');
     document.body.style.overflow = '';
+    VideoFrameKeeper.restoreVisibleFrame();
 
     // Sync any manual speaker edits back to folderQueue episodes & main script table
     if (state.folderQueue.length > 0) {
@@ -4153,6 +4159,7 @@ const ExportDubModal = {
     this.isOpen = false;
     els.exportDubModal?.classList.add('hidden');
     document.body.style.overflow = '';
+    VideoFrameKeeper.restoreVisibleFrame();
   },
 
   async pickSaveFolder() {
@@ -5588,6 +5595,178 @@ function handleFolderFiles(fileList) {
   );
 }
 
+// Persistent Video Frame Preview Keeper:
+// Prevents iOS Safari & mobile browsers from turning <video> into a solid black box
+// on initial load, after scrubbing, or when returning from another app/tab/modal.
+const VideoFrameKeeper = {
+  lastDataUrl: '',
+  lastCaptureMs: 0,
+  canvas: null,
+  ctx: null,
+  captureToken: 0,
+
+  reset() {
+    this.captureToken++;
+    this.lastDataUrl = '';
+    this.lastCaptureMs = 0;
+    if (els.videoFramePoster) {
+      els.videoFramePoster.removeAttribute('src');
+      els.videoFramePoster.classList.add('hidden');
+    }
+    if (els.videoPlayer) {
+      els.videoPlayer.removeAttribute('poster');
+    }
+  },
+
+  applyPoster(dataUrl) {
+    if (!dataUrl) return;
+    this.lastDataUrl = dataUrl;
+    if (els.videoFramePoster) {
+      els.videoFramePoster.src = dataUrl;
+      els.videoFramePoster.classList.remove('hidden');
+    }
+    if (els.videoPlayer) {
+      els.videoPlayer.poster = dataUrl;
+    }
+  },
+
+  isCanvasAllBlack(ctx, w, h) {
+    try {
+      const sample = ctx.getImageData(0, 0, w, h).data;
+      const step = Math.max(4, Math.floor(sample.length / 200) * 4);
+      let lumSum = 0;
+      let count = 0;
+      for (let i = 0; i < sample.length; i += step) {
+        lumSum += sample[i] * 0.299 + sample[i + 1] * 0.587 + sample[i + 2] * 0.114;
+        count++;
+      }
+      return count > 0 && lumSum / count < 4.5;
+    } catch {
+      return false;
+    }
+  },
+
+  captureFromVideoEl(videoEl, allowBlack = false) {
+    if (!videoEl || videoEl.readyState < 2 || !videoEl.videoWidth || !videoEl.videoHeight) return '';
+    try {
+      const maxEdge = 540;
+      const scale = Math.min(1, maxEdge / Math.max(videoEl.videoWidth, videoEl.videoHeight));
+      const w = Math.max(64, Math.round(videoEl.videoWidth * scale));
+      const h = Math.max(64, Math.round(videoEl.videoHeight * scale));
+      if (!this.canvas) {
+        this.canvas = document.createElement('canvas');
+        this.ctx = this.canvas.getContext('2d', { willReadFrequently: true });
+      }
+      if (this.canvas.width !== w || this.canvas.height !== h) {
+        this.canvas.width = w;
+        this.canvas.height = h;
+      }
+      this.ctx.drawImage(videoEl, 0, 0, w, h);
+      if (!allowBlack && this.isCanvasAllBlack(this.ctx, w, h)) {
+        return '';
+      }
+      return this.canvas.toDataURL('image/jpeg', 0.85);
+    } catch {
+      return '';
+    }
+  },
+
+  captureFromMainPlayer(force = false) {
+    if (!state.videoUrl || !els.videoPlayer) return;
+    const now = performance.now();
+    if (!force && now - this.lastCaptureMs < 900) return;
+    const dataUrl = this.captureFromVideoEl(els.videoPlayer, !this.lastDataUrl);
+    if (dataUrl) {
+      this.lastCaptureMs = now;
+      this.applyPoster(dataUrl);
+    }
+  },
+
+  async captureInitialPoster(videoUrl) {
+    const token = ++this.captureToken;
+    const probe = document.createElement('video');
+    probe.muted = true;
+    probe.defaultMuted = true;
+    probe.playsInline = true;
+    probe.setAttribute('playsinline', '');
+    probe.setAttribute('webkit-playsinline', '');
+    probe.preload = 'auto';
+    probe.src = videoUrl;
+
+    try {
+      await new Promise((res, rej) => {
+        const to = setTimeout(() => rej(new Error('poster timeout')), 8000);
+        probe.onloadedmetadata = () => { clearTimeout(to); res(); };
+        probe.onerror = () => { clearTimeout(to); rej(new Error('poster error')); };
+        probe.load();
+      });
+
+      const dur = Number.isFinite(probe.duration) && probe.duration > 0 ? probe.duration : 2;
+      // Probe a few early timestamps so even videos with black intro fade-ins show a clear scene immediately
+      const candidates = [
+        Math.min(0.15, dur * 0.04),
+        Math.min(0.75, dur * 0.12),
+        Math.min(1.6, dur * 0.22),
+      ];
+
+      let bestDataUrl = '';
+      for (const sec of candidates) {
+        if (token !== this.captureToken) return;
+        await new Promise((resolve) => {
+          const to = setTimeout(resolve, 1800);
+          const done = () => { clearTimeout(to); resolve(); };
+          probe.onseeked = done;
+          probe.onloadeddata = done;
+          try {
+            probe.currentTime = Math.max(0.02, sec);
+          } catch {
+            done();
+          }
+        });
+        if (token !== this.captureToken) return;
+        const shot = this.captureFromVideoEl(probe, false);
+        if (shot) {
+          bestDataUrl = shot;
+          break;
+        }
+        if (!bestDataUrl) {
+          bestDataUrl = this.captureFromVideoEl(probe, true);
+        }
+      }
+
+      if (token === this.captureToken && bestDataUrl) {
+        this.applyPoster(bestDataUrl);
+      }
+    } catch {
+      // Main videoPlayer loadeddata fallback handles frame capture cleanly
+    } finally {
+      try { probe.pause(); } catch {}
+      try { probe.removeAttribute('src'); probe.load(); } catch {}
+    }
+  },
+
+  restoreVisibleFrame() {
+    if (!state.videoUrl || !els.videoPlayer) return;
+    if (this.lastDataUrl && els.videoFramePoster) {
+      els.videoFramePoster.src = this.lastDataUrl;
+      els.videoFramePoster.classList.remove('hidden');
+      els.videoPlayer.poster = this.lastDataUrl;
+    }
+    // Gently re-prime iOS Safari's hardware video surface when returning to the page while paused
+    if (els.videoPlayer.paused) {
+      updatePlayOverlayIcon(false);
+      if (els.videoPlayer.readyState >= 1) {
+        const cur = els.videoPlayer.currentTime || 0;
+        const dur = els.videoPlayer.duration || state.videoDuration || 0;
+        const nudge = cur > 0.05 ? cur - 0.001 : Math.min(0.05, Math.max(0.01, dur * 0.01));
+        try {
+          els.videoPlayer.currentTime = Math.max(0, nudge);
+        } catch {}
+      }
+    }
+  },
+};
+
 function handleVideoFile(file, opts = {}) {
   if (!file) return;
   if (!isVideoFileObj(file)) {
@@ -5600,6 +5779,7 @@ function handleVideoFile(file, opts = {}) {
   }
 
   stopReplay();
+  VideoFrameKeeper.reset();
   if (state.videoUrl) URL.revokeObjectURL(state.videoUrl);
 
   // Freshly uploaded video resets dialogue table back to clean empty state (0 ជួរ) and Original Audio mode
@@ -5631,12 +5811,15 @@ function handleVideoFile(file, opts = {}) {
   updateQualitySizeEstimates();
 
   els.videoPlaceholder.classList.add('hidden');
-  els.videoPlayer.src = state.videoUrl;
+  // #t=0.05 forces iOS Safari to decode and paint the initial video frame immediately instead of a black box
+  els.videoPlayer.src = `${state.videoUrl}#t=0.05`;
   els.videoPlayer.muted = false;
   els.videoPlayer.volume = 1.0;
   els.videoPlayer.classList.remove('hidden');
+  els.videoPlayer.load();
   updateAudioModeUI();
   LiveAudioMixer.applyVolumes();
+  VideoFrameKeeper.captureInitialPoster(state.videoUrl);
 
   els.videoPlayer.onloadedmetadata = () => {
     state.videoDuration = els.videoPlayer.duration || 0;
@@ -5785,6 +5968,20 @@ function bindEvents() {
     saveExportToGalleryOrDownload(true);
   });
 
+  els.videoPlayer.addEventListener('loadeddata', () => {
+    VideoFrameKeeper.captureFromMainPlayer(true);
+  });
+  els.videoPlayer.addEventListener('seeked', () => {
+    VideoFrameKeeper.captureFromMainPlayer(true);
+  });
+  els.videoPlayer.addEventListener('pause', () => {
+    VideoFrameKeeper.captureFromMainPlayer(true);
+    updatePlayOverlayIcon(false);
+  });
+  els.videoPlayer.addEventListener('play', () => {
+    updatePlayOverlayIcon(true);
+  });
+
   els.videoPlayer.addEventListener('timeupdate', () => {
     const cur = els.videoPlayer.currentTime || 0;
     const dur = els.videoPlayer.duration || state.videoDuration || 0;
@@ -5793,15 +5990,30 @@ function bindEvents() {
     if (els.playerSeekSlider && dur > 0) {
       els.playerSeekSlider.value = String(Math.round((cur / dur) * 1000));
     }
-    if (!els.videoPlayer.paused && hasKhmerDub()) {
-      KhmerAudioPlayer.syncTo(cur, els.videoPlayer.playbackRate || 1.0, false);
+    if (!els.videoPlayer.paused) {
+      if (hasKhmerDub()) {
+        KhmerAudioPlayer.syncTo(cur, els.videoPlayer.playbackRate || 1.0, false);
+      }
+      VideoFrameKeeper.captureFromMainPlayer(false);
     }
     updateLiveSubtitleAndHighlight(cur);
   });
 
   els.videoPlayer.addEventListener('ended', () => {
+    VideoFrameKeeper.captureFromMainPlayer(true);
     stopReplay();
   });
+
+  // Always preserve & restore the visible video frame whenever user switches apps, tabs, or returns to page
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      VideoFrameKeeper.captureFromMainPlayer(true);
+    } else if (document.visibilityState === 'visible') {
+      VideoFrameKeeper.restoreVisibleFrame();
+    }
+  });
+  window.addEventListener('pageshow', () => VideoFrameKeeper.restoreVisibleFrame());
+  window.addEventListener('focus', () => VideoFrameKeeper.restoreVisibleFrame());
 
   // Center Panel Empty-State Action
   els.emptyStartBtn?.addEventListener('click', () => {
