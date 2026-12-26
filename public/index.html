@@ -442,7 +442,7 @@
 
             <div class="audio-channel-card">
               <div class="audio-channel-top">
-                <span class="audio-channel-name">🗣️ <span data-i18n="audioCharVoice">សំឡេងតួអង្គនៅក្នុងវីដេអូ</span></span>
+                <span class="audio-channel-name">🗣️ <span data-i18n="audioCharVoice">សំឡេងនិយាយដើម (បិទ 0% ស្វ័យប្រវត្តិ)</span></span>
                 <strong class="audio-channel-pct" id="charVoiceVolVal">0%</strong>
               </div>
               <input type="range" id="charVoiceVolSlider" min="0" max="100" value="0" aria-label="Character voice volume" />
@@ -450,7 +450,7 @@
 
             <div class="audio-channel-card">
               <div class="audio-channel-top">
-                <span class="audio-channel-name">🎵 <span data-i18n="audioBgSound">សំឡេងផ្ទៃខាងក្រោយនៅក្នុងវីដេអូ</span></span>
+                <span class="audio-channel-name">🎵 <span data-i18n="audioBgSound">ភ្លេងផ្ទៃខាងក្រោយ (ដកសំឡេងដើមចេញ)</span></span>
                 <strong class="audio-channel-pct" id="bgSoundVolVal">25%</strong>
               </div>
               <input type="range" id="bgSoundVolSlider" min="0" max="100" value="25" aria-label="Background sound volume" />
@@ -458,8 +458,13 @@
           </div>
 
           <div class="setting-field" style="margin-top: 8px;">
-            <label for="maxCompressSlider">Timeline Auto-Fit Speed: <strong id="maxCompressVal">1.35x</strong></label>
-            <input type="range" id="maxCompressSlider" min="100" max="175" value="135" />
+            <label for="syncOffsetSlider">⚡ កែលម្អ Sync សំឡេងខ្មែរ: <strong id="syncOffsetVal">0 ms</strong></label>
+            <input type="range" id="syncOffsetSlider" min="-400" max="400" step="20" value="0" />
+          </div>
+
+          <div class="setting-field" style="margin-top: 6px;">
+            <label for="maxCompressSlider">Timeline Auto-Fit Speed: <strong id="maxCompressVal">1.45x</strong></label>
+            <input type="range" id="maxCompressSlider" min="100" max="175" value="145" />
           </div>
 
           <label class="toggle-row">
@@ -886,6 +891,22 @@ gemini-flash-lite-latest</textarea>
           <input type="checkbox" id="expRecapAutoCutToggle" />
         </label>
 
+        <!-- Folder Export Mode Selector (shown when a Folder of 2+ episodes is loaded) -->
+        <div class="exp-box-card hidden" id="expBatchModeBox">
+          <div class="exp-folder-hdr" style="margin-bottom: 6px;">
+            <span>📦 របៀបទាញយកវីដេអូ (Folder Mode):</span>
+            <span class="exp-mode-hint" id="expBatchCountHint">0 ភាគរួចរាល់</span>
+          </div>
+          <div class="exp-mode-switch">
+            <button type="button" class="exp-mode-btn active" id="expModeSingleBtn" data-export-mode="single">
+              🎬 នាំចេញជាភាគ (<span id="expSingleEpTag">ភាគនេះ</span>)
+            </button>
+            <button type="button" class="exp-mode-btn" id="expModeBatchBtn" data-export-mode="batch">
+              📦 នាំចេញទាំងអស់ (Batch)
+            </button>
+          </div>
+        </div>
+
         <!-- Live Modal Export Progress & Result -->
         <div class="export-progress-wrap hidden" id="expModalProgressWrap">
           <div class="inline-ai-bar">
@@ -898,6 +919,7 @@ gemini-flash-lite-latest</textarea>
           <button type="button" id="expModalSaveGalleryBtn" class="export-save-link" data-i18n="saveToGallery">📱 រក្សាទុកចូល Gallery / Photos</button>
           <a id="expModalDownloadLink" class="export-dl-sublink" download="LK_Doubbering_video.mp4" data-i18n="directDownloadLink">⬇️ ទាញយកឯកសារ MP4 ផ្ទាល់</a>
           <span class="export-ready-meta" id="expModalReadyMeta"></span>
+          <div class="exp-batch-results hidden" id="expBatchResultsList"></div>
         </div>
       </div>
 
