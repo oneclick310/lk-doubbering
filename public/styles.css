@@ -144,44 +144,41 @@ textarea {
   color: transparent;
 }
 
-/* Primary AI Dub Split Bar (Directly under Video Preview per Photo 2) */
+/* Primary AI Dub Single Action Button (Directly under Video Preview) */
 .dub-action-bar {
   width: 100%;
   display: flex;
   justify-content: center;
 }
 
-.dub-split-full {
+.dub-main-single {
   width: 100%;
-  display: flex;
-  align-items: stretch;
+  border: none;
   border-radius: 13px;
   background: linear-gradient(90deg, #6366f1 0%, #2563eb 55%, #0ea5e9 100%);
   box-shadow: 0 8px 24px rgba(37, 99, 235, 0.36);
-  position: relative;
-}
-
-.dub-main-full {
-  flex: 1;
-  border: none;
-  background: transparent;
   color: #ffffff;
-  font-size: 14.5px;
+  font-size: 15px;
   font-weight: 700;
-  padding: 12px 16px;
+  padding: 13px 18px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   cursor: pointer;
   white-space: nowrap;
+  transition: filter 0.15s, transform 0.1s;
 }
 
-.dub-main-full:hover {
-  filter: brightness(1.06);
+.dub-main-single:hover {
+  filter: brightness(1.07);
 }
 
-.dub-main-full:disabled {
+.dub-main-single:active {
+  transform: scale(0.99);
+}
+
+.dub-main-single:disabled {
   opacity: 0.72;
   cursor: wait;
 }
@@ -386,6 +383,131 @@ textarea {
 .panel-pill-btn:hover {
   background: rgba(56, 189, 248, 0.14);
   border-color: rgba(56, 189, 248, 0.5);
+}
+
+.video-panel-header {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+
+.panel-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.folder-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-color: rgba(56, 189, 248, 0.42);
+  background: rgba(14, 165, 233, 0.14);
+  color: #38bdf8;
+}
+
+.folder-pill-btn:hover {
+  background: rgba(14, 165, 233, 0.24);
+  border-color: #38bdf8;
+}
+
+/* Folder Episode Queue Bar (eps1 -> epsN) */
+.folder-queue-bar {
+  margin: 10px 14px 0;
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: var(--bg-surface);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.folder-queue-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+}
+
+.folder-queue-title {
+  font-weight: 700;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+}
+
+.folder-queue-progress {
+  font-size: 11px;
+  font-weight: 700;
+  color: #38bdf8;
+  white-space: nowrap;
+}
+
+.folder-clear-btn {
+  border: none;
+  background: rgba(244, 63, 94, 0.16);
+  color: #fb7185;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.folder-episode-list {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.folder-ep-chip {
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 5px 9px;
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+
+.folder-ep-chip.active {
+  border-color: #38bdf8;
+  background: rgba(14, 165, 233, 0.2);
+  color: #ffffff;
+}
+
+.folder-ep-chip.is-running {
+  border-color: #a855f7;
+  background: rgba(168, 85, 247, 0.2);
+  color: #e9d5ff;
+}
+
+.folder-ep-chip.is-done {
+  border-color: rgba(16, 185, 129, 0.55);
+  color: #34d399;
+}
+
+.folder-ep-chip.is-error {
+  border-color: rgba(244, 63, 94, 0.55);
+  color: #fb7185;
 }
 
 /* ==========================================================================
@@ -609,10 +731,10 @@ textarea {
    COLUMN 2: CENTER SCRIPT TABLE PANEL (Photo 1 Center Panel)
    ========================================================================== */
 .panel-script {
-  min-height: 520px;
+  min-height: 260px;
 }
 
-/* Compact Inline AI Progress Strip (Replaces old Photo 2 bulky cards) */
+/* Compact Inline AI Progress Strip */
 .inline-ai-strip {
   margin: 10px 14px 0;
   padding: 10px 12px;
@@ -681,57 +803,28 @@ textarea {
   transition: width 0.25s ease;
 }
 
-/* Compact Script Toolbar (when dialogue lines exist) */
-.script-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  padding: 10px 14px;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.08);
-}
-
-.mini-action-btn {
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-elevated);
-  color: var(--text-primary);
-  font-size: 12px;
-  font-weight: 600;
-  padding: 6px 11px;
-  border-radius: 8px;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  transition: border-color 0.15s, background 0.15s;
-}
-
-.mini-action-btn:hover {
-  border-color: rgba(56, 189, 248, 0.5);
-  background: rgba(56, 189, 248, 0.12);
-}
-
-.mini-action-btn.is-active {
-  border-color: #10b981;
-  background: rgba(16, 185, 129, 0.18);
-  color: #34d399;
-}
-
-.accent-export-pill {
-  margin-left: auto;
-  border-color: rgba(56, 189, 248, 0.55);
-  background: linear-gradient(90deg, rgba(14, 165, 233, 0.22), rgba(16, 185, 129, 0.22));
-  color: #38bdf8;
-}
-
-/* Center Panel Body */
+/* Script Panel Body: Max 10 visible dialogue rows with smooth scrolling */
 .script-panel-body {
   flex: 1;
   display: flex;
   flex-direction: column;
   min-height: 0;
+  max-height: 556px;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
   padding: 12px 14px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(56, 189, 248, 0.45) transparent;
+}
+
+.script-panel-body::-webkit-scrollbar {
+  width: 6px;
+}
+
+.script-panel-body::-webkit-scrollbar-thumb {
+  background: rgba(56, 189, 248, 0.4);
+  border-radius: 999px;
 }
 
 /* Empty State — Exact Match to Photo 1 */

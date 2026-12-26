@@ -66,18 +66,34 @@
        5. 🔑 Google Gemini API Key & ការកំណត់ AI (Standalone panel at the very bottom per Photo 1) -->
   <main class="studio-workspace" id="top">
     <input type="file" id="videoInput" accept="video/mp4,video/quicktime,video/webm,video/*" hidden />
+    <input type="file" id="folderInput" webkitdirectory directory multiple accept="video/mp4,video/quicktime,video/webm,video/*" hidden />
 
     <!-- ================================================================ -->
-    <!-- SECTION 1: កន្លែងមើលវីដេអូ (Video Preview + Play Button Only)     -->
+    <!-- SECTION 1: កន្លែងមើលវីដេអូ (Video Preview + Folder Queue + Play)  -->
     <!-- ================================================================ -->
     <section class="studio-panel panel-video" id="videoPanel">
-      <div class="panel-header">
+      <div class="panel-header video-panel-header">
         <div class="panel-title-wrap">
           <span class="cyan-dot" aria-hidden="true"></span>
           <h2 class="panel-title" data-i18n="videoPanelTitle">កន្លែងមើលវីដេអូ</h2>
           <span class="audio-mode-pill" id="audioModePill">🔊 សំឡេងដើម</span>
         </div>
-        <button type="button" class="panel-pill-btn" id="uploadVideoBtn" data-i18n="uploadVideoBtn">Upload វីដេអូ</button>
+        <div class="panel-header-actions">
+          <button type="button" class="panel-pill-btn" id="uploadVideoBtn" data-i18n="uploadVideoBtn">Upload វីដេអូ</button>
+          <button type="button" class="panel-pill-btn folder-pill-btn" id="uploadFolderBtn" title="Upload folder of episodes (eps1 → end)">
+            <span>📁</span> <span data-i18n="uploadFolderBtn">Upload Folder</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Folder Episode Queue Bar (Visible when user uploads a folder/multiple episodes eps1 → epsN) -->
+      <div class="folder-queue-bar hidden" id="folderQueueBar">
+        <div class="folder-queue-top">
+          <span class="folder-queue-title" id="folderQueueTitle">📁 0 ភាគ</span>
+          <span class="folder-queue-progress" id="folderQueueProgress">0/0 រួចរាល់</span>
+          <button type="button" class="folder-clear-btn" id="clearFolderBtn" title="Clear folder queue">×</button>
+        </div>
+        <div class="folder-episode-list" id="folderEpisodeList"></div>
       </div>
 
       <!-- 9:16 Vertical Video Preview Frame -->
@@ -105,7 +121,7 @@
         <span class="hud-badge hidden" id="dubActiveBadge">KHMER DUB</span>
       </div>
 
-      <!-- Inline Player Row: Play Button aligned on the exact same row as Timeline Bar (Photo 2) -->
+      <!-- Inline Player Row: Play Button aligned on the exact same row as Timeline Bar -->
       <div class="player-controls">
         <div class="player-inline-row">
           <button type="button" class="play-sq-btn" id="playerPlayBtn" aria-label="Play or pause video">
@@ -125,43 +141,15 @@
     </section>
 
     <!-- ================================================================ -->
-    <!-- PRIMARY ACTION BAR (Directly Under Video Box per Photo 2)        -->
+    <!-- PRIMARY ACTION BAR: Clean single "✨ បកប្រែជាខ្មែរ" button (Full Dub removed) -->
     <!-- ================================================================ -->
     <div class="dub-action-bar" id="dubActionBar">
-      <div class="dub-split-full" id="dubSplitBtn">
-        <button type="button" class="dub-main-full" id="dubMainBtn">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z" />
-          </svg>
-          <span id="dubMainBtnText" data-i18n="dubToKhmer">បកប្រែជាខ្មែរ</span>
-        </button>
-        <div class="dub-mode-wrap">
-          <button type="button" class="dub-mode-full" id="dubModeBtn" aria-haspopup="listbox" aria-expanded="false" title="Mode">
-            <span id="dubModeLabel">Full Dub</span>
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="6 9 12 15 18 9" />
-            </svg>
-          </button>
-          <div class="mode-dropdown hidden" id="modeDropdown" role="listbox">
-            <button type="button" class="mode-option active" data-mode="full">
-              <strong>Full Dub</strong>
-              <span>Transcribe → Translate → Khmer Voice</span>
-            </button>
-            <button type="button" class="mode-option" data-mode="script">
-              <strong>Script Only</strong>
-              <span>Transcribe &amp; translate to Khmer script</span>
-            </button>
-            <button type="button" class="mode-option" data-mode="voice">
-              <strong>Voice Only</strong>
-              <span>Re-synthesize existing Khmer script</span>
-            </button>
-            <button type="button" class="mode-option" data-mode="demo">
-              <strong>Load Demo Session</strong>
-              <span>សាកល្បងគំរូដោយមិនបាច់មាន API Key</span>
-            </button>
-          </div>
-        </div>
-      </div>
+      <button type="button" class="dub-main-single" id="dubMainBtn">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z" />
+        </svg>
+        <span id="dubMainBtnText" data-i18n="dubToKhmer">បកប្រែជាខ្មែរ</span>
+      </button>
     </div>
 
     <!-- ================================================================ -->
@@ -595,8 +583,8 @@
         </div>
       </div>
 
-      <!-- Script Panel Body: Clean Empty State OR Editable Dialogue Rows (Photo 1 action bar removed) -->
-      <div class="script-panel-body">
+      <!-- Script Panel Body: Clean Empty State OR Scrollable 10-Line Dialogue Window -->
+      <div class="script-panel-body" id="scriptPanelBody">
         <div class="script-empty" id="scriptEmpty">
           <button type="button" class="empty-plus-box" id="emptyStartBtn" aria-label="Start AI Khmer Dubbing">+</button>
           <h3 class="empty-heading" data-i18n="emptyHeading">ចាប់ផ្ដើមបញ្ចូលសំឡេងខ្មែរ AI</h3>

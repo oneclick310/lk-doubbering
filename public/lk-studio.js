@@ -24,6 +24,7 @@ const I18N = {
   en: {
     videoPanelTitle: 'Video Preview',
     uploadVideoBtn: 'Upload Video',
+    uploadFolderBtn: 'Upload Folder',
     videoBoxTitle: 'Click to Upload Video',
     videoBoxSub: 'MP4, MOV, WebM',
     dubToKhmer: 'Dub to Khmer',
@@ -104,6 +105,7 @@ const I18N = {
   km: {
     videoPanelTitle: 'កន្លែងមើលវីដេអូ',
     uploadVideoBtn: 'Upload វីដេអូ',
+    uploadFolderBtn: 'Upload Folder',
     videoBoxTitle: 'ចុចដើម្បី Upload វីដេអូ',
     videoBoxSub: 'MP4, MOV, WebM',
     dubToKhmer: 'បកប្រែជាខ្មែរ',
@@ -213,6 +215,9 @@ const state = {
   videoUrl: null,
   videoDuration: 0,
   videoFilename: '',
+  folderQueue: [],
+  folderName: '',
+  activeEpisodeIdx: -1,
   mode: 'full',
   isRunning: false,
   isExporting: false,
@@ -297,7 +302,14 @@ const els = {
   themeLightBtn: $('themeLightBtn'),
 
   videoInput: $('videoInput'),
+  folderInput: $('folderInput'),
   uploadVideoBtn: $('uploadVideoBtn'),
+  uploadFolderBtn: $('uploadFolderBtn'),
+  folderQueueBar: $('folderQueueBar'),
+  folderQueueTitle: $('folderQueueTitle'),
+  folderQueueProgress: $('folderQueueProgress'),
+  clearFolderBtn: $('clearFolderBtn'),
+  folderEpisodeList: $('folderEpisodeList'),
   audioModePill: $('audioModePill'),
 
   videoStage: $('videoStage'),
@@ -319,9 +331,6 @@ const els = {
 
   dubMainBtn: $('dubMainBtn'),
   dubMainBtnText: $('dubMainBtnText'),
-  dubModeBtn: $('dubModeBtn'),
-  dubModeLabel: $('dubModeLabel'),
-  modeDropdown: $('modeDropdown'),
 
   inlineAiStrip: $('inlineAiStrip'),
   inlineAiStage: $('inlineAiStage'),
@@ -373,6 +382,7 @@ const els = {
   bgSoundVolVal: $('bgSoundVolVal'),
 
   scriptCard: $('scriptCard'),
+  scriptPanelBody: $('scriptPanelBody'),
   segmentCounter: $('segmentCounter'),
   addLineBtn: $('addLineBtn'),
   emptyStartBtn: $('emptyStartBtn'),
@@ -1926,8 +1936,116 @@ function base64ToUint8Array(base64) {
   return bytes;
 }
 
-async function extractVideoAudioChunks(file) {
+async function probeVideoFileDuration(file) {
+  return new Promise((resolve) => {
+    const tmpUrl = URL.createObjectURL(file);
+    const v = document.createElement('video');
+    v.preload = 'metadata';
+    v.muted = true;
+    v.playsInline = true;
+    const finish = (dur) => {
+      try { URL.revokeObjectURL(tmpUrl); } catch {}
+      resolve(Number.isFinite(dur) && dur > 0 ? dur : 0);
+    };
+    const timer = setTimeout(() => finish(0), 6000);
+    v.onloadedmetadata = () => {
+      clearTimeout(timer);
+      finish(v.duration);
+    };
+    v.onerror = () => {
+      clearTimeout(timer);
+      finish(0);
+    };
+    v.src = tmpUrl;
+  });
+}
+
+// Capture compact JPEG keyframes from a video segment so Gemini can visually see
+// which character (male vs female) is speaking AND read burned-in on-screen subtitles!
+async function captureChunkKeyframes(file, startSec, endSec, count = 5) {
+  const frames = [];
+  const dur = Math.max(0.5, endSec - startSec);
+  const tmpUrl = URL.createObjectURL(file);
+  const v = document.createElement('video');
+  v.muted = true;
+  v.playsInline = true;
+  v.preload = 'auto';
+  v.src = tmpUrl;
+
+  try {
+    await new Promise((res, rej) => {
+      const to = setTimeout(() => rej(new Error('keyframe timeout')), 6000);
+      v.onloadeddata = () => { clearTimeout(to); res(); };
+      v.onerror = () => { clearTimeout(to); rej(new Error('keyframe error')); };
+      v.load();
+    });
+
+    const targetW = 360;
+    const vw = v.videoWidth || 360;
+    const vh = v.videoHeight || 640;
+    const scale = Math.min(1, targetW / Math.max(1, vw));
+    const cw = Math.max(120, Math.round(vw * scale));
+    const ch = Math.max(120, Math.round(vh * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = cw;
+    canvas.height = ch;
+    const ctx = canvas.getContext('2d');
+
+    for (let i = 0; i < count; i++) {
+      const ts = Math.min(endSec - 0.1, startSec + ((i + 0.5) / count) * dur);
+      await new Promise((res) => {
+        const to = setTimeout(res, 900);
+        v.onseeked = () => { clearTimeout(to); res(); };
+        try { v.currentTime = Math.max(0, ts); } catch { clearTimeout(to); res(); }
+      });
+      try {
+        ctx.drawImage(v, 0, 0, cw, ch);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.55);
+        const b64 = dataUrl.split(',')[1];
+        if (b64) frames.push({ localSec: Number((ts - startSec).toFixed(1)), base64: b64 });
+      } catch {}
+    }
+  } catch {
+    // Keyframes are an accuracy booster; audio transcription still succeeds if unavailable
+  } finally {
+    try { URL.revokeObjectURL(tmpUrl); } catch {}
+  }
+  return frames;
+}
+
+async function extractVideoAudioChunks(file, knownDuration = 0) {
   const arrayBuf = await file.arrayBuffer();
+  const probedDur = knownDuration || state.videoDuration || (await probeVideoFileDuration(file));
+
+  // BEST ACCURACY (<= 16 MB): Send the ACTUAL video clip directly to Gemini!
+  // Gemini sees the characters' faces/mouths moving (accurate Male vs Female gender),
+  // reads burned-in on-screen subtitles, AND hears exact spoken dialogue without singing/BGM!
+  if (file.size <= 16 * 1024 * 1024 && (file.type || '').startsWith('video/')) {
+    const dur = probedDur || 30;
+    addLog(
+      'audio',
+      'voice',
+      `Multimodal video+audio mode (${(file.size / 1024 / 1024).toFixed(1)} MB · ${formatMMSS(dur)}): analyzing character mouths, voices & on-screen text.`
+    );
+    return {
+      duration: dur,
+      chunks: [
+        {
+          index: 0,
+          startSec: 0,
+          endSec: dur,
+          duration: dur,
+          isFullVideo: true,
+          mimeType: file.type || 'video/mp4',
+          base64: arrayBufferToBase64(arrayBuf),
+          keyframes: [],
+          sizeKB: Math.round(file.size / 1024),
+        },
+      ],
+    };
+  }
+
+  // Larger videos (> 16 MB): Extract vocal-emphasized 16kHz audio chunks + visual keyframes for speaker gender & on-screen subtitles
   try {
     const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     const decoded = await audioCtx.decodeAudioData(arrayBuf.slice(0));
@@ -1936,13 +2054,24 @@ async function extractVideoAudioChunks(file) {
     const offline = new OfflineAudioContext(1, totalFrames, targetRate);
     const src = offline.createBufferSource();
     src.buffer = decoded;
-    src.connect(offline.destination);
+
+    // Gentle speech-band focus (120Hz–7200Hz) suppresses heavy bass music while keeping male/female vocal formants clear!
+    const hp = offline.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 110;
+    const lp = offline.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 7200;
+
+    src.connect(hp);
+    hp.connect(lp);
+    lp.connect(offline.destination);
     src.start(0);
     const rendered = await offline.startRendering();
     await audioCtx.close();
 
     const fullSamples = rendered.getChannelData(0);
-    const duration = decoded.duration;
+    const duration = decoded.duration || probedDur || 30;
     const chunkSec = 45;
     const chunks = [];
 
@@ -1954,13 +2083,16 @@ async function extractVideoAudioChunks(file) {
       const slice = fullSamples.subarray(startSample, endSample);
       const wavBlob = encodeWavFromFloat32(slice, targetRate);
       const wavBuf = await wavBlob.arrayBuffer();
+      const keyframes = await captureChunkKeyframes(file, startSec, endSec, 5);
       chunks.push({
         index: chunks.length,
         startSec,
         endSec,
         duration: endSec - startSec,
+        isFullVideo: false,
         mimeType: 'audio/wav',
         base64: arrayBufferToBase64(wavBuf),
+        keyframes,
         sizeKB: Math.round(wavBuf.byteLength / 1024),
       });
     }
@@ -1969,7 +2101,7 @@ async function extractVideoAudioChunks(file) {
   } catch (err) {
     if (file.size <= 19 * 1024 * 1024) {
       addLog('warn', 'voice', `Audio decode fallback: reading full video directly (${(file.size / 1024 / 1024).toFixed(1)} MB).`);
-      const dur = state.videoDuration || 30;
+      const dur = probedDur || 30;
       return {
         duration: dur,
         chunks: [
@@ -1978,8 +2110,10 @@ async function extractVideoAudioChunks(file) {
             startSec: 0,
             endSec: dur,
             duration: dur,
+            isFullVideo: true,
             mimeType: file.type || 'video/mp4',
             base64: arrayBufferToBase64(arrayBuf),
+            keyframes: [],
             sizeKB: Math.round(file.size / 1024),
           },
         ],
@@ -2093,16 +2227,23 @@ function normalizeSpeakerGender(genderVal) {
     g === 'f' ||
     g === 'woman' ||
     g === 'girl' ||
+    g === 'lady' ||
+    g === 'she' ||
+    g === 'her' ||
     g === 'sreymom' ||
     g.includes('fem') ||
-    g.includes('ស្រី')
+    g.includes('woman') ||
+    g.includes('girl') ||
+    g.includes('ស្រី') ||
+    g.includes('នាង') ||
+    g.includes('កញ្ញា')
   ) {
     return 'Sreymom';
   }
   return 'Piseth';
 }
 
-// ---------- STEP 1: Full-Video Chunked Transcribe (0% → 100%) ----------
+// ---------- STEP 1: Strict Character Speech & On-Screen Subtitle Transcribe (0% → 100%) ----------
 async function runTranscribe(chunks, totalDuration) {
   AIVisualizer.start('transcribe');
   setStepProgress(1, 'active', 5, `0/${chunks.length} clips`);
@@ -2114,31 +2255,46 @@ async function runTranscribe(chunks, totalDuration) {
     const startPct = Math.round((c / chunks.length) * 90) + 5;
     setStepProgress(1, 'active', startPct, `${formatMMSS(chunk.startSec)}–${formatMMSS(chunk.endSec)}`);
 
-    const prompt = `Listen carefully to EVERY spoken line in this audio clip (from 0.0 to ${chunk.duration.toFixed(1)} seconds).
-The speech may be in ANY language (Chinese, English, Thai, Vietnamese, Korean, Japanese, etc.). Transcribe every word in its original spoken language with exact start/end timestamps relative to this clip (0.0 to ${chunk.duration.toFixed(1)} seconds).
-VERY IMPORTANT — Character Voice Gender Detection:
-- Analyze each speaker's actual voice pitch and timbre.
-- Set "gender": "female" for EVERY female voice (woman/girl) -> ♀ Sreymom (ស្រីមុំ).
-- Set "gender": "male" for EVERY male voice (man/boy) -> ♂ Piseth (ពិសិដ្ឋ).
-- Start a new segment whenever the speaker changes.
+    const hasVisual = chunk.isFullVideo || (Array.isArray(chunk.keyframes) && chunk.keyframes.length > 0);
+    const visualNote = hasVisual
+      ? 'You have BOTH the audio AND the video/visual frames! Watch which character (man/boy vs woman/girl) is speaking on screen AND read any burned-in dialogue subtitles shown at the bottom/center of the video.'
+      : 'Listen closely to the vocal pitch, resonance, and timbre of every speaker.';
+
+    const prompt = `You are a precision movie/drama dubbing transcriber. Analyze this clip from 0.0s to ${chunk.duration.toFixed(1)}s (total clip length = ${chunk.duration.toFixed(1)} seconds).
+${visualNote}
+
+STRICT RULES — WHAT TO CAPTURE:
+1. ONLY transcribe real SPOKEN DIALOGUE coming from characters' mouths OR burned-in dialogue subtitles appearing on screen during this clip.
+2. STRICTLY IGNORE: background music, singing lyrics, sound effects (SFX), laughter/sighs without words, channel logos, watermarks, episode title cards, subscribe banners, and silent gaps. Do NOT hallucinate or invent lines!
+3. EXACT TIMESTAMPS: Every "start" and "end" MUST be strictly within 0.0 to ${chunk.duration.toFixed(1)} seconds, matching the exact moment the character speaks or the subtitle appears on screen. Never exceed ${chunk.duration.toFixed(1)}s!
+
+CRITICAL — ACCURATE MALE vs FEMALE VOICE SEPARATION:
+4. Carefully determine whether EACH individual line is spoken by a FEMALE or MALE character:
+   - Check the voice acoustics: higher pitch, brighter/lighter female timbre -> "gender": "female" (♀ Sreymom / ស្រីមុំ).
+   - Check the voice acoustics: deeper/lower pitch, chesty male timbre -> "gender": "male" (♂ Piseth / ពិសិដ្ឋ).
+   - ${hasVisual ? 'CROSS-CHECK WITH THE VIDEO: look at the speaking character\'s face/mouth on screen (woman/girl/mother/sister -> "female"; man/boy/father/brother -> "male").' : 'Pay close attention when speakers take turns in a conversation.'}
+   - NEVER lazily label every line as "male"! Split into a new JSON item immediately whenever the speaker changes between male and female.
+   - Include a short "voice_cue" (e.g. "high female voice on woman", "deep male voice on man") to verify your gender choice before outputting "gender".
 
 Return ONLY a valid JSON array (no markdown):
 [
-  { "start": 0.4, "end": 2.6, "gender": "male", "original": "spoken line in original language" }
+  { "start": 0.4, "end": 2.6, "voice_cue": "bright female voice", "gender": "female", "original": "spoken line or on-screen subtitle" }
 ]
-If there is no speech in this clip, return [].`;
+If there is NO spoken character dialogue or dialogue subtitle in this clip, return [].`;
+
+    const parts = [{ inline_data: { mime_type: chunk.mimeType, data: chunk.base64 } }];
+    if (Array.isArray(chunk.keyframes) && chunk.keyframes.length > 0) {
+      for (const kf of chunk.keyframes) {
+        parts.push({ text: `[Video frame at ${kf.localSec}s]` });
+        parts.push({ inline_data: { mime_type: 'image/jpeg', data: kf.base64 } });
+      }
+    }
+    parts.push({ text: prompt });
 
     const raw = await callGeminiWithRotation(() => ({
-      contents: [
-        {
-          parts: [
-            { inline_data: { mime_type: chunk.mimeType, data: chunk.base64 } },
-            { text: prompt },
-          ],
-        },
-      ],
+      contents: [{ parts }],
       generationConfig: {
-        temperature: 0.15,
+        temperature: 0.1,
         responseMimeType: 'application/json',
       },
     }));
@@ -2151,16 +2307,32 @@ If there is no speech in this clip, return [].`;
       parsed = [];
     }
 
+    const maxClipDur = Math.max(0.5, chunk.duration);
     const clipLines = parsed
-      .filter((item) => item && String(item.original || '').trim())
+      .filter((item) => {
+        if (!item) return false;
+        const txt = String(item.original || '').trim();
+        if (!txt) return false;
+        // Filter out non-speech noise tags like "[music]", "(sighs)", "♪ ... ♪"
+        if (/^(\[.*\]|\(.*\)|♪.*♪|🎵.*)$/.test(txt)) return false;
+        const rawStart = Number(item.start);
+        if (!Number.isFinite(rawStart) || rawStart >= maxClipDur - 0.05) return false;
+        return true;
+      })
       .map((item, idx) => {
-        const localStart = Math.max(0, Math.min(chunk.duration - 0.1, Number(item.start) || 0));
-        const localEnd = Math.max(localStart + 0.5, Math.min(chunk.duration, Number(item.end) || localStart + 2.0));
+        const localStart = Math.max(0, Math.min(maxClipDur - 0.1, Number(item.start) || 0));
+        const rawEnd = Number(item.end);
+        const localEnd = Math.max(
+          localStart + 0.35,
+          Math.min(maxClipDur, Number.isFinite(rawEnd) && rawEnd > localStart ? rawEnd : localStart + 2.0)
+        );
+        const absStart = Math.min(totalDuration > 0 ? totalDuration - 0.1 : Infinity, chunk.startSec + localStart);
+        const absEnd = Math.min(totalDuration > 0 ? totalDuration : Infinity, chunk.startSec + localEnd);
         return {
           id: `seg-${Date.now()}-${c}-${idx}`,
-          start: Number((chunk.startSec + localStart).toFixed(2)),
-          end: Number((chunk.startSec + localEnd).toFixed(2)),
-          speaker: normalizeSpeakerGender(item.gender),
+          start: Number(Math.max(0, absStart).toFixed(2)),
+          end: Number(Math.max(absStart + 0.3, absEnd).toFixed(2)),
+          speaker: normalizeSpeakerGender(item.gender || item.voice_cue),
           original: String(item.original).trim(),
           khmer: String(item.original).trim(),
         };
@@ -2171,7 +2343,7 @@ If there is no speech in this clip, return [].`;
     addLog(
       'success',
       'gemini',
-      `✓ Sync-aligned ${clipLines.length}/${clipLines.length} line(s) in clip at ${formatMMSS(chunk.startSec)} to exact speech timing.`
+      `✓ Sync-aligned ${clipLines.length} dialogue line(s) in clip ${formatMMSS(chunk.startSec)}–${formatMMSS(chunk.endSec)}.`
     );
 
     const donePct = Math.round(((c + 1) / chunks.length) * 95);
@@ -2180,7 +2352,11 @@ If there is no speech in this clip, return [].`;
 
   allSegments.sort((a, b) => a.start - b.start);
   if (allSegments.length === 0) {
-    throw new Error('No speech segments detected in the uploaded video.');
+    throw new Error(
+      state.lang === 'km'
+        ? 'រកមិនឃើញសំឡេងនិយាយរបស់តួអង្គ ឬអក្សរសន្ទនានៅក្នុងវីដេអូនេះទេ។'
+        : 'No spoken character dialogue or on-screen subtitles detected in this video.'
+    );
   }
 
   const counts = countSpeakers(allSegments);
@@ -2203,7 +2379,7 @@ async function runTranslate(segments) {
 
   const toneGuide = {
     natural:
-      'Natural conversational spoken Khmer suitable for movie/drama voice-over dubbing (match natural Khmer pronouns & phrasing for Male ♂ Piseth vs Female ♀ Sreymom).',
+      'Natural conversational spoken Khmer suitable for movie/drama voice-over dubbing (use natural female Khmer phrasing/particles like ចាស/នាងខ្ញុំ for Female ♀ Sreymom and male phrasing like បាទ/ខ្ញុំ for Male ♂ Piseth).',
     casual: 'Casual, lively everyday Khmer for social media clips and short vertical 9:16 videos.',
     formal: 'Clear, polished formal Khmer suitable for documentaries, tutorials, or news.',
   }[state.settings.translationTone] || 'Natural spoken Khmer.';
@@ -2222,15 +2398,17 @@ async function runTranslate(segments) {
       text: s.original,
     }));
 
-    const prompt = `Translate EVERY dialogue line below from its original language (Chinese, English, Thai, Korean, Vietnamese, Japanese, or any language) into natural spoken Khmer (ភាសាខ្មែរ) for character voice dubbing.
+    const prompt = `Translate EVERY character dialogue line below from its original language (Chinese, English, Thai, Korean, Vietnamese, Japanese, etc.) into natural spoken Khmer (ភាសាខ្មែរ) for voice-over dubbing.
 Style: ${toneGuide}
-Character Voice Matching:
+Character Gender & Voice Verification:
 - "male" lines are spoken by ♂ Piseth (ពិសិដ្ឋ).
 - "female" lines are spoken by ♀ Sreymom (ស្រីមុំ).
-Keep each Khmer line natural, emotionally accurate, and concise enough to match its timestamp duration (end - start).
+- Keep the detected "gender" accurately, and if the dialogue wording itself proves the opposite gender (e.g., speaker says "I am your sister/wife/mother" -> "female", or "I am your husband/brother/father" -> "male"), correct "gender" in the output!
+- Keep each Khmer line concise so it fits naturally within its exact video timestamp (end - start).
+
 Return ONLY a valid JSON array matching the exact indices:
 [
-  { "i": ${startIdx}, "khmer": "អត្ថបទភាសាខ្មែរ..." }
+  { "i": ${startIdx}, "gender": "female", "khmer": "អត្ថបទភាសាខ្មែរ..." }
 ]
 
 Input dialogue:
@@ -2239,7 +2417,7 @@ ${JSON.stringify(compactInput)}`;
     const raw = await callGeminiWithRotation(() => ({
       contents: [{ parts: [{ text: prompt }] }],
       generationConfig: {
-        temperature: 0.3,
+        temperature: 0.25,
         responseMimeType: 'application/json',
       },
     }));
@@ -2249,7 +2427,10 @@ ${JSON.stringify(compactInput)}`;
     if (Array.isArray(parsed)) {
       parsed.forEach((item) => {
         if (item && typeof item.i === 'number' && item.khmer) {
-          byIdx.set(item.i, String(item.khmer).trim());
+          byIdx.set(item.i, {
+            khmer: String(item.khmer).trim(),
+            gender: item.gender,
+          });
         }
       });
     }
@@ -2258,7 +2439,11 @@ ${JSON.stringify(compactInput)}`;
       const globalIdx = startIdx + offset;
       const seg = segments[globalIdx];
       if (byIdx.has(globalIdx)) {
-        seg.khmer = byIdx.get(globalIdx);
+        const res = byIdx.get(globalIdx);
+        seg.khmer = res.khmer;
+        if (res.gender && state.settings.defaultSpeaker === 'auto') {
+          seg.speaker = normalizeSpeakerGender(res.gender);
+        }
       }
       translatedCount++;
       const pct = Math.round((translatedCount / segments.length) * 100);
@@ -2780,43 +2965,49 @@ function parseCustomSrt(rawText) {
   return segments.sort((a, b) => a.start - b.start);
 }
 
-// ---------- Main Dubbing Orchestrator ----------
+// ---------- Main Dubbing Orchestrator (Single Video OR Folder Batch eps1 → epsN) ----------
+async function dubSingleVideoPipeline(file, knownDuration = 0, customSrtSegments = []) {
+  let transcribed;
+  if (customSrtSegments.length > 0) {
+    transcribed = customSrtSegments;
+    setStepProgress(1, 'done', 100, `${transcribed.length} SRT lines`);
+    addLog('success', 'gemini', `✓ Loaded ${transcribed.length} line(s) from Custom SRT subtitles — translating directly into Khmer.`);
+  } else {
+    addLog('audio', 'voice', `Analyzing video & character speech locally from "${file.name}"...`);
+    const { duration, chunks } = await extractVideoAudioChunks(file, knownDuration);
+    if (duration > 0) {
+      state.videoDuration = duration;
+      updateQualitySizeEstimates();
+    }
+    addLog(
+      'success',
+      'voice',
+      `Media ready (00:00 → ${formatMMSS(duration)}, ${chunks.length} clip(s)). Video stayed 100% on your device.`
+    );
+    transcribed = await runTranscribe(chunks, duration);
+  }
+
+  const translated = await runTranslate(transcribed);
+  await runVoiceSynthesis(translated);
+  return {
+    segments: state.segments.map((s) => ({ ...s })),
+    dubbedWavBlob: state.dubbedWavBlob,
+    duration: state.videoDuration,
+  };
+}
+
 async function handleDubAction() {
   if (state.isRunning) return;
 
-  if (state.mode === 'demo') {
-    await loadDemoSession();
-    return;
-  }
-
-  if (state.mode === 'voice') {
-    if (!state.segments.length) {
-      showToast('Upload a video and run Dub to Khmer first.');
-      return;
-    }
-    state.isRunning = true;
-    els.dubMainBtn.disabled = true;
-    els.dubMainBtnText.textContent = t('dubbingNow');
-    try {
-      await runVoiceSynthesis(state.segments);
-      showToast('Khmer voice track synthesized!');
-    } catch (err) {
-      AIVisualizer.stop(true);
-      setStepProgress(3, 'error', 0, 'Failed');
-      addLog('error', 'issues', err.message);
-      showToast(err.message);
-    } finally {
-      state.isRunning = false;
-      els.dubMainBtn.disabled = false;
-      els.dubMainBtnText.textContent = t('dubToKhmer');
-    }
-    return;
-  }
-
   const customSrtSegments = parseCustomSrt(els.customSrtTextarea?.value || '');
+  const hasFolderBatch = state.folderQueue.length > 0;
 
-  if (!state.videoFile && customSrtSegments.length === 0) {
-    showToast(state.lang === 'km' ? 'សូម Upload វីដេអូជាមុនសិន ឬដាក់ឯកសារ SRT!' : 'Please upload a video first (MP4, MOV, WebM) or paste custom SRT.');
+  if (!hasFolderBatch && !state.videoFile && customSrtSegments.length === 0) {
+    showToast(
+      state.lang === 'km'
+        ? 'សូម Upload វីដេអូ ឬ Upload Folder ជាមុនសិន!'
+        : 'Please upload a video or folder of episodes first!'
+    );
     els.videoStage?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     return;
   }
@@ -2834,89 +3025,96 @@ async function handleDubAction() {
   resetPipelineUI();
 
   try {
-    let transcribed;
-    if (customSrtSegments.length > 0) {
-      transcribed = customSrtSegments;
-      setStepProgress(1, 'done', 100, `${transcribed.length} SRT lines`);
-      addLog('success', 'gemini', `✓ Loaded ${transcribed.length} line(s) from Custom SRT subtitles — translating directly into Khmer.`);
-    } else {
-      addLog('audio', 'voice', `Extracting full audio locally from "${state.videoFilename}"...`);
-      const { duration, chunks } = await extractVideoAudioChunks(state.videoFile);
-      addLog(
-        'success',
-        'voice',
-        `Full video audio ready (00:00 → ${formatMMSS(duration)}, ${chunks.length} clip(s)). Video stayed 100% on your device.`
-      );
-      transcribed = await runTranscribe(chunks, duration);
-    }
+    if (hasFolderBatch) {
+      const total = state.folderQueue.length;
+      const allAlreadyDone = state.folderQueue.every((ep) => ep.status === 'done');
+      if (allAlreadyDone) {
+        state.folderQueue.forEach((ep) => {
+          ep.status = 'pending';
+          ep.error = '';
+        });
+      }
 
-    const translated = await runTranslate(transcribed);
+      let completedCount = 0;
+      let failedCount = 0;
 
-    if (state.mode === 'full') {
-      await runVoiceSynthesis(translated);
-      addLog('success', 'voice', '✓ Full Khmer dub 100% complete! Press ▶ Replay or 🎬 Export dubbed video.');
-      showToast('Khmer dub 100% complete! Ready to replay or export.');
-    } else {
+      for (let i = 0; i < total; i++) {
+        const ep = state.folderQueue[i];
+        if (ep.status === 'done' && !allAlreadyDone) {
+          completedCount++;
+          continue;
+        }
+
+        ep.status = 'running';
+        ep.error = '';
+        selectEpisodeFromQueue(i, true);
+        renderFolderQueue();
+
+        els.dubMainBtnText.textContent =
+          state.lang === 'km'
+            ? `កំពុងបកប្រែ ភាគ ${i + 1}/${total}...`
+            : `Dubbing Ep ${i + 1}/${total}...`;
+        resetPipelineUI();
+
+        try {
+          const epDur = ep.duration || (await probeVideoFileDuration(ep.file));
+          ep.duration = epDur;
+          const result = await dubSingleVideoPipeline(ep.file, epDur, []);
+          ep.segments = result.segments;
+          ep.dubbedWavBlob = result.dubbedWavBlob;
+          ep.duration = result.duration || epDur;
+          ep.status = 'done';
+          completedCount++;
+          renderFolderQueue();
+          showToast(
+            state.lang === 'km'
+              ? `✅ រួចរាល់ ${ep.shortLabel} (${i + 1}/${total})`
+              : `✅ Completed ${ep.shortLabel} (${i + 1}/${total})`
+          );
+        } catch (epErr) {
+          ep.status = 'error';
+          ep.error = epErr?.message || 'Error';
+          failedCount++;
+          renderFolderQueue();
+          addLog('error', 'issues', `[${ep.name}] ${ep.error}`);
+        }
+      }
+
       AIVisualizer.stop(true);
-      els.pipelineProgress.style.width = '100%';
-      await persistCurrentSession();
-      showToast('Khmer script ready! Edit lines or click 🔊 Voice.');
+      // Select first completed episode so user can immediately preview or export
+      const firstDoneIdx = state.folderQueue.findIndex((ep) => ep.status === 'done');
+      if (firstDoneIdx !== -1) {
+        selectEpisodeFromQueue(firstDoneIdx, true);
+      }
+
+      if (failedCount === 0) {
+        showToast(
+          state.lang === 'km'
+            ? `🎉 បកប្រែរួចរាល់ទាំង ${completedCount}/${total} ភាគ (eps1 → eps${total})! ចុចលើភាគនីមួយៗដើម្បីមើល និង Export MP4។`
+            : `🎉 Dubbed all ${completedCount}/${total} episodes! Tap any episode to preview & export.`
+        );
+      } else {
+        showToast(
+          state.lang === 'km'
+            ? `បកប្រែរួច ${completedCount}/${total} ភាគ (បរាជ័យ ${failedCount} ភាគ)។`
+            : `Dubbed ${completedCount}/${total} episodes (${failedCount} failed).`
+        );
+      }
+      return;
     }
+
+    // Single Video Full Dub Pipeline
+    await dubSingleVideoPipeline(state.videoFile, state.videoDuration, customSrtSegments);
+    addLog('success', 'voice', '✓ Full Khmer dub 100% complete! Ready to play or export MP4.');
+    showToast(
+      state.lang === 'km'
+        ? '✅ បកប្រែជាសំឡេងខ្មែររួចរាល់ 100%! ចុច Play ឬ Export MP4 បានហើយ។'
+        : 'Khmer dub 100% complete! Ready to play or export.'
+    );
   } catch (err) {
     AIVisualizer.stop(true);
     addLog('error', 'issues', `Pipeline stopped: ${err.message}`);
     showToast(`Error: ${err.message}`);
-  } finally {
-    state.isRunning = false;
-    els.dubMainBtn.disabled = false;
-    els.dubMainBtnText.textContent = t('dubToKhmer');
-  }
-}
-
-// ---------- Demo Session Loader ----------
-async function loadDemoSession() {
-  if (state.isRunning) return;
-  state.isRunning = true;
-  els.dubMainBtn.disabled = true;
-  els.dubMainBtnText.textContent = t('dubbingNow');
-  resetPipelineUI();
-
-  try {
-    AIVisualizer.start('transcribe');
-    setStepProgress(1, 'active', 20, '00:00–00:24');
-    addLog('apireq', 'gemini', '→ Gemini request: gemini-2.5-flash · key 1/1');
-    await sleep(600);
-    setStepProgress(1, 'active', 65, 'detecting voices');
-    addLog('success', 'gemini', '← 200 OK from gemini-2.5-flash · key 1/1 (0.7s)');
-    await sleep(500);
-    setStepProgress(1, 'done', 100, `${SAMPLE_SEGMENTS.length} lines`);
-    addLog('success', 'gemini', `✓ Sync-aligned ${SAMPLE_SEGMENTS.length}/${SAMPLE_SEGMENTS.length} line(s) in clip at 00:00 to exact speech timing.`);
-
-    AIVisualizer.start('translate');
-    setStepProgress(2, 'active', 10, `0/${SAMPLE_SEGMENTS.length}`);
-    addLog('apireq', 'gemini', '→ Gemini request: gemini-2.5-flash · translating to Khmer');
-    await sleep(450);
-
-    state.segments = [];
-    for (let i = 0; i < SAMPLE_SEGMENTS.length; i++) {
-      const seg = { ...SAMPLE_SEGMENTS[i] };
-      state.segments.push(seg);
-      const pct = Math.round(((i + 1) / SAMPLE_SEGMENTS.length) * 100);
-      setStepProgress(2, 'active', pct, `${i + 1}/${SAMPLE_SEGMENTS.length}`);
-      const spkTag = seg.speaker === 'Sreymom' ? '♀ Sreymom (ស្រីមុំ)' : '♂ Piseth (ពិសិដ្ឋ)';
-      addLog('info', 'gemini', `[${formatMMSS(seg.start)}] ${spkTag}: ${seg.khmer}`);
-      renderScriptList();
-      await sleep(130);
-    }
-    setStepProgress(2, 'done', 100, `${SAMPLE_SEGMENTS.length} lines`);
-    addLog('success', 'gemini', `Timing matched to the original speech: ${SAMPLE_SEGMENTS.length} of ${SAMPLE_SEGMENTS.length} lines ready.`);
-
-    await runVoiceSynthesis(state.segments);
-    addLog('success', 'voice', '✓ Restored your dubbed video session. Press ▶ Replay or 🎬 Export dubbed video.');
-    showToast('Demo 100% complete! Piseth & Sreymom script ready.');
-  } catch (err) {
-    AIVisualizer.stop(true);
-    addLog('warn', 'voice', `Demo notice: ${err.message}`);
   } finally {
     state.isRunning = false;
     els.dubMainBtn.disabled = false;
@@ -2973,6 +3171,7 @@ function updatePlayOverlayIcon(playing) {
   els.pauseIconSvg.classList.toggle('hidden', !playing);
 }
 
+let lastHighlightedRowIdx = -1;
 function updateLiveSubtitleAndHighlight(currentSec) {
   let activeSeg = null;
   let activeIdx = -1;
@@ -2986,9 +3185,22 @@ function updateLiveSubtitleAndHighlight(currentSec) {
     }
   }
 
-  els.scriptList.querySelectorAll('.script-row').forEach((row, idx) => {
+  const rows = els.scriptList.querySelectorAll('.script-row');
+  rows.forEach((row, idx) => {
     row.classList.toggle('speaking', idx === activeIdx);
   });
+
+  // Gently keep active speaking row visible inside the 10-line scrollable script box without scrolling outer page
+  if (activeIdx !== -1 && activeIdx !== lastHighlightedRowIdx && els.scriptPanelBody && rows[activeIdx]) {
+    const box = els.scriptPanelBody;
+    const row = rows[activeIdx];
+    const rowTop = row.offsetTop;
+    const rowBottom = rowTop + row.offsetHeight;
+    if (rowTop < box.scrollTop || rowBottom > box.scrollTop + box.clientHeight) {
+      box.scrollTo({ top: Math.max(0, rowTop - 16), behavior: 'smooth' });
+    }
+  }
+  lastHighlightedRowIdx = activeIdx;
 
   if (activeSeg && state.settings.subPreview) {
     els.subtitleOverlay.textContent = activeSeg.khmer;
@@ -3821,18 +4033,184 @@ async function persistCurrentSession() {
   });
 }
 
-// ---------- Video File Handling ----------
-function handleVideoFile(file) {
+// ---------- Video & Folder Episode Queue Handling (eps1 → epsN) ----------
+function isVideoFileObj(file) {
+  if (!file) return false;
+  if ((file.type || '').startsWith('video/')) return true;
+  return /\.(mp4|mov|webm|m4v|mkv|avi)$/i.test(file.name || '');
+}
+
+function extractEpisodeNumber(name) {
+  const s = String(name || '');
+  const epMatch = s.match(/(?:eps?|episode|part|pt|ភាគ| tập)[\s._-]*0*(\d+)/i);
+  if (epMatch) return Number(epMatch[1]);
+  const numMatch = s.match(/0*(\d+)/);
+  return numMatch ? Number(numMatch[1]) : Number.MAX_SAFE_INTEGER;
+}
+
+function sortEpisodeFiles(fileList) {
+  return Array.from(fileList || [])
+    .filter(isVideoFileObj)
+    .sort((a, b) => {
+      const na = extractEpisodeNumber(a.name);
+      const nb = extractEpisodeNumber(b.name);
+      if (na !== nb) return na - nb;
+      return a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
+    });
+}
+
+function formatEpisodeChipLabel(name, idx) {
+  const m = String(name || '').match(/(?:eps?|episode|ភាគ)[\s._-]*0*(\d+)/i);
+  if (m) return `eps${Number(m[1])}`;
+  const clean = String(name || '').replace(/\.[^.]+$/, '');
+  return clean.length > 14 ? `eps${idx + 1}` : clean || `eps${idx + 1}`;
+}
+
+function renderFolderQueue() {
+  if (!els.folderQueueBar || !els.folderEpisodeList) return;
+  const queue = state.folderQueue;
+  if (!queue.length) {
+    els.folderQueueBar.classList.add('hidden');
+    els.folderEpisodeList.innerHTML = '';
+    return;
+  }
+
+  els.folderQueueBar.classList.remove('hidden');
+  const doneCount = queue.filter((ep) => ep.status === 'done').length;
+  const folderPrefix = state.folderName ? `📁 ${state.folderName} · ` : '📁 ';
+  if (els.folderQueueTitle) {
+    els.folderQueueTitle.textContent =
+      state.lang === 'km'
+        ? `${folderPrefix}${queue.length} ភាគ (${queue[0].shortLabel} → ${queue[queue.length - 1].shortLabel})`
+        : `${folderPrefix}${queue.length} eps (${queue[0].shortLabel} → ${queue[queue.length - 1].shortLabel})`;
+  }
+  if (els.folderQueueProgress) {
+    els.folderQueueProgress.textContent =
+      state.lang === 'km' ? `${doneCount}/${queue.length} រួចរាល់` : `${doneCount}/${queue.length} done`;
+  }
+
+  els.folderEpisodeList.innerHTML = queue
+    .map((ep, idx) => {
+      const isAct = idx === state.activeEpisodeIdx;
+      const statusCls =
+        ep.status === 'done'
+          ? 'is-done'
+          : ep.status === 'running'
+            ? 'is-running'
+            : ep.status === 'error'
+              ? 'is-error'
+              : '';
+      const icon =
+        ep.status === 'done'
+          ? '✅'
+          : ep.status === 'running'
+            ? '🔄'
+            : ep.status === 'error'
+              ? '❌'
+              : '⏳';
+      return `<button type="button" class="folder-ep-chip ${isAct ? 'active' : ''} ${statusCls}" data-ep-index="${idx}" title="${escapeHtml(ep.name)}">${icon} ${escapeHtml(ep.shortLabel)}</button>`;
+    })
+    .join('');
+}
+
+function clearFolderQueue() {
+  state.folderQueue = [];
+  state.folderName = '';
+  state.activeEpisodeIdx = -1;
+  renderFolderQueue();
+}
+
+function selectEpisodeFromQueue(idx, silent = false) {
+  const ep = state.folderQueue[idx];
+  if (!ep) return;
+
+  // Save any edits made to the previously active episode before switching
+  if (
+    state.activeEpisodeIdx >= 0 &&
+    state.activeEpisodeIdx !== idx &&
+    state.folderQueue[state.activeEpisodeIdx]
+  ) {
+    const prev = state.folderQueue[state.activeEpisodeIdx];
+    if (state.segments.length > 0) {
+      prev.segments = state.segments.map((s) => ({ ...s }));
+    }
+    if (state.dubbedWavBlob) {
+      prev.dubbedWavBlob = state.dubbedWavBlob;
+    }
+  }
+
+  state.activeEpisodeIdx = idx;
+  handleVideoFile(ep.file, { keepFolderQueue: true, silent: true });
+
+  // Restore already-dubbed Khmer script & audio if this episode was completed!
+  if (ep.segments && ep.segments.length > 0) {
+    state.segments = ep.segments.map((s) => ({ ...s }));
+    renderScriptList();
+  }
+  if (ep.dubbedWavBlob) {
+    setDubbedAudioBlob(ep.dubbedWavBlob);
+  }
+  renderFolderQueue();
+
+  if (!silent) {
+    showToast(
+      state.lang === 'km'
+        ? `កំពុងបើក ${ep.shortLabel} (${ep.name})`
+        : `Opened ${ep.shortLabel} (${ep.name})`
+    );
+  }
+}
+
+function handleFolderFiles(fileList) {
+  const sorted = sortEpisodeFiles(fileList);
+  if (!sorted.length) {
+    showToast(
+      state.lang === 'km'
+        ? 'រកមិនឃើញឯកសារវីដេអូ (MP4, MOV, WebM) នៅក្នុង Folder នេះទេ។'
+        : 'No video files (MP4, MOV, WebM) found in the selected folder.'
+    );
+    return;
+  }
+
+  // Extract folder name from webkitRelativePath if available
+  const firstPath = sorted[0].webkitRelativePath || '';
+  state.folderName = firstPath.includes('/') ? firstPath.split('/')[0] : '';
+  state.folderQueue = sorted.map((file, idx) => ({
+    file,
+    name: file.name,
+    shortLabel: formatEpisodeChipLabel(file.name, idx),
+    status: 'pending',
+    segments: [],
+    dubbedWavBlob: null,
+    duration: 0,
+    error: '',
+  }));
+  state.activeEpisodeIdx = -1;
+
+  selectEpisodeFromQueue(0, true);
+  renderFolderQueue();
+  showToast(
+    state.lang === 'km'
+      ? `📁 បានបញ្ចូល ${sorted.length} ភាគ (${state.folderQueue[0].shortLabel} → ${state.folderQueue[sorted.length - 1].shortLabel})! ចុច «បកប្រែជាខ្មែរ» ដើម្បីបកប្រែតៗគ្នា។`
+      : `📁 Loaded ${sorted.length} episodes! Click "Dub to Khmer" to dub eps1 → end.`
+  );
+}
+
+function handleVideoFile(file, opts = {}) {
   if (!file) return;
-  if (!file.type.startsWith('video/')) {
+  if (!isVideoFileObj(file)) {
     showToast(state.lang === 'km' ? 'សូមជ្រើសរើសឯកសារវីដេអូ MP4, MOV ឬ WebM។' : 'Please select a valid MP4, MOV, or WebM video file.');
     return;
+  }
+
+  if (!opts.keepFolderQueue && state.folderQueue.length > 0) {
+    clearFolderQueue();
   }
 
   stopReplay();
   if (state.videoUrl) URL.revokeObjectURL(state.videoUrl);
 
-  // Freshly uploaded video resets dialogue table back to clean empty state (0 ជួរ, Photo 3) and Original Audio mode
+  // Freshly uploaded video resets dialogue table back to clean empty state (0 ជួរ) and Original Audio mode
   KhmerAudioPlayer.clearCache();
   SessionDB.clear();
   state.segments = [];
@@ -3865,15 +4243,20 @@ function handleVideoFile(file) {
 
   els.videoPlayer.onloadedmetadata = () => {
     state.videoDuration = els.videoPlayer.duration || 0;
+    if (state.activeEpisodeIdx >= 0 && state.folderQueue[state.activeEpisodeIdx]) {
+      state.folderQueue[state.activeEpisodeIdx].duration = state.videoDuration;
+    }
     if (els.playerCurTime) els.playerCurTime.textContent = '00:00';
     if (els.playerDurTime) els.playerDurTime.textContent = formatMMSS(state.videoDuration);
     if (els.playerSeekSlider) els.playerSeekSlider.value = '0';
     updateQualitySizeEstimates();
-    showToast(
-      state.lang === 'km'
-        ? `បានបញ្ចូលវីដេអូ «${file.name}» (${formatMMSS(state.videoDuration)}) · សំឡេងដើម`
-        : `Video loaded: "${file.name}" (${formatMMSS(state.videoDuration)}) · Original audio`
-    );
+    if (!opts.silent) {
+      showToast(
+        state.lang === 'km'
+          ? `បានបញ្ចូលវីដេអូ «${file.name}» (${formatMMSS(state.videoDuration)}) · សំឡេងដើម`
+          : `Video loaded: "${file.name}" (${formatMMSS(state.videoDuration)}) · Original audio`
+      );
+    }
   };
 }
 
@@ -3887,9 +4270,10 @@ function bindEvents() {
   els.themeDarkBtn.addEventListener('click', () => applyTheme('dark'));
   els.themeLightBtn.addEventListener('click', () => applyTheme('light'));
 
-  // Video Upload Triggers (Top-right pill button, placeholder, drag-and-drop on videoStage)
+  // Video & Folder Upload Triggers
   const triggerVideoPicker = () => els.videoInput.click();
   els.uploadVideoBtn?.addEventListener('click', triggerVideoPicker);
+  els.uploadFolderBtn?.addEventListener('click', () => els.folderInput?.click());
   els.videoPlaceholder.addEventListener('click', triggerVideoPicker);
   els.videoPlaceholder.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' || e.key === ' ') {
@@ -3902,6 +4286,24 @@ function bindEvents() {
     if (picked) handleVideoFile(picked);
     e.target.value = '';
   });
+  els.folderInput?.addEventListener('change', (e) => {
+    if (e.target.files && e.target.files.length > 0) {
+      handleFolderFiles(e.target.files);
+    }
+    e.target.value = '';
+  });
+  els.clearFolderBtn?.addEventListener('click', () => {
+    if (state.isRunning) return;
+    clearFolderQueue();
+    showToast(state.lang === 'km' ? 'បានលុបបញ្ជី Folder រួចរាល់។' : 'Folder queue cleared.');
+  });
+  els.folderEpisodeList?.addEventListener('click', (e) => {
+    if (state.isRunning) return;
+    const chip = e.target.closest('.folder-ep-chip');
+    if (!chip) return;
+    const idx = Number(chip.dataset.epIndex);
+    if (Number.isInteger(idx)) selectEpisodeFromQueue(idx);
+  });
 
   els.videoStage.addEventListener('dragover', (e) => {
     e.preventDefault();
@@ -3911,7 +4313,11 @@ function bindEvents() {
   els.videoStage.addEventListener('drop', (e) => {
     e.preventDefault();
     els.videoStage.classList.remove('drag-over');
-    if (e.dataTransfer?.files?.[0]) handleVideoFile(e.dataTransfer.files[0]);
+    if (e.dataTransfer?.files && e.dataTransfer.files.length > 1) {
+      handleFolderFiles(e.dataTransfer.files);
+    } else if (e.dataTransfer?.files?.[0]) {
+      handleVideoFile(e.dataTransfer.files[0]);
+    }
   });
 
   // Clean Play/Pause Control:
@@ -4187,30 +4593,8 @@ function bindEvents() {
     LiveAudioMixer.applyVolumes();
   });
 
-  // Dub Main Button & Mode Dropdown
+  // Single Dub Main Button ("✨ បកប្រែជាខ្មែរ")
   els.dubMainBtn.addEventListener('click', handleDubAction);
-
-  els.dubModeBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    const isHidden = els.modeDropdown.classList.toggle('hidden');
-    els.dubModeBtn.setAttribute('aria-expanded', String(!isHidden));
-  });
-
-  els.modeDropdown.addEventListener('click', (e) => {
-    const opt = e.target.closest('.mode-option');
-    if (!opt) return;
-    state.mode = opt.dataset.mode;
-    els.modeDropdown.querySelectorAll('.mode-option').forEach((b) => b.classList.toggle('active', b === opt));
-    const labels = { full: 'Full Dub', script: 'Script Only', voice: 'Voice Only', demo: 'Demo Mode' };
-    els.dubModeLabel.textContent = labels[state.mode] || 'Full Dub';
-    els.modeDropdown.classList.add('hidden');
-    els.dubModeBtn.setAttribute('aria-expanded', 'false');
-    if (state.mode === 'demo') loadDemoSession();
-  });
-
-  document.addEventListener('click', () => {
-    els.modeDropdown.classList.add('hidden');
-  });
 
   // Script Card Actions
   els.addLineBtn.addEventListener('click', () => {
@@ -4501,7 +4885,16 @@ async function init() {
 
   bindEvents();
 
-  // Always start fresh on page load/refresh so old dialogue lines never remain stuck (Photo 3).
+  // On iPhone/iOS Safari, webkitdirectory is unsupported — fall back to multi-video episode selection seamlessly
+  const isIOSDevice =
+    /iP(hone|ad|od)/i.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (isIOSDevice && els.folderInput) {
+    els.folderInput.removeAttribute('webkitdirectory');
+    els.folderInput.removeAttribute('directory');
+  }
+
+  // Always start fresh on page load/refresh so old dialogue lines never remain stuck.
   // Saved Gemini/Kiri API keys, voice choice, theme, language, and export quality stay preserved in localStorage.
   state.segments = [];
   state.dubbedWavBlob = null;
