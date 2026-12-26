@@ -105,25 +105,21 @@
         <span class="hud-badge hidden" id="dubActiveBadge">KHMER DUB</span>
       </div>
 
-      <!-- Clean Player Controls: Timeline + Play Button ONLY -->
+      <!-- Inline Player Row: Play Button aligned on the exact same row as Timeline Bar (Photo 2) -->
       <div class="player-controls">
-        <div class="player-time-row">
-          <span id="playerCurTime">00:00</span>
-          <span id="playerDurTime">00:00</span>
-        </div>
-
-        <input type="range" id="playerSeekSlider" class="seek-slider" min="0" max="1000" value="0" aria-label="Seek video timeline" />
-
-        <div class="player-play-only-row">
+        <div class="player-inline-row">
           <button type="button" class="play-sq-btn" id="playerPlayBtn" aria-label="Play or pause video">
-            <svg id="playIconSvg" viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+            <svg id="playIconSvg" viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
               <polygon points="6,4 20,12 6,20" />
             </svg>
-            <svg id="pauseIconSvg" class="hidden" viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+            <svg id="pauseIconSvg" class="hidden" viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
               <rect x="6" y="4" width="4.5" height="16" rx="1" />
               <rect x="13.5" y="4" width="4.5" height="16" rx="1" />
             </svg>
           </button>
+          <span class="player-time-val" id="playerCurTime">00:00</span>
+          <input type="range" id="playerSeekSlider" class="seek-slider" min="0" max="1000" value="0" aria-label="Seek video timeline" />
+          <span class="player-time-val" id="playerDurTime">00:00</span>
         </div>
       </div>
     </section>
@@ -180,7 +176,7 @@
       </div>
 
       <div class="inspector-body">
-        <!-- TAB 1: តួអង្គ (Voice Cards + Sample Preview Play Buttons per Photo 4) -->
+        <!-- TAB 1: តួអង្គ (piseth-km-kh & sreymom-km-kh + Sample Preview Play Buttons per Photo 1) -->
         <div class="tab-panel active" id="tab-voice" role="tabpanel">
           <div class="inspector-section-label" data-i18n="selectAiVoiceLabel">ជ្រើសរើសសំឡេងតួអង្គ AI (Edge-TTS ខ្មែរ / Kiri TTS)</div>
 
@@ -188,10 +184,10 @@
             <div class="voice-card" role="button" tabindex="0" data-voice-pick="Piseth" id="voiceCardPiseth">
               <div class="voice-card-info">
                 <div class="voice-card-name">Piseth</div>
-                <div class="voice-card-meta">ប្រុស · km-KH-PisethNeural</div>
+                <div class="voice-card-meta">ប្រុស · piseth-km-kh</div>
               </div>
               <div class="voice-card-actions">
-                <button type="button" class="voice-preview-btn" data-preview-voice="Piseth" id="previewPisethBtn" title="ស្តាប់សំឡេង Piseth (ប្រុស)">
+                <button type="button" class="voice-preview-btn" data-preview-voice="Piseth" id="previewPisethBtn" title="ស្តាប់សំឡេង piseth-km-kh">
                   <span class="vp-ico">▶</span>
                   <span data-i18n="voiceListenBtn">ស្តាប់</span>
                 </button>
@@ -202,10 +198,10 @@
             <div class="voice-card" role="button" tabindex="0" data-voice-pick="Sreymom" id="voiceCardSreymom">
               <div class="voice-card-info">
                 <div class="voice-card-name">Sreymom</div>
-                <div class="voice-card-meta">ស្រី · km-KH-SreymomNeural</div>
+                <div class="voice-card-meta">ស្រី · sreymom-km-kh</div>
               </div>
               <div class="voice-card-actions">
-                <button type="button" class="voice-preview-btn" data-preview-voice="Sreymom" id="previewSreymomBtn" title="ស្តាប់សំឡេង Sreymom (ស្រី)">
+                <button type="button" class="voice-preview-btn" data-preview-voice="Sreymom" id="previewSreymomBtn" title="ស្តាប់សំឡេង sreymom-km-kh">
                   <span class="vp-ico">▶</span>
                   <span data-i18n="voiceListenBtn">ស្តាប់</span>
                 </button>
@@ -216,10 +212,10 @@
             <div class="voice-card active" role="button" tabindex="0" data-voice-pick="auto" id="voiceCardAuto">
               <div class="voice-card-info">
                 <div class="voice-card-name">Auto (ប្រុស / ស្រី)</div>
-                <div class="voice-card-meta">ស្វ័យប្រវត្តិ · Piseth &amp; Sreymom</div>
+                <div class="voice-card-meta">piseth-km-kh &amp; sreymom-km-kh</div>
               </div>
               <div class="voice-card-actions">
-                <button type="button" class="voice-preview-btn" data-preview-voice="auto" id="previewAutoBtn" title="ស្តាប់សំឡេង Auto (ប្រុស + ស្រី)">
+                <button type="button" class="voice-preview-btn" data-preview-voice="auto" id="previewAutoBtn" title="ស្តាប់សំឡេង Auto (piseth-km-kh & sreymom-km-kh)">
                   <span class="vp-ico">▶</span>
                   <span data-i18n="voiceListenBtn">ស្តាប់</span>
                 </button>
@@ -705,6 +701,10 @@ gemini-flash-lite-latest</textarea>
       </details>
     </section>
   </main>
+
+  <!-- Persistent DOM Audio Elements (plays loudly on iPhone even in Silent Mode!) -->
+  <audio id="voicePreviewAudio" playsinline preload="auto" style="display:none;"></audio>
+  <audio id="khmerDubAudio" playsinline preload="auto" style="display:none;"></audio>
 
   <!-- Toast Container -->
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>

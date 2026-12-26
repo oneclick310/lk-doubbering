@@ -444,8 +444,32 @@ const els = {
   subColorPicker: $('subColorPicker'),
   subPreviewSample: $('subPreviewSample'),
 
+  voicePreviewAudio: $('voicePreviewAudio'),
+  khmerDubAudio: $('khmerDubAudio'),
   toastContainer: $('toastContainer'),
 };
+
+const SILENT_WAV_DATA_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
+function unlockHtmlAudioSync(audioEl) {
+  if (!audioEl) return;
+  try {
+    audioEl.muted = false;
+    audioEl.volume = 1.0;
+    const prevSrc = audioEl.getAttribute('src');
+    if (!prevSrc) {
+      audioEl.src = SILENT_WAV_DATA_URI;
+      const p = audioEl.play();
+      if (p && typeof p.then === 'function') {
+        p.then(() => {
+          if (audioEl.getAttribute('src') === SILENT_WAV_DATA_URI) {
+            audioEl.pause();
+          }
+        }).catch(() => {});
+      }
+    }
+  } catch {}
+}
 
 // ---------- Language & Theme Controllers ----------
 function t(key) {
@@ -1011,7 +1035,8 @@ const LiveAudioMixer = {
   },
 };
 
-// iOS Safari & Desktop WebAudio Player for Synced Khmer AI Dubbed Voice
+// iOS Safari & Desktop Player for Synced Khmer AI Dubbed Voice
+// Uses persistent gesture-unlocked <audio id="khmerDubAudio" playsinline> first so iPhone Silent Mode does NOT mute playback!
 const KhmerAudioPlayer = {
   ctx: null,
   gainNode: null,
@@ -1021,19 +1046,24 @@ const KhmerAudioPlayer = {
   isPlaying: false,
 
   unlockSync() {
+    unlockHtmlAudioSync(els.khmerDubAudio);
     const AudioCtxClass = window.AudioContext || window.webkitAudioContext;
-    if (!this.ctx) {
+    if (!this.ctx && AudioCtxClass) {
       this.ctx = new AudioCtxClass();
       this.gainNode = this.ctx.createGain();
       this.gainNode.gain.value = state.audioMix.aiVoice / 100;
       this.gainNode.connect(this.ctx.destination);
     }
-    if (this.ctx.state === 'suspended') {
+    if (this.ctx?.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
   },
 
   setVolume(v) {
+    const clamped = Math.max(0, Math.min(1, v));
+    if (els.khmerDubAudio) {
+      els.khmerDubAudio.volume = clamped;
+    }
     if (this.gainNode) {
       this.gainNode.gain.value = Math.max(0, Math.min(1.5, v));
     }
@@ -1061,13 +1091,38 @@ const KhmerAudioPlayer = {
 
   async playFrom(offsetSec = 0) {
     this.stop();
-    if (!state.dubbedWavBlob) return;
+    if (!state.dubbedWavBlob || !state.dubbedAudioUrl) return;
     this.unlockSync();
+
+    const aiVol = Math.max(0, Math.min(1, state.audioMix.aiVoice / 100));
+    const safeSec = Math.max(0, Number(offsetSec) || 0);
+
+    // Primary: persistent DOM <audio id="khmerDubAudio" playsinline> (works loudly even when iPhone Silent Switch is ON)
+    if (els.khmerDubAudio) {
+      try {
+        const el = els.khmerDubAudio;
+        if (el.getAttribute('src') !== state.dubbedAudioUrl) {
+          el.src = state.dubbedAudioUrl;
+          el.load();
+        }
+        el.muted = false;
+        el.volume = aiVol;
+        try {
+          el.currentTime = safeSec;
+        } catch {}
+        await el.play();
+        this.isPlaying = true;
+        return;
+      } catch {
+        // Fall through to WebAudio fallback below
+      }
+    }
+
     try {
       const buf = await this.ensureBuffer();
       if (!buf) return;
       if (this.ctx.state === 'suspended') await this.ctx.resume();
-      const safeOffset = Math.max(0, Math.min(buf.duration - 0.05, Number(offsetSec) || 0));
+      const safeOffset = Math.max(0, Math.min(buf.duration - 0.05, safeSec));
       if (safeOffset >= buf.duration - 0.06) return;
       const src = this.ctx.createBufferSource();
       src.buffer = buf;
@@ -1083,16 +1138,18 @@ const KhmerAudioPlayer = {
       this.isPlaying = true;
       src.start(0, safeOffset);
     } catch {
-      // HTMLAudio fallback if WebAudio fails
       if (state.dubbedAudioEl) {
-        state.dubbedAudioEl.volume = state.audioMix.aiVoice / 100;
-        state.dubbedAudioEl.currentTime = Math.max(0, Number(offsetSec) || 0);
+        state.dubbedAudioEl.volume = aiVol;
+        state.dubbedAudioEl.currentTime = safeSec;
         state.dubbedAudioEl.play().catch(() => {});
       }
     }
   },
 
   stop() {
+    if (els.khmerDubAudio) {
+      try { els.khmerDubAudio.pause(); } catch {}
+    }
     if (this.sourceNode) {
       try { this.sourceNode.stop(); } catch {}
       try { this.sourceNode.disconnect(); } catch {}
@@ -1106,6 +1163,12 @@ const KhmerAudioPlayer = {
 
   clearCache() {
     this.stop();
+    if (els.khmerDubAudio) {
+      try {
+        els.khmerDubAudio.removeAttribute('src');
+        els.khmerDubAudio.load();
+      } catch {}
+    }
     this.cachedBlob = null;
     this.cachedBuffer = null;
   },
@@ -1963,27 +2026,39 @@ async function synthViaEdgeApi(text, speaker, forceEngine = null) {
     }),
   });
   if (!resp.ok) {
-    throw new Error(`TTS API HTTP ${resp.status}`);
+    let detail = `TTS API HTTP ${resp.status}`;
+    try {
+      const errJson = await resp.json();
+      if (errJson?.error) detail = errJson.error;
+    } catch {}
+    throw new Error(detail);
   }
+  const contentType = resp.headers.get('Content-Type') || 'audio/mpeg';
   const provider = resp.headers.get('X-TTS-Provider') || 'edge-neural';
   const voiceUsed = resp.headers.get('X-TTS-Voice') || speaker;
   const arrayBuffer = await resp.arrayBuffer();
-  return { arrayBuffer, provider, voiceUsed };
+  if (!arrayBuffer || arrayBuffer.byteLength < 128) {
+    throw new Error('TTS API returned empty audio');
+  }
+  return { arrayBuffer, contentType, provider, voiceUsed };
 }
 
-// Voice Card Preview Player (▶ ស្តាប់ on Piseth / Sreymom / Auto)
+// Voice Card Preview Player (▶ ស្តាប់ on piseth-km-kh / sreymom-km-kh / Auto)
+// Uses persistent gesture-unlocked <audio id="voicePreviewAudio" playsinline> so iPhone Silent Mode never mutes speech!
 const VoicePreviewPlayer = {
   ctx: null,
   activeSource: null,
   activeVoiceKey: null,
+  activeBlobUrls: [],
+  activeResolve: null,
   runToken: 0,
 
   SAMPLES: {
-    Piseth: [{ speaker: 'Piseth', text: 'សួស្តី! ខ្ញុំឈ្មោះ ពិសិដ្ឋ សំឡេងប្រុសភាសាខ្មែរ។' }],
-    Sreymom: [{ speaker: 'Sreymom', text: 'សួស្តី! នាងខ្ញុំឈ្មោះ ស្រីមុំ សំឡេងស្រីភាសាខ្មែរ។' }],
+    Piseth: [{ speaker: 'piseth-km-kh', text: 'សួស្តី! ខ្ញុំឈ្មោះ ពិសិដ្ឋ សំឡេងប្រុសភាសាខ្មែរ។' }],
+    Sreymom: [{ speaker: 'sreymom-km-kh', text: 'សួស្តី! នាងខ្ញុំឈ្មោះ ស្រីមុំ សំឡេងស្រីភាសាខ្មែរ។' }],
     auto: [
-      { speaker: 'Piseth', text: 'សួស្តីស្រីមុំ! តើថ្ងៃនេះសុខសប្បាយជាទេ?' },
-      { speaker: 'Sreymom', text: 'ចាស ពិសិដ្ឋ! ខ្ញុំសុខសប្បាយទេ អរគុណច្រើន។' },
+      { speaker: 'piseth-km-kh', text: 'សួស្តីស្រីមុំ! តើថ្ងៃនេះសុខសប្បាយជាទេ?' },
+      { speaker: 'sreymom-km-kh', text: 'ចាស ពិសិដ្ឋ! ខ្ញុំសុខសប្បាយទេ អរគុណច្រើន។' },
     ],
   },
 
@@ -2004,16 +2079,103 @@ const VoicePreviewPlayer = {
     });
   },
 
+  cleanupUrls() {
+    while (this.activeBlobUrls.length) {
+      try { URL.revokeObjectURL(this.activeBlobUrls.pop()); } catch {}
+    }
+  },
+
   stop() {
     this.runToken++;
+    if (els.voicePreviewAudio) {
+      try {
+        els.voicePreviewAudio.onended = null;
+        els.voicePreviewAudio.onerror = null;
+        els.voicePreviewAudio.pause();
+      } catch {}
+    }
+    if (this.activeResolve) {
+      const r = this.activeResolve;
+      this.activeResolve = null;
+      try { r(); } catch {}
+    }
     if (this.activeSource) {
       try { this.activeSource.stop(); } catch {}
       try { this.activeSource.disconnect(); } catch {}
       this.activeSource = null;
     }
-    window.speechSynthesis?.cancel();
+    this.cleanupUrls();
     this.activeVoiceKey = null;
     this.setBtnState(null, 'idle');
+  },
+
+  playBlobOnHtmlAudio(blob, myToken) {
+    return new Promise((resolve, reject) => {
+      const audioEl = els.voicePreviewAudio;
+      if (!audioEl) return reject(new Error('Audio element missing'));
+      if (this.runToken !== myToken) return resolve();
+
+      const blobUrl = URL.createObjectURL(blob);
+      this.activeBlobUrls.push(blobUrl);
+
+      let settled = false;
+      let timer = null;
+      const finish = (err = null) => {
+        if (settled) return;
+        settled = true;
+        if (timer) clearTimeout(timer);
+        audioEl.onended = null;
+        audioEl.onerror = null;
+        if (this.activeResolve === finish) this.activeResolve = null;
+        if (err) reject(err);
+        else resolve();
+      };
+
+      this.activeResolve = () => finish(null);
+      timer = setTimeout(() => finish(null), 15000);
+
+      audioEl.onended = () => finish(null);
+      audioEl.onerror = () => finish(new Error('HTML audio playback error'));
+      audioEl.muted = false;
+      audioEl.volume = 1.0;
+      audioEl.src = blobUrl;
+      audioEl.load();
+
+      const p = audioEl.play();
+      if (p && typeof p.then === 'function') {
+        p.catch((err) => finish(err));
+      }
+    });
+  },
+
+  async playBufferFallback(arrayBuffer, myToken) {
+    if (this.runToken !== myToken) return;
+    const AudioCtxClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtxClass) throw new Error('Audio playback unavailable');
+    if (!this.ctx) this.ctx = new AudioCtxClass();
+    if (this.ctx.state === 'suspended') await this.ctx.resume();
+
+    const decoded = await new Promise((resolve, reject) => {
+      try {
+        const p = this.ctx.decodeAudioData(arrayBuffer.slice(0), resolve, reject);
+        if (p && typeof p.then === 'function') p.then(resolve, reject);
+      } catch (e) {
+        reject(e);
+      }
+    });
+    if (this.runToken !== myToken) return;
+
+    await new Promise((resolve) => {
+      const src = this.ctx.createBufferSource();
+      src.buffer = decoded;
+      src.connect(this.ctx.destination);
+      src.onended = () => {
+        if (this.activeSource === src) this.activeSource = null;
+        resolve();
+      };
+      this.activeSource = src;
+      src.start(0);
+    });
   },
 
   async preview(voiceKey) {
@@ -2028,73 +2190,61 @@ const VoicePreviewPlayer = {
     this.activeVoiceKey = voiceKey;
     this.setBtnState(voiceKey, 'loading');
 
-    // Synchronously unlock WebAudio inside user click gesture (iOS Safari safe)
+    // Synchronously unlock persistent <audio> AND WebAudio inside user tap gesture (iOS Safari + Silent Mode safe)
+    unlockHtmlAudioSync(els.voicePreviewAudio);
     const AudioCtxClass = window.AudioContext || window.webkitAudioContext;
-    if (!this.ctx) this.ctx = new AudioCtxClass();
-    if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+    if (!this.ctx && AudioCtxClass) this.ctx = new AudioCtxClass();
+    if (this.ctx?.state === 'suspended') this.ctx.resume().catch(() => {});
 
     const turns = this.SAMPLES[voiceKey] || this.SAMPLES.Piseth;
-    const decodeSafe = (buf) =>
-      new Promise((resolve, reject) => {
-        try {
-          const p = this.ctx.decodeAudioData(buf.slice(0), resolve, reject);
-          if (p && typeof p.then === 'function') p.then(resolve, reject);
-        } catch (e) {
-          reject(e);
-        }
-      });
 
     try {
-      const buffers = [];
+      const clips = [];
       let providerUsed = '';
+      let lastErr = null;
 
       for (const turn of turns) {
         if (this.runToken !== myToken) return;
-        let audioBuf = null;
+        let clip = null;
         try {
           const res = await synthViaEdgeApi(turn.text, turn.speaker);
           providerUsed = res.provider;
-          audioBuf = await decodeSafe(res.arrayBuffer);
-        } catch {
-          // Try Gemini TTS if user has a Gemini API key
+          clip = {
+            blob: new Blob([res.arrayBuffer], { type: res.contentType || 'audio/mpeg' }),
+            arrayBuffer: res.arrayBuffer,
+          };
+        } catch (err) {
+          lastErr = err;
+          // Fallback to Gemini TTS if user configured a Gemini API key
           try {
-            audioBuf = await synthViaGeminiTTS(turn.text, turn.speaker, this.ctx);
-            providerUsed = 'gemini-tts';
-          } catch {
-            // Fallback to browser SpeechSynthesis or soft chime so preview never crashes
-            audioBuf = null;
+            if (this.ctx) {
+              const gSpeaker = turn.speaker.includes('sreymom') ? 'Sreymom' : 'Piseth';
+              const gBuf = await synthViaGeminiTTS(turn.text, gSpeaker, this.ctx);
+              const wavBlob = encodeWav(gBuf);
+              const arrBuf = await wavBlob.arrayBuffer();
+              providerUsed = 'gemini-tts';
+              clip = { blob: wavBlob, arrayBuffer: arrBuf };
+            }
+          } catch (gErr) {
+            lastErr = gErr;
           }
         }
-        buffers.push({ turn, audioBuf });
+        if (clip) clips.push(clip);
       }
 
       if (this.runToken !== myToken) return;
+      if (clips.length === 0) {
+        throw lastErr || new Error('Khmer TTS server returned no audio');
+      }
+
       this.setBtnState(voiceKey, 'playing');
 
-      for (const item of buffers) {
+      for (const clip of clips) {
         if (this.runToken !== myToken) return;
-        if (item.audioBuf) {
-          if (this.ctx.state === 'suspended') await this.ctx.resume();
-          await new Promise((resolve) => {
-            const src = this.ctx.createBufferSource();
-            src.buffer = item.audioBuf;
-            src.connect(this.ctx.destination);
-            src.onended = () => {
-              if (this.activeSource === src) this.activeSource = null;
-              resolve();
-            };
-            this.activeSource = src;
-            src.start(0);
-          });
-        } else if ('speechSynthesis' in window) {
-          await new Promise((resolve) => {
-            const u = new SpeechSynthesisUtterance(item.turn.text);
-            u.lang = 'km-KH';
-            u.pitch = item.turn.speaker === 'Sreymom' ? 1.25 : 0.85;
-            u.onend = resolve;
-            u.onerror = resolve;
-            window.speechSynthesis.speak(u);
-          });
+        try {
+          await this.playBlobOnHtmlAudio(clip.blob, myToken);
+        } catch {
+          await this.playBufferFallback(clip.arrayBuffer, myToken);
         }
       }
 
@@ -2103,16 +2253,23 @@ const VoicePreviewPlayer = {
           providerUsed === 'kiri-tts'
             ? 'Kiri TTS'
             : providerUsed.startsWith('edge')
-              ? 'Edge Neural (Piseth/Sreymom)'
+              ? 'Edge Neural (piseth-km-kh / sreymom-km-kh)'
               : providerUsed === 'gemini-tts'
                 ? 'Gemini TTS'
                 : 'Khmer TTS';
-        showToast(state.lang === 'km' ? `🔊 កំពុងប្រើសំឡេង៖ ${label}` : `🔊 Voice source: ${label}`);
+        showToast(state.lang === 'km' ? `🔊 សំឡេង៖ ${label}` : `🔊 Voice source: ${label}`);
       }
     } catch (err) {
-      showToast(state.lang === 'km' ? 'មិនអាចសាកល្បងសំឡេងបានទេ សូមពិនិត្យអ៊ីនធឺណិត។' : `Preview failed: ${err.message}`);
+      if (this.runToken === myToken) {
+        showToast(
+          state.lang === 'km'
+            ? 'មិនអាចចាក់សំឡេងបានទេ សូមពិនិត្យអ៊ីនធឺណិត ឬបញ្ចូល Kiri/Gemini API Key។'
+            : `Voice preview unavailable: ${err.message}`
+        );
+      }
     } finally {
       if (this.runToken === myToken) {
+        this.cleanupUrls();
         this.activeVoiceKey = null;
         this.setBtnState(null, 'idle');
       }
@@ -2309,6 +2466,11 @@ function setDubbedAudioBlob(blob) {
   state.dubbedAudioEl = new Audio(state.dubbedAudioUrl);
   state.dubbedAudioEl.preload = 'auto';
   state.dubbedAudioEl.volume = state.audioMix.aiVoice / 100;
+  if (els.khmerDubAudio) {
+    els.khmerDubAudio.src = state.dubbedAudioUrl;
+    els.khmerDubAudio.volume = Math.max(0, Math.min(1, state.audioMix.aiVoice / 100));
+    els.khmerDubAudio.load();
+  }
   updateAudioModeUI();
   LiveAudioMixer.applyVolumes();
 }
@@ -3334,8 +3496,10 @@ function handleVideoFile(file) {
   stopReplay();
   if (state.videoUrl) URL.revokeObjectURL(state.videoUrl);
 
-  // Freshly uploaded video starts in Original Audio mode until user clicks «បកប្រែជាខ្មែរ»
+  // Freshly uploaded video resets dialogue table back to clean empty state (0 ជួរ, Photo 3) and Original Audio mode
   KhmerAudioPlayer.clearCache();
+  SessionDB.clear();
+  state.segments = [];
   state.dubbedWavBlob = null;
   state.dubbedAudioEl = null;
   if (state.dubbedAudioUrl) {
@@ -3343,6 +3507,11 @@ function handleVideoFile(file) {
     state.dubbedAudioUrl = null;
   }
   els.exportReadyBar?.classList.add('hidden');
+  els.dubActiveBadge?.classList.add('hidden');
+  els.subtitleOverlay?.classList.add('hidden');
+  if (els.subtitleOverlay) els.subtitleOverlay.textContent = '';
+  resetPipelineUI();
+  renderScriptList();
 
   state.videoFile = file;
   state.videoFilename = file.name;
@@ -3390,7 +3559,9 @@ function bindEvents() {
     }
   });
   els.videoInput.addEventListener('change', (e) => {
-    if (e.target.files?.[0]) handleVideoFile(e.target.files[0]);
+    const picked = e.target.files?.[0];
+    if (picked) handleVideoFile(picked);
+    e.target.value = '';
   });
 
   els.videoStage.addEventListener('dragover', (e) => {
@@ -3969,22 +4140,14 @@ async function init() {
 
   bindEvents();
 
-  if (state.settings.sessionPersist) {
-    const saved = await SessionDB.load();
-    if (saved && Array.isArray(saved.segments) && saved.segments.length > 0) {
-      state.segments = saved.segments;
-      state.videoFilename = saved.videoFilename || '';
-      state.videoDuration = saved.videoDuration || 0;
-      if (saved.dubbedWavBlob) {
-        setDubbedAudioBlob(saved.dubbedWavBlob);
-      }
-      renderScriptList();
-    } else {
-      renderScriptList();
-    }
-  } else {
-    renderScriptList();
-  }
+  // Always start fresh on page load/refresh so old dialogue lines never remain stuck (Photo 3).
+  // Saved Gemini/Kiri API keys, voice choice, theme, language, and export quality stay preserved in localStorage.
+  state.segments = [];
+  state.dubbedWavBlob = null;
+  state.dubbedAudioEl = null;
+  await SessionDB.clear();
+  resetPipelineUI();
+  renderScriptList();
   updateAudioModeUI();
 }
 

@@ -536,25 +536,32 @@ textarea {
   letter-spacing: 0.04em;
 }
 
-/* Clean Player Controls: Timeline + Play Button ONLY */
+/* Inline Player Controls: Play Button aligned on the exact same row as Timeline Bar (Photo 2) */
 .player-controls {
-  padding: 2px 16px 0;
+  padding: 4px 14px 0;
+}
+
+.player-inline-row {
   display: flex;
-  flex-direction: column;
+  align-items: center;
   gap: 8px;
 }
 
-.player-time-row {
-  display: flex;
-  justify-content: space-between;
+.player-time-val {
   font-family: var(--font-mono);
   font-size: 11px;
+  font-weight: 600;
   color: var(--text-secondary);
+  flex-shrink: 0;
+  min-width: 34px;
+  text-align: center;
 }
 
 .seek-slider {
   -webkit-appearance: none;
   appearance: none;
+  flex: 1;
+  min-width: 0;
   width: 100%;
   height: 4px;
   border-radius: 999px;
@@ -574,17 +581,10 @@ textarea {
   cursor: pointer;
 }
 
-.player-play-only-row {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding-top: 4px;
-}
-
 .play-sq-btn {
-  width: 48px;
-  height: 38px;
-  border-radius: 10px;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
   border: none;
   background: #2563eb;
   color: #ffffff;
@@ -593,7 +593,7 @@ textarea {
   justify-content: center;
   cursor: pointer;
   flex-shrink: 0;
-  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.45);
+  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.45);
   transition: background 0.15s, transform 0.1s;
 }
 

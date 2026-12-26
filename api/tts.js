@@ -8,6 +8,8 @@ const WIN_EPOCH = 11644473600n;
 const EDGE_VOICE_MAP = {
   Piseth: 'km-KH-PisethNeural',
   Sreymom: 'km-KH-SreymomNeural',
+  'piseth-km-kh': 'km-KH-PisethNeural',
+  'sreymom-km-kh': 'km-KH-SreymomNeural',
   male: 'km-KH-PisethNeural',
   female: 'km-KH-SreymomNeural',
   'km-KH-PisethNeural': 'km-KH-PisethNeural',
@@ -17,6 +19,8 @@ const EDGE_VOICE_MAP = {
 const KIRI_VOICE_MAP = {
   Piseth: 'Chanda',
   Sreymom: 'Maly',
+  'piseth-km-kh': 'Chanda',
+  'sreymom-km-kh': 'Maly',
   male: 'Chanda',
   female: 'Maly',
   'km-KH-PisethNeural': 'Chanda',
@@ -279,20 +283,31 @@ async function synthesizeGoogleKhmerFallback(text) {
   const chunks = splitTextForFallbackTts(text, 160);
   const buffers = [];
   for (const part of chunks) {
-    const url =
-      `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=km&ttsspeed=1&q=` +
-      encodeURIComponent(part);
-    const resp = await fetch(url, {
-      headers: {
-        'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36',
-        Referer: 'https://translate.google.com/',
-      },
-    });
-    if (!resp.ok) throw new Error(`Fallback Khmer TTS HTTP ${resp.status}`);
-    const arrBuf = await resp.arrayBuffer();
-    if (arrBuf.byteLength < 128) throw new Error('Fallback Khmer TTS returned empty audio');
-    buffers.push(Buffer.from(arrBuf));
+    const encoded = encodeURIComponent(part);
+    const urls = [
+      `https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=km&q=${encoded}`,
+      `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=km&ttsspeed=1&q=${encoded}`,
+    ];
+    let gotBuf = null;
+    for (const url of urls) {
+      try {
+        const resp = await fetch(url, {
+          headers: {
+            'User-Agent':
+              'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36',
+            Referer: 'https://translate.google.com/',
+          },
+        });
+        if (!resp.ok) continue;
+        const arrBuf = await resp.arrayBuffer();
+        if (arrBuf.byteLength >= 128) {
+          gotBuf = Buffer.from(arrBuf);
+          break;
+        }
+      } catch {}
+    }
+    if (!gotBuf) throw new Error('Fallback Khmer TTS returned empty audio');
+    buffers.push(gotBuf);
   }
   return Buffer.concat(buffers);
 }
