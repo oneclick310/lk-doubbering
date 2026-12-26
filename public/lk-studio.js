@@ -6959,6 +6959,8 @@ async function probeVideoThumbAndDuration(file) {
   v.muted = true;
   v.defaultMuted = true;
   v.playsInline = true;
+  v.setAttribute('playsinline', '');
+  v.setAttribute('webkit-playsinline', '');
   v.preload = 'metadata';
   v.src = tempUrl;
 
@@ -6966,7 +6968,7 @@ async function probeVideoThumbAndDuration(file) {
   let thumbUrl = '';
   try {
     await new Promise((resolve) => {
-      const to = setTimeout(resolve, 4500);
+      const to = setTimeout(resolve, 3500);
       v.onloadedmetadata = () => {
         if (Number.isFinite(v.duration) && v.duration > 0) duration = v.duration;
         clearTimeout(to);
@@ -6981,14 +6983,14 @@ async function probeVideoThumbAndDuration(file) {
 
     if (duration > 0) {
       await new Promise((resolve) => {
-        const to = setTimeout(resolve, 2000);
+        const to = setTimeout(resolve, 1400);
         const onSeeked = () => {
           clearTimeout(to);
           resolve();
         };
         v.onseeked = onSeeked;
         try {
-          v.currentTime = Math.min(0.25, duration * 0.1);
+          v.currentTime = Math.min(0.35, duration * 0.1);
         } catch {
           clearTimeout(to);
           resolve();
@@ -7001,12 +7003,14 @@ async function probeVideoThumbAndDuration(file) {
           const h = 72;
           c.width = w;
           c.height = h;
-          const cx = c.getContext('2d');
+          const cx = c.getContext('2d', { willReadFrequently: true });
           const fit = Math.max(w / v.videoWidth, h / v.videoHeight);
           const dw = v.videoWidth * fit;
           const dh = v.videoHeight * fit;
           cx.drawImage(v, (w - dw) / 2, (h - dh) / 2, dw, dh);
-          thumbUrl = c.toDataURL('image/jpeg', 0.72);
+          if (!VideoFrameKeeper.isCanvasAllBlack(cx, w, h)) {
+            thumbUrl = c.toDataURL('image/jpeg', 0.72);
+          }
         } catch {}
       }
     }
@@ -7040,12 +7044,13 @@ const FolderMergeModal = {
     }));
     this.render();
     els.folderMergeModal?.classList.remove('hidden');
-    document.body.style.overflow = 'hidden';
-    this.probeAllPending();
+    // Delay metadata probing slightly so iOS native file-picker dismissal & modal hit-testing settle cleanly!
+    setTimeout(() => {
+      if (this.isOpen) this.probeAllPending();
+    }, 120);
   },
 
   close() {
-    if (!this.isOpen) return;
     this.probeToken++;
     this.isOpen = false;
     els.folderMergeModal?.classList.add('hidden');
@@ -7065,8 +7070,20 @@ const FolderMergeModal = {
         if (!this.isOpen || token !== this.probeToken) return;
         item.duration = res.duration || 0;
         item.thumbUrl = res.thumbUrl || '';
-        this.render();
+        this.updateSummaryTexts();
+        this.updateProbedRow(i, item);
       } catch {}
+    }
+  },
+
+  updateProbedRow(idx, item) {
+    const row = els.folderModalList?.querySelector(`.fm-row[data-fm-row="${idx}"]`);
+    if (!row) return;
+    const badge = row.querySelector('.fm-time-badge');
+    if (badge) badge.textContent = item.duration > 0 ? formatClockMmSs(item.duration) : '--:--';
+    const thumb = row.querySelector('.fm-thumb');
+    if (thumb && item.thumbUrl) {
+      thumb.innerHTML = `<img src="${item.thumbUrl}" alt="" />`;
     }
   },
 
@@ -7106,7 +7123,7 @@ const FolderMergeModal = {
     this.render();
   },
 
-  render() {
+  updateSummaryTexts() {
     const items = this.pendingItems;
     const count = items.length;
     const totalSec = items.reduce((acc, it) => acc + (it.duration || 0), 0);
@@ -7131,6 +7148,11 @@ const FolderMergeModal = {
           ? `🔗 Temp Merge ជា ១ រឿង (${count} · ~${approxMin} នាទី)`
           : `🔗 Temp Merge ជា ១ រឿង (${count} ភាគ)`;
     }
+  },
+
+  render() {
+    this.updateSummaryTexts();
+    const items = this.pendingItems;
     if (els.folderModalList) {
       els.folderModalList.innerHTML = items
         .map((it, idx) => {
@@ -7139,7 +7161,7 @@ const FolderMergeModal = {
             : '🎬';
           const timeText = it.duration > 0 ? formatClockMmSs(it.duration) : '--:--';
           return `
-            <div class="fm-row ${idx === 0 ? 'is-first' : ''}">
+            <div class="fm-row ${idx === 0 ? 'is-first' : ''}" data-fm-row="${idx}">
               <div class="fm-thumb">${thumbHtml}</div>
               <span class="fm-dot"></span>
               <span class="fm-title" title="${escapeHtml(it.name)}">${idx + 1}. ${escapeHtml(it.name)}</span>
@@ -7192,6 +7214,7 @@ const FolderMergeModal = {
     );
   },
 };
+window.FolderMergeModal = FolderMergeModal;
 
 function handleFolderFiles(fileList) {
   const sorted = sortEpisodeFiles(fileList);
@@ -8021,29 +8044,37 @@ function bindEvents() {
     }
   });
 
-  // --- MODAL FOLDER (Photo 6 / photo-7.jpg): Multi-Video Confirm Events ---
-  els.closeFolderModalXBtn?.addEventListener('click', () => FolderMergeModal.close());
-  els.cancelFolderModalBtn?.addEventListener('click', () => FolderMergeModal.close());
-  els.confirmFolderMergeBtn?.addEventListener('click', () => FolderMergeModal.confirm());
+  // --- MODAL FOLDER: Unified Delegated Multi-Video Confirm Events (iOS + Desktop safe) ---
   els.folderMergeModal?.addEventListener('click', (e) => {
-    if (e.target === els.folderMergeModal) FolderMergeModal.close();
-  });
-  els.folderModalAddBtn?.addEventListener('click', () => {
-    if (els.folderAddMoreInput) {
-      els.folderAddMoreInput.value = '';
-      els.folderAddMoreInput.click();
+    if (e.target === els.folderMergeModal) {
+      FolderMergeModal.close();
+      return;
     }
+    if (e.target.closest('#closeFolderModalXBtn') || e.target.closest('#cancelFolderModalBtn')) {
+      e.preventDefault();
+      FolderMergeModal.close();
+      return;
+    }
+    if (e.target.closest('#confirmFolderMergeBtn')) {
+      e.preventDefault();
+      FolderMergeModal.confirm();
+      return;
+    }
+    const rmBtn = e.target.closest('button[data-fm-remove]');
+    if (rmBtn) {
+      e.preventDefault();
+      FolderMergeModal.removeAt(Number(rmBtn.dataset.fmRemove));
+      return;
+    }
+  });
+  els.folderModalAddBtn?.addEventListener('pointerdown', () => {
+    if (els.folderAddMoreInput) els.folderAddMoreInput.value = '';
   });
   els.folderAddMoreInput?.addEventListener('change', (e) => {
     if (e.target.files && e.target.files.length > 0) {
       FolderMergeModal.addMoreFiles(e.target.files);
     }
     e.target.value = '';
-  });
-  els.folderModalList?.addEventListener('click', (e) => {
-    const rmBtn = e.target.closest('button[data-fm-remove]');
-    if (!rmBtn) return;
-    FolderMergeModal.removeAt(Number(rmBtn.dataset.fmRemove));
   });
 
   // --- MODAL 2 (Photo 7 / photo-7_2.jpg): Export Dubbed Video Modal Events ---
