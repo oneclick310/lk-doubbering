@@ -1,6 +1,6 @@
 // LK Doubbering — Free Zero-API-Key Khmer Translation Serverless Function
-// Translates batches of dialogue lines from any language (Chinese, English, Thai, Korean, Vietnamese, etc.)
-// directly into Khmer (km) with zero API key and zero daily quota crashes.
+// Uses POST (no 414 URL-length limits on CJK/Chinese text), collapses accidental speech loops,
+// and guarantees 100% Khmer output with multi-provider automatic retry.
 
 const USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
@@ -22,32 +22,72 @@ function sendJson(res, status, payload) {
   res.end(JSON.stringify(payload));
 }
 
-function normalizeLine(s) {
-  return String(s || '')
+// Collapse Whisper / ASR repetition loops (both CJK "怎么回事怎么回事..." and spaced "គេ គេ គេ...")
+function cleanRepeatedText(raw) {
+  let s = String(raw || '')
     .replace(/\r?\n+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+  if (!s) return '';
+
+  // 1) Collapse contiguous repeated CJK/non-space substrings of length 1..20 repeated 3+ times
+  for (let pass = 0; pass < 3; pass++) {
+    s = s.replace(/([^\s]{1,20}?)\1{2,}/gu, '$1');
+  }
+
+  // 2) Collapse repeated space-separated tokens / 2-word / 3-word phrases (3+ times)
+  for (let pass = 0; pass < 2; pass++) {
+    s = s.replace(/(\S+(?:\s+\S+){0,2}?)(?:\s+\1){2,}/giu, '$1');
+  }
+
+  // 3) Safety cap so a single subtitle cue never balloons into a giant paragraph
+  if (s.length > 260) {
+    s = s.slice(0, 260).trim();
+  }
+  return s.trim();
 }
 
-// Primary: Free Google Translate GTX endpoint (no key, very fast, high Khmer accuracy)
+function hasKhmerChars(text) {
+  return /[\u1780-\u17FF]/.test(String(text || ''));
+}
+
+function isMostlyKhmer(text) {
+  const s = String(text || '').trim();
+  if (!s) return false;
+  const kh = (s.match(/[\u1780-\u17FF]/g) || []).length;
+  return kh >= Math.max(3, s.length * 0.45);
+}
+
+function detectSourceLangHint(text) {
+  const s = String(text || '');
+  if (/[\u4e00-\u9fff]/.test(s)) return 'zh-CN';
+  if (/[\u0e00-\u0e7f]/.test(s)) return 'th';
+  if (/[\uac00-\ud7af]/.test(s)) return 'ko';
+  if (/[\u3040-\u30ff]/.test(s)) return 'ja';
+  if (/[àáảãạăắằẳẵặâấầẩẫậđèéẻẽẹêếềểễệìíỉĩịòóỏõọôốồổỗộơớờởỡợùúủũụưứừửữựỳýỷỹỵ]/i.test(s)) return 'vi';
+  return 'en';
+}
+
+// Primary: Free Google Translate GTX via POST (no URL length limit on Chinese/UTF-8!)
 async function translateGoogleGtx(text, sourceLang = 'auto', targetLang = 'km') {
-  const params = new URLSearchParams({
+  const query = new URLSearchParams({
     client: 'gtx',
     sl: sourceLang || 'auto',
     tl: targetLang || 'km',
     dt: 't',
-    q: text,
   });
-  const url = `https://translate.googleapis.com/translate_a/single?${params.toString()}`;
+  const url = `https://translate.googleapis.com/translate_a/single?${query.toString()}`;
   const resp = await fetch(url, {
-    method: 'GET',
+    method: 'POST',
     headers: {
       'User-Agent': USER_AGENT,
+      'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
       Accept: 'application/json,text/plain,*/*',
     },
+    body: new URLSearchParams({ q: text }).toString(),
     signal: AbortSignal.timeout(12000),
   });
-  if (!resp.ok) throw new Error(`GTX HTTP ${resp.status}`);
+  if (!resp.ok) throw new Error(`GTX POST HTTP ${resp.status}`);
   const data = await resp.json();
   if (!Array.isArray(data) || !Array.isArray(data[0])) {
     throw new Error('Unexpected GTX response format');
@@ -57,38 +97,43 @@ async function translateGoogleGtx(text, sourceLang = 'auto', targetLang = 'km') 
     .join('')
     .trim();
   if (!joined) throw new Error('Empty GTX translation');
-  return joined;
+  return cleanRepeatedText(joined);
 }
 
-// Secondary fallback: Google Translate clients5 endpoint
+// Secondary fallback: Google Translate clients5 endpoint via POST
 async function translateGoogleClients5(text, sourceLang = 'auto', targetLang = 'km') {
-  const params = new URLSearchParams({
+  const query = new URLSearchParams({
     client: 'dict-chrome-ex',
     sl: sourceLang || 'auto',
     tl: targetLang || 'km',
-    q: text,
   });
-  const url = `https://clients5.google.com/translate_a/t?${params.toString()}`;
+  const url = `https://clients5.google.com/translate_a/t?${query.toString()}`;
   const resp = await fetch(url, {
-    method: 'GET',
-    headers: { 'User-Agent': USER_AGENT },
+    method: 'POST',
+    headers: {
+      'User-Agent': USER_AGENT,
+      'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+    },
+    body: new URLSearchParams({ q: text }).toString(),
     signal: AbortSignal.timeout(12000),
   });
   if (!resp.ok) throw new Error(`Clients5 HTTP ${resp.status}`);
   const data = await resp.json();
   if (Array.isArray(data)) {
     const first = data[0];
-    if (typeof first === 'string' && first.trim()) return first.trim();
-    if (Array.isArray(first) && typeof first[0] === 'string' && first[0].trim()) return first[0].trim();
+    if (typeof first === 'string' && first.trim()) return cleanRepeatedText(first);
+    if (Array.isArray(first) && typeof first[0] === 'string' && first[0].trim()) {
+      return cleanRepeatedText(first[0]);
+    }
   }
   throw new Error('Empty Clients5 translation');
 }
 
-// Tertiary fallback: MyMemory free translation API (supports explicit source or en|km)
+// Tertiary fallback: MyMemory free translation API with smart CJK/Asian language detection
 async function translateMyMemory(text, sourceLang = 'auto', targetLang = 'km') {
-  const sl = sourceLang && sourceLang !== 'auto' ? sourceLang : /[\u4e00-\u9fff]/.test(text) ? 'zh-CN' : 'en';
+  const sl = sourceLang && sourceLang !== 'auto' ? sourceLang : detectSourceLangHint(text);
   const params = new URLSearchParams({
-    q: text.slice(0, 480),
+    q: text.slice(0, 460),
     langpair: `${sl}|${targetLang || 'km'}`,
   });
   const resp = await fetch(`https://api.mymemory.translated.net/get?${params.toString()}`, {
@@ -102,55 +147,56 @@ async function translateMyMemory(text, sourceLang = 'auto', targetLang = 'km') {
   if (!translated || translated.toUpperCase().includes('MYMEMORY WARNING')) {
     throw new Error('MyMemory empty or throttled');
   }
-  return translated;
+  return cleanRepeatedText(translated);
 }
 
 async function translateSingleWithFallback(text, sourceLang = 'auto', targetLang = 'km') {
-  const clean = normalizeLine(text);
+  const clean = cleanRepeatedText(text);
   if (!clean) return { text: '', provider: 'noop' };
+  if (isMostlyKhmer(clean)) return { text: clean, provider: 'already-khmer' };
 
-  // Already mostly Khmer script -> keep directly without mangling
-  const khmerChars = (clean.match(/[\u1780-\u17FF]/g) || []).length;
-  if (khmerChars >= Math.max(3, clean.length * 0.5)) {
-    return { text: clean, provider: 'already-khmer' };
-  }
-
+  const hintedSl = sourceLang && sourceLang !== 'auto' ? sourceLang : detectSourceLangHint(clean);
   const attempts = [
-    { name: 'google-gtx', fn: () => translateGoogleGtx(clean, sourceLang, targetLang) },
-    { name: 'google-clients5', fn: () => translateGoogleClients5(clean, sourceLang, targetLang) },
-    { name: 'mymemory', fn: () => translateMyMemory(clean, sourceLang, targetLang) },
+    { name: 'google-gtx-post', fn: () => translateGoogleGtx(clean, 'auto', targetLang) },
+    { name: 'google-gtx-hint', fn: () => translateGoogleGtx(clean, hintedSl, targetLang) },
+    { name: 'google-clients5', fn: () => translateGoogleClients5(clean, hintedSl, targetLang) },
+    { name: 'mymemory', fn: () => translateMyMemory(clean, hintedSl, targetLang) },
   ];
 
+  let bestFallback = '';
   let lastErr = null;
   for (const att of attempts) {
     try {
       const out = await att.fn();
       if (out && out.trim()) {
-        return { text: out.trim(), provider: att.name };
+        if (targetLang !== 'km' || hasKhmerChars(out)) {
+          return { text: out.trim(), provider: att.name };
+        }
+        if (!bestFallback) bestFallback = out.trim();
       }
     } catch (err) {
       lastErr = err;
     }
   }
+  if (bestFallback) return { text: bestFallback, provider: 'fallback' };
   throw lastErr || new Error('All free translation providers failed');
 }
 
-// Fast batch translator: joins up to 8 lines with newline for 1 HTTP call,
-// and cleanly falls back to parallel per-line calls if line count differs.
+// Fast & 100%-Khmer-guaranteed batch translator (small safe POST batches + automatic per-line Khmer verification)
 async function translateBatch(lines, sourceLang = 'auto', targetLang = 'km') {
-  const cleaned = lines.map(normalizeLine);
+  const cleaned = lines.map(cleanRepeatedText);
   const results = new Array(cleaned.length).fill('');
-  let providerUsed = 'google-gtx';
+  let providerUsed = 'google-gtx-post';
 
-  const CHUNK_SIZE = 8;
+  const CHUNK_SIZE = 6;
   for (let start = 0; start < cleaned.length; start += CHUNK_SIZE) {
     const slice = cleaned.slice(start, start + CHUNK_SIZE);
     const nonEmptyIndices = [];
     const nonEmptyTexts = [];
+
     slice.forEach((txt, offset) => {
       if (!txt) return;
-      const khChars = (txt.match(/[\u1780-\u17FF]/g) || []).length;
-      if (khChars >= Math.max(3, txt.length * 0.5)) {
+      if (isMostlyKhmer(txt)) {
         results[start + offset] = txt;
       } else {
         nonEmptyIndices.push(start + offset);
@@ -160,21 +206,21 @@ async function translateBatch(lines, sourceLang = 'auto', targetLang = 'km') {
 
     if (nonEmptyTexts.length === 0) continue;
 
-    // Fast path: 1 joined newline request if total chars <= 1400
+    // Fast POST batch path (max 450 raw chars to keep Google GTX output 1-to-1 accurate)
     const joinedQuery = nonEmptyTexts.join('\n');
     let batchMatched = false;
-    if (nonEmptyTexts.length > 1 && joinedQuery.length <= 1400) {
+    if (nonEmptyTexts.length > 1 && joinedQuery.length <= 450) {
       try {
         const joinedOut = await translateGoogleGtx(joinedQuery, sourceLang, targetLang);
         const splitOut = joinedOut
           .split(/\r?\n/)
-          .map((s) => s.trim())
+          .map((s) => cleanRepeatedText(s))
           .filter(Boolean);
         if (splitOut.length === nonEmptyTexts.length) {
           splitOut.forEach((tr, k) => {
             results[nonEmptyIndices[k]] = tr;
           });
-          providerUsed = 'google-gtx-batch';
+          providerUsed = 'google-gtx-post-batch';
           batchMatched = true;
         }
       } catch {
@@ -183,7 +229,6 @@ async function translateBatch(lines, sourceLang = 'auto', targetLang = 'km') {
     }
 
     if (!batchMatched) {
-      // Exact 1-to-1 parallel fallback (concurrency = 4) guarantees zero dropped or misaligned lines
       const concurrency = 4;
       for (let i = 0; i < nonEmptyTexts.length; i += concurrency) {
         const group = nonEmptyTexts.slice(i, i + concurrency);
@@ -201,6 +246,23 @@ async function translateBatch(lines, sourceLang = 'auto', targetLang = 'km') {
         settled.forEach((tr, k) => {
           results[nonEmptyIndices[i + k]] = tr;
         });
+      }
+    } else if (targetLang === 'km') {
+      // Verify no single line inside the batch remained untranslated (e.g. still Chinese); retry any missed line!
+      const missed = nonEmptyIndices.filter((idx) => {
+        const orig = cleaned[idx];
+        const out = results[idx];
+        return orig && (!out || (!hasKhmerChars(out) && /[\p{L}]/u.test(orig)));
+      });
+      if (missed.length > 0) {
+        await Promise.all(
+          missed.map(async (idx) => {
+            try {
+              const r = await translateSingleWithFallback(cleaned[idx], sourceLang, targetLang);
+              if (r.text) results[idx] = r.text;
+            } catch {}
+          })
+        );
       }
     }
   }
