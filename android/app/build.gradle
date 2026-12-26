@@ -1,0 +1,51 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.lkdoubbering.app'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.lkdoubbering.app"
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName "1.0.0"
+    }
+
+    signingConfigs {
+        release {
+            def ksFile = file("lk-release.jks")
+            if (ksFile.exists()) {
+                storeFile ksFile
+                storePassword System.getenv("LK_STORE_PASS") ?: "lkdoubbering2026"
+                keyAlias System.getenv("LK_KEY_ALIAS") ?: "lkkey"
+                keyPassword System.getenv("LK_KEY_PASS") ?: "lkdoubbering2026"
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            shrinkResources false
+            def ksFile = file("lk-release.jks")
+            if (ksFile.exists()) {
+                signingConfig signingConfigs.release
+            } else {
+                signingConfig signingConfigs.debug
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'androidx.core:core:1.13.1'
+}

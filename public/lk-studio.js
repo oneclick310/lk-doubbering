@@ -5363,9 +5363,53 @@ let lastExportFileName = '';
 let lastExportMime = 'video/mp4';
 let batchExportResults = [];
 
+async function saveBlobViaAndroidApkBridge(blob, fileName, mime) {
+  const bridge = window.AndroidBridge;
+  if (!bridge || typeof bridge.beginFileSave !== 'function') return false;
+  try {
+    const cleanMime = (mime || 'video/mp4').split(';')[0];
+    const sessionId = bridge.beginFileSave(fileName, cleanMime);
+    if (!sessionId) return false;
+
+    const arr = new Uint8Array(await blob.arrayBuffer());
+    const CHUNK_BYTES = 384 * 1024; // 384 KB chunks stay well under Android Binder IPC limit
+    for (let offset = 0; offset < arr.length; offset += CHUNK_BYTES) {
+      const slice = arr.subarray(offset, Math.min(arr.length, offset + CHUNK_BYTES));
+      let bin = '';
+      for (let i = 0; i < slice.length; i++) bin += String.fromCharCode(slice[i]);
+      const ok = bridge.appendFileChunk(sessionId, btoa(bin));
+      if (!ok) {
+        try { bridge.cancelFileSave?.(sessionId); } catch {}
+        return false;
+      }
+      if (offset % (CHUNK_BYTES * 4) === 0) await sleep(5);
+    }
+
+    const savedPath = bridge.finishFileSave(sessionId);
+    if (savedPath) {
+      showToast(
+        state.lang === 'km'
+          ? `✅ បានរក្សាទុកចូល Gallery / Movies: ${fileName}`
+          : `✅ Saved to Gallery / Movies: ${fileName}`
+      );
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 async function saveBlobToGalleryOrDownload(blob, url, fileName, mime, isUserGesture = false) {
   if (!blob || !url) return false;
   const cleanMime = (mime || 'video/mp4').split(';')[0];
+
+  // Android APK Native MediaStore Bridge: saves MP4 directly into Gallery / Movies/LK Doubbering!
+  if (window.AndroidBridge && typeof window.AndroidBridge.beginFileSave === 'function') {
+    const saved = await saveBlobViaAndroidApkBridge(blob, fileName, cleanMime);
+    if (saved) return true;
+  }
+
   const file = new File([blob], fileName, { type: cleanMime });
 
   // iOS Safari & Android Chrome: Native Share Sheet lets user tap "Save Video" directly into Photos / Gallery!
@@ -8410,13 +8454,20 @@ async function init() {
 
   bindEvents();
 
-  // On iPhone/iOS Safari, webkitdirectory is unsupported — fall back to multi-video episode selection seamlessly
-  const isIOSDevice =
-    /iP(hone|ad|od)/i.test(navigator.userAgent) ||
+  // On iOS Safari and Android mobile/APK WebView, webkitdirectory can block multi-video picking;
+  // fall back cleanly to native multi-video selection (multiple accept="video/*")!
+  const isMobilePickerEnv =
+    Boolean(window.AndroidBridge) ||
+    /iP(hone|ad|od)|Android/i.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  if (isIOSDevice && els.folderInput) {
+  if (isMobilePickerEnv && els.folderInput) {
     els.folderInput.removeAttribute('webkitdirectory');
     els.folderInput.removeAttribute('directory');
+  }
+
+  // Register lightweight network-first PWA Service Worker
+  if ('serviceWorker' in navigator && !window.AndroidBridge) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
 
   // Always start fresh on page load/refresh so old dialogue lines never remain stuck.
