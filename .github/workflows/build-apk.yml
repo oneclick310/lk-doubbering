@@ -50,13 +50,6 @@ jobs:
               -dname "CN=LK Doubbering, OU=Studio, O=LK Doubbering, L=Phnom Penh, S=Phnom Penh, C=KH"
           fi
 
-      - name: Bundle Offline Web Studio Assets into APK
-        run: |
-          rm -rf android/app/src/main/assets/www
-          mkdir -p android/app/src/main/assets/www
-          cp -r public/. android/app/src/main/assets/www/
-          ls -la android/app/src/main/assets/www
-
       - name: Build Signed Release APK
         working-directory: android
         run: |

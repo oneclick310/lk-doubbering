@@ -5,10 +5,10 @@ export default function handler(req, res) {
   res.statusCode = 200;
   res.end(
     JSON.stringify({
-      versionCode: 6,
-      versionName: '0.0.10',
+      versionCode: 7,
+      versionName: '0.0.11',
       apkUrl: 'https://github.com/oneclick310/lk-doubbering/releases/download/v1.0.0-apk/LK-Doubbering.apk',
-      notes: 'ជួសជុល OrtRun error 6 + បន្ថែមប៊ូតុង បញ្ចប់ + បិទការចម្លងអក្សរ + កែលម្អ Setting & សំឡេងផ្ទៃខាងក្រោយ (v0.0.10)។',
+      notes: 'បន្ថែមប្រអប់ Gemini API Key 5 ប្រឡោះ + បកប្រែដោយ Gemini + ត្រឡប់មក Online + Logo ថ្មី (v0.0.11)។',
     })
   );
 }

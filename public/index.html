@@ -16,7 +16,7 @@
   <meta name="apple-mobile-web-app-title" content="LK Doubbering" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="./styles.css?v=20261226h" />
+  <link rel="stylesheet" href="./styles.css?v=20261226i" />
 </head>
 <body>
   <!-- Clean Top Bar: Logo + Brand (Left) | EN/ខ្មែរ + Night🌙/Light☀️ + ⚙️ Setting (Right) -->
@@ -24,27 +24,7 @@
     <div class="topbar-inner">
       <a href="#top" class="brand" id="brandLink" aria-label="LK Doubbering Home">
         <div class="brand-icon" aria-hidden="true">
-          <svg viewBox="0 0 64 64" width="34" height="34" fill="none">
-            <defs>
-              <linearGradient id="brandBg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#171232" />
-                <stop offset="50%" stop-color="#0b0c1e" />
-                <stop offset="100%" stop-color="#0f172a" />
-              </linearGradient>
-              <linearGradient id="brandNeon" x1="10" y1="14" x2="54" y2="50" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#c084fc" />
-                <stop offset="50%" stop-color="#818cf8" />
-                <stop offset="100%" stop-color="#38bdf8" />
-              </linearGradient>
-            </defs>
-            <rect x="1.5" y="1.5" width="61" height="61" rx="15" fill="url(#brandBg)" stroke="url(#brandNeon)" stroke-opacity="0.45" stroke-width="1.5" />
-            <path d="M15 35C15 24.5 22.6 16 32 16C41.4 16 49 24.5 49 35" stroke="url(#brandNeon)" stroke-width="3.6" stroke-linecap="round" />
-            <rect x="11" y="31" width="7.5" height="15" rx="3.75" fill="#a855f7" />
-            <rect x="45.5" y="31" width="7.5" height="15" rx="3.75" fill="#38bdf8" />
-            <rect x="24.5" y="22.5" width="15" height="23" rx="7.5" fill="url(#brandNeon)" />
-            <path d="M29.5 30.2L36.8 34L29.5 37.8V30.2Z" fill="#0b0c1e" />
-            <path d="M25 49H39" stroke="url(#brandNeon)" stroke-width="2.6" stroke-linecap="round" />
-          </svg>
+          <img src="./icons/logo.png" alt="LK Doubbering" width="34" height="34" class="brand-logo-img" draggable="false">
         </div>
         <div class="brand-text">
           <span class="brand-top">LK</span>
@@ -929,6 +909,9 @@
         <button type="button" class="apk-st-nav-item active" data-st-tab="updates">
           <span class="st-ico">🔄</span><span>Check Updates</span>
         </button>
+        <button type="button" class="apk-st-nav-item" data-st-tab="gemini">
+          <span class="st-ico">🔑</span><span>Gemini API</span>
+        </button>
         <button type="button" class="apk-st-nav-item" data-st-tab="about">
           <span class="st-ico">ℹ️</span><span>About App</span>
         </button>
@@ -940,9 +923,9 @@
         <div class="apk-st-pane active" data-st-pane="updates">
           <div class="st-section-title">CHECK FOR UPDATES</div>
           <div class="st-card">
-            <div class="st-kv-row"><span>Installed Version</span><strong id="stInstalledVerVal">v0.0.10</strong></div>
-            <div class="st-kv-row"><span>Latest Version</span><strong id="stLatestVerVal" style="color:#38bdf8;">v0.0.10</strong></div>
-            <div class="st-kv-row"><span>Mode</span><strong id="stBridgeStatusVal" style="color:#34d399;">Auto Sync &amp; Offline Ready ✓</strong></div>
+            <div class="st-kv-row"><span>Installed Version</span><strong id="stInstalledVerVal">v0.0.11</strong></div>
+            <div class="st-kv-row"><span>Latest Version</span><strong id="stLatestVerVal" style="color:#38bdf8;">v0.0.11</strong></div>
+            <div class="st-kv-row"><span>Mode</span><strong id="stBridgeStatusVal" style="color:#34d399;">Online ✓</strong></div>
             <p class="st-note-text" id="stUpdateStatusText">ចុចប៊ូតុងខាងក្រោមដើម្បីពិនិត្យ និង Update ផ្ទាល់ក្នុងកម្មវិធី ដោយមិនចាំបាច់លោតទៅ Website ឡើយ។</p>
 
             <div class="st-upd-progress-wrap hidden" id="stUpdateProgressWrap">
@@ -962,20 +945,37 @@
           </div>
         </div>
 
+        <!-- TAB: Gemini API Keys (5 slots) -->
+        <div class="apk-st-pane" data-st-pane="gemini">
+          <div class="st-section-title">GEMINI API KEY (5 ប្រឡោះ)</div>
+          <div class="st-card">
+            <p class="st-note-text">ដាក់ Gemini API Key ដើម្បីឲ្យការបកប្រែស្តាប់សំឡេងតួអង្គ និងអានអក្សរលើអេក្រង់តាមវិនាទីបានល្អឥតខ្ចោះ។ ប្រើបានដល់ 5 Key (ប្តូរស្វ័យប្រវត្តិពេល Key ណាមួយអស់កូតា)។</p>
+            <div class="st-key-list">
+              <input type="password" id="stGeminiKey1" class="st-key-input" placeholder="Gemini API Key #1" autocomplete="off" spellcheck="false" />
+              <input type="password" id="stGeminiKey2" class="st-key-input" placeholder="Gemini API Key #2" autocomplete="off" spellcheck="false" />
+              <input type="password" id="stGeminiKey3" class="st-key-input" placeholder="Gemini API Key #3" autocomplete="off" spellcheck="false" />
+              <input type="password" id="stGeminiKey4" class="st-key-input" placeholder="Gemini API Key #4" autocomplete="off" spellcheck="false" />
+              <input type="password" id="stGeminiKey5" class="st-key-input" placeholder="Gemini API Key #5" autocomplete="off" spellcheck="false" />
+            </div>
+            <p class="st-note-text" id="stGeminiStatus"></p>
+            <button type="button" class="st-key-get-btn" id="stGeminiGetKeyBtn">🔗 ចូលទៅយក Gemini API Key</button>
+          </div>
+        </div>
+
         <!-- TAB 2: About LK Doubbering -->
         <div class="apk-st-pane" data-st-pane="about">
           <div class="st-section-title">ABOUT LK DOUBBERING</div>
           <div class="st-about-card">
             <img src="./icons/icon-192.png" alt="LK Doubbering Logo" class="st-about-logo" />
             <h4>LK Doubbering</h4>
-            <span class="st-about-ver" id="stAboutVerVal">LK Doubbering · v0.0.10</span>
-            <p>កម្មវិធីបញ្ចូលសំឡេងខ្មែរ AI (ពិសិដ្ឋ &amp; ស្រីមុំ) 100% ឥតគិតថ្លៃ សម្រាប់វីដេអូ 9:16 និងរឿងភាគ អាចប្រើបានទាំង Online និង Offline។</p>
+            <span class="st-about-ver" id="stAboutVerVal">LK Doubbering · v0.0.11</span>
+            <p>កម្មវិធីបញ្ចូលសំឡេងខ្មែរ AI (ពិសិដ្ឋ &amp; ស្រីមុំ) 100% ឥតគិតថ្លៃ សម្រាប់វីដេអូ 9:16 និងរឿងភាគ អាចប្រើបានក្នុងលក្ខណៈ Online។</p>
           </div>
         </div>
       </div>
 
       <div class="apk-st-footer">
-        <span class="apk-st-ver-pill" id="apkStVersionTag">v0.0.10</span>
+        <span class="apk-st-ver-pill" id="apkStVersionTag">v0.0.11</span>
         <button type="button" class="exp-close-btn" id="doneApkSettingsBtn">បិទ</button>
       </div>
     </div>
@@ -988,6 +988,6 @@
   <!-- Toast Container -->
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
-  <script src="./lk-studio.js?v=20261226h" type="module"></script>
+  <script src="./lk-studio.js?v=20261226i" type="module"></script>
 </body>
 </html>

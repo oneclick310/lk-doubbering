@@ -126,6 +126,15 @@ textarea {
   flex-shrink: 0;
 }
 
+.brand-logo-img {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  object-fit: cover;
+  background: #fff;
+  pointer-events: none;
+}
+
 .brand-icon {
   display: flex;
   align-items: center;
@@ -2182,7 +2191,8 @@ textarea {
     gap: 5px;
   }
 
-  .brand-icon svg {
+  .brand-icon svg,
+  .brand-logo-img {
     width: 26px;
     height: 26px;
   }
@@ -4364,3 +4374,22 @@ body * {
 
 
 
+
+/* Gemini API key slots */
+.st-key-list { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
+.st-key-input {
+  width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 10px;
+  border: 1px solid rgba(148,163,184,0.28); background: rgba(15,23,42,0.6);
+  color: inherit; font-size: 13px; user-select: text; -webkit-user-select: text;
+}
+.st-key-input:focus { outline: none; border-color: #38bdf8; }
+.st-key-get-btn {
+  padding: 7px 12px; font-size: 12px; border-radius: 999px; cursor: pointer;
+  border: 1px solid rgba(56,189,248,0.5); background: rgba(56,189,248,0.12); color: #38bdf8;
+}
+.apk-st-top-tabs { grid-template-columns: repeat(3, 1fr) !important; }
+
+input, textarea, input *, textarea * {
+  -webkit-user-select: text !important;
+  user-select: text !important;
+}

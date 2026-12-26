@@ -2145,10 +2145,11 @@ function getActiveApiKeys() {
 }
 
 function getModelList() {
-  return (els.modelsTextarea?.value || '')
+  const fromUi = (els.modelsTextarea?.value || '')
     .split('\n')
     .map((m) => m.trim())
     .filter(Boolean);
+  return fromUi.length ? fromUi : DEFAULT_MODELS.slice(0, 5);
 }
 
 // ---------- Audio Encoding & Chunked Extraction (Full 00:00 → End) ----------
@@ -8635,10 +8636,10 @@ const ApkSettingsModal = {
   getAppVersion() {
     try {
       if (window.AndroidBridge && typeof window.AndroidBridge.getAppVersion === 'function') {
-        return window.AndroidBridge.getAppVersion() || 'v0.0.10';
+        return window.AndroidBridge.getAppVersion() || 'v0.0.11';
       }
     } catch {}
-    return 'v0.0.10';
+    return 'v0.0.11';
   },
 
   getAppVersionCode() {
@@ -8699,7 +8700,7 @@ const ApkSettingsModal = {
       return true;
     }
     if (statusEl) {
-      statusEl.textContent = 'កម្មវិធី Web Studio កំពុងដំណើរការជំនាន់ថ្មីបំផុត (v0.0.10) ដោយស្វ័យប្រវត្តិរួចហើយ!';
+      statusEl.textContent = 'កម្មវិធី Web Studio កំពុងដំណើរការជំនាន់ថ្មីបំផុត (v0.0.11) ដោយស្វ័យប្រវត្តិរួចហើយ!';
     }
     return false;
   },
@@ -8751,8 +8752,8 @@ const ApkSettingsModal = {
 
     if (!meta) {
       meta = {
-        versionCode: 6,
-        versionName: '0.0.10',
+        versionCode: 7,
+        versionName: '0.0.11',
         apkUrl: this.latestApkUrl,
       };
     }
@@ -8760,7 +8761,7 @@ const ApkSettingsModal = {
     const latestCode = Number(meta.versionCode) || 6;
     const latestName = meta.versionName
       ? (String(meta.versionName).startsWith('v') ? meta.versionName : `v${meta.versionName}`)
-      : 'v0.0.10';
+      : 'v0.0.11';
     const apkUrl = meta.apkUrl || this.latestApkUrl;
     this.latestApkUrl = apkUrl;
 
@@ -8794,7 +8795,7 @@ const ApkSettingsModal = {
   renderLogs() {},
 
   switchTab(tabName) {
-    this.activeTab = tabName === 'about' ? 'about' : 'updates';
+    this.activeTab = ['about', 'gemini'].includes(tabName) ? tabName : 'updates';
     document.querySelectorAll('#apkStSidebar .apk-st-nav-item').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.stTab === this.activeTab);
     });
@@ -8803,7 +8804,38 @@ const ApkSettingsModal = {
     });
   },
 
+  loadGeminiSlots() {
+    const keys = getActiveApiKeys();
+    for (let i = 1; i <= 5; i++) {
+      const inp = $(`stGeminiKey${i}`);
+      if (inp) inp.value = keys[i - 1] || '';
+    }
+    this.updateGeminiStatus();
+  },
+
+  updateGeminiStatus() {
+    const n = getActiveApiKeys().length;
+    const el = $('stGeminiStatus');
+    if (el) {
+      el.textContent = n > 0
+        ? `✓ Gemini API ${n}/5 key — ការបកប្រែប្រើ Gemini AI`
+        : 'មិនទាន់មាន Key — ប្រើការបកប្រែឥតគិតថ្លៃជំនួស';
+      el.style.color = n > 0 ? '#34d399' : '';
+    }
+  },
+
+  async saveGeminiSlots() {
+    const vals = [];
+    for (let i = 1; i <= 5; i++) vals.push(($(`stGeminiKey${i}`)?.value || '').trim());
+    state.apiKeys = vals;
+    state.settings.geminiEnabled = vals.some(Boolean);
+    if (els.geminiEnabled) els.geminiEnabled.checked = state.settings.geminiEnabled;
+    await SecureKeyStore.saveKeys(vals);
+    this.updateGeminiStatus();
+  },
+
   syncValues() {
+    this.loadGeminiSlots();
     const ver = this.getAppVersion();
     const verTag = $('apkStVersionTag');
     const instVer = $('stInstalledVerVal');
@@ -8813,13 +8845,10 @@ const ApkSettingsModal = {
     if (aboutVer) aboutVer.textContent = `${window.AndroidBridge ? 'Android App' : 'Web Studio'} · ${ver}`;
 
     const bridgeEl = $('stBridgeStatusVal');
-    const isOffline = !navigator.onLine || window.location.hostname === 'appassets.androidplatform.net';
     if (bridgeEl) {
-      bridgeEl.textContent = isOffline
-        ? 'Offline Mode Ready ✓ (No Internet)'
-        : window.AndroidBridge
-          ? 'Android Native + Offline Ready ✓'
-          : 'Web Studio + Offline PWA ✓';
+      bridgeEl.textContent = !navigator.onLine
+        ? 'គ្មានអ៊ីនធឺណិត (No Internet)'
+        : window.AndroidBridge ? 'Android App · Online ✓' : 'Web Studio · Online ✓';
     }
   },
 
@@ -8851,6 +8880,19 @@ const ApkSettingsModal = {
       const navBtn = e.target.closest('.apk-st-nav-item[data-st-tab]');
       if (navBtn) {
         this.switchTab(navBtn.dataset.stTab);
+      }
+    });
+
+    for (let i = 1; i <= 5; i++) {
+      $(`stGeminiKey${i}`)?.addEventListener('input', () => this.saveGeminiSlots());
+    }
+    $('stGeminiGetKeyBtn')?.addEventListener('click', () => {
+      const url = 'https://aistudio.google.com/apikey';
+      try {
+        if (window.AndroidBridge?.openExternalUrl) window.AndroidBridge.openExternalUrl(url);
+        else window.open(url, '_blank', 'noopener');
+      } catch {
+        window.open(url, '_blank', 'noopener');
       }
     });
 
@@ -8891,11 +8933,16 @@ async function init() {
   });
 
   // Pure Zero-API-Key Free Mode (API Key UI panel removed per user request)
-  state.settings.geminiEnabled = false;
   state.settings.voiceEngine = 'edge';
-  state.apiKeys = [];
+  try {
+    const savedKeys = await SecureKeyStore.loadKeys();
+    state.apiKeys = (Array.isArray(savedKeys) ? savedKeys : ['']).map((k) => String(k || '').trim());
+  } catch {
+    state.apiKeys = [];
+  }
+  state.settings.geminiEnabled = getActiveApiKeys().length > 0;
 
-  if (els.geminiEnabled) els.geminiEnabled.checked = false;
+  if (els.geminiEnabled) els.geminiEnabled.checked = state.settings.geminiEnabled;
   if (els.kiriApiKeyInput) els.kiriApiKeyInput.value = '';
   if (els.voiceEngineSelect) els.voiceEngineSelect.value = state.settings.voiceEngine;
   updateVoiceCardUI(state.settings.defaultSpeaker);
