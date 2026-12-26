@@ -16,7 +16,7 @@
   <meta name="apple-mobile-web-app-title" content="LK Doubbering" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="./styles.css?v=20261226c" />
+  <link rel="stylesheet" href="./styles.css?v=20261226e" />
 </head>
 <body>
   <!-- Clean Top Bar: Logo + Brand (Left) | EN/ខ្មែរ + Night🌙/Light☀️ (Right) -->
@@ -61,6 +61,10 @@
           <button type="button" class="seg-btn active" id="themeDarkBtn" data-theme-pick="dark" title="Night mode 🌙" aria-label="Night mode">🌙</button>
           <button type="button" class="seg-btn" id="themeLightBtn" data-theme-pick="light" title="Light mode ☀️" aria-label="Light mode">☀️</button>
         </div>
+        <button type="button" class="apk-setting-btn apk-only" id="apkSettingsBtn" title="Setting" aria-label="Setting">
+          <span class="apk-gear-ico" aria-hidden="true">⚙️</span>
+          <span class="apk-setting-lbl">Setting</span>
+        </button>
       </div>
     </div>
   </header>
@@ -996,6 +1000,210 @@
     </div>
   </div>
 
+  <!-- ====================================================================== -->
+  <!-- APK SETTINGS MODAL (Photo 2): ការកំណត់កម្មវិធី (LK Doubbering Settings) -->
+  <!-- Shown ONLY inside Android APK via ⚙️ Setting button next to Light/Dark  -->
+  <!-- ====================================================================== -->
+  <div class="studio-modal-backdrop hidden" id="apkSettingsModal" role="dialog" aria-modal="true" aria-labelledby="apkSettingsHeading">
+    <div class="studio-modal apk-settings-modal">
+      <div class="studio-modal-header apk-st-header">
+        <div class="studio-modal-title-group">
+          <span class="apk-st-hdr-badge" aria-hidden="true">✨</span>
+          <h3 id="apkSettingsHeading">ការកំណត់កម្មវិធី (LK Doubbering Settings)</h3>
+        </div>
+        <button type="button" class="modal-x-btn" id="closeApkSettingsBtn" aria-label="Close">×</button>
+      </div>
+
+      <div class="apk-st-layout">
+        <!-- Left Sidebar (Matches Photo 2: 8 sections + Version badge) -->
+        <nav class="apk-st-sidebar" id="apkStSidebar" aria-label="Settings sections">
+          <button type="button" class="apk-st-nav-item active" data-st-tab="ai">
+            <span class="st-ico">🔑</span><span>AI &amp; Translation</span>
+          </button>
+          <button type="button" class="apk-st-nav-item" data-st-tab="logs">
+            <span class="st-ico">🕒</span><span>Translate Logs</span>
+          </button>
+          <button type="button" class="apk-st-nav-item" data-st-tab="voice">
+            <span class="st-ico">🔊</span><span>Voice &amp; TTS</span>
+          </button>
+          <button type="button" class="apk-st-nav-item" data-st-tab="theme">
+            <span class="st-ico">🎨</span><span>Theme &amp; Style</span>
+          </button>
+          <button type="button" class="apk-st-nav-item" data-st-tab="engine">
+            <span class="st-ico">💻</span><span>Runtime Engine</span>
+          </button>
+          <button type="button" class="apk-st-nav-item" data-st-tab="storage">
+            <span class="st-ico">💾</span><span>Storage &amp; Cache</span>
+          </button>
+          <button type="button" class="apk-st-nav-item" data-st-tab="updates">
+            <span class="st-ico">🔄</span><span>Check Updates</span>
+          </button>
+          <button type="button" class="apk-st-nav-item" data-st-tab="about">
+            <span class="st-ico">ℹ️</span><span>About LK Doubbering</span>
+          </button>
+
+          <div class="apk-st-sidebar-ver">
+            <strong>LK Doubbering</strong>
+            <span id="apkStVersionTag">v1.0.2</span>
+          </div>
+        </nav>
+
+        <!-- Right Content Area -->
+        <div class="apk-st-content">
+          <!-- TAB 1: AI & Translation -->
+          <div class="apk-st-pane active" data-st-pane="ai">
+            <div class="st-section-title">TRANSLATION &amp; AI ENGINE</div>
+            <div class="st-card">
+              <div class="st-card-row">
+                <div>
+                  <strong>Free Zero-Key AI Engine</strong>
+                  <p>បកប្រែភាសាខ្មែរឥតគិតថ្លៃ 100% មិនចាំបាច់ដាក់ API Key</p>
+                </div>
+                <span class="st-pill-ok">ACTIVE</span>
+              </div>
+            </div>
+
+            <div class="st-card">
+              <label class="st-field-label" for="stToneSelect">រចនាប័ទ្មការបកប្រែ (Translation Tone)</label>
+              <select id="stToneSelect" class="st-select">
+                <option value="natural">ធម្មជាតិ (Natural Drama / Movie)</option>
+                <option value="casual">សាមញ្ញ (Casual Short Video)</option>
+                <option value="formal">ផ្លូវការ (Formal / Documentary)</option>
+              </select>
+
+              <label class="st-field-label" for="stSourceLangSelect" style="margin-top: 12px;">ភាសាដើមវីដេអូ (Source Language Lock)</label>
+              <select id="stSourceLangSelect" class="st-select">
+                <option value="auto">ស្វ័យប្រវត្តិ (Auto Detect + Lock)</option>
+                <option value="zh-CN">ចិន (Chinese / 中文)</option>
+                <option value="en">អង់គ្លេស (English)</option>
+                <option value="th">ថៃ (Thai / ไทย)</option>
+                <option value="ko">កូរ៉េ (Korean / 한국어)</option>
+                <option value="ja">ជប៉ុន (Japanese / 日本語)</option>
+                <option value="vi">វៀតណាម (Vietnamese)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- TAB 2: Translate Logs -->
+          <div class="apk-st-pane" data-st-pane="logs">
+            <div class="st-section-head">
+              <span class="st-section-title">TRANSLATE LOGS</span>
+              <button type="button" class="st-mini-btn" id="stClearLogsBtn">🗑 សម្អាត Logs</button>
+            </div>
+            <div class="st-logs-box" id="stLogsBox">
+              <div class="st-log-empty">មិនទាន់មានកំណត់ត្រាបកប្រែនៅឡើយទេ។</div>
+            </div>
+          </div>
+
+          <!-- TAB 3: Voice & TTS -->
+          <div class="apk-st-pane" data-st-pane="voice">
+            <div class="st-section-title">VOICE &amp; TTS SETTINGS</div>
+            <div class="st-card">
+              <label class="st-field-label" for="stVoiceEngineSelect">ម៉ាស៊ីនសំឡេង (TTS Engine)</label>
+              <select id="stVoiceEngineSelect" class="st-select">
+                <option value="edge">Edge Neural Online (Piseth &amp; Sreymom)</option>
+                <option value="auto">Auto (Edge Neural + Fallback)</option>
+                <option value="kiri">Kiri TTS (kiritts.com)</option>
+              </select>
+
+              <label class="st-field-label" for="stDefaultSpeakerSelect" style="margin-top: 12px;">សំឡេងតួអង្គលំនាំដើម (Default Character)</label>
+              <select id="stDefaultSpeakerSelect" class="st-select">
+                <option value="auto">Auto — ប្រុស (ពិសិដ្ឋ) + ស្រី (ស្រីមុំ)</option>
+                <option value="Piseth">♂ ពិសិដ្ឋ (piseth-km-kh)</option>
+                <option value="Sreymom">♀ ស្រីមុំ (sreymom-km-kh)</option>
+              </select>
+
+              <div class="st-btn-row" style="margin-top: 12px;">
+                <button type="button" class="st-action-btn" id="stTestMaleBtn">▶ ស្តាប់ ពិសិដ្ឋ</button>
+                <button type="button" class="st-action-btn" id="stTestFemaleBtn">▶ ស្តាប់ ស្រីមុំ</button>
+              </div>
+            </div>
+
+            <div class="st-card">
+              <div class="st-slider-head">
+                <span>⚡ Sync សំឡេងខ្មែរ</span>
+                <strong id="stSyncVal">0 ms</strong>
+              </div>
+              <input type="range" id="stSyncSlider" min="-400" max="400" step="20" value="0" />
+            </div>
+          </div>
+
+          <!-- TAB 4: Theme & Style -->
+          <div class="apk-st-pane" data-st-pane="theme">
+            <div class="st-section-title">THEME &amp; INTERFACE STYLE</div>
+            <div class="st-card">
+              <div class="st-field-label">ពន្លឺអេក្រង់ (Appearance)</div>
+              <div class="st-btn-row">
+                <button type="button" class="st-action-btn" id="stThemeDarkBtn">🌙 Night Mode</button>
+                <button type="button" class="st-action-btn" id="stThemeLightBtn">☀️ Light Mode</button>
+              </div>
+
+              <div class="st-field-label" style="margin-top: 14px;">ភាសាកម្មវិធី (App Language)</div>
+              <div class="st-btn-row">
+                <button type="button" class="st-action-btn" id="stLangKmBtn">🇰🇭 ភាសាខ្មែរ</button>
+                <button type="button" class="st-action-btn" id="stLangEnBtn">🇺🇸 English</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 5: Runtime Engine -->
+          <div class="apk-st-pane" data-st-pane="engine">
+            <div class="st-section-title">RUNTIME ENGINE STATUS</div>
+            <div class="st-card">
+              <div class="st-kv-row"><span>Speech AI Model</span><strong id="stWhisperModelVal">Xenova/whisper-base (Quantized)</strong></div>
+              <div class="st-kv-row"><span>Subtitle Visual OCR</span><strong>Auto Burned-in OCR (Active)</strong></div>
+              <div class="st-kv-row"><span>Audio Pipeline</span><strong>Full-Band 16kHz + Vocal Removal</strong></div>
+              <div class="st-kv-row"><span>Android Bridge</span><strong id="stBridgeStatusVal">Connected ✓</strong></div>
+            </div>
+            <button type="button" class="st-primary-btn" id="stReloadStudioBtn">♻️ ផ្ទុកកម្មវិធីឡើងវិញ (Reload Studio)</button>
+          </div>
+
+          <!-- TAB 6: Storage & Cache -->
+          <div class="apk-st-pane" data-st-pane="storage">
+            <div class="st-section-title">STORAGE &amp; CACHE</div>
+            <div class="st-card">
+              <div class="st-kv-row"><span>Android Video Cache</span><strong id="stCacheSizeVal">0.0 MB</strong></div>
+              <div class="st-kv-row"><span>Export Folder</span><strong>Movies / LK Doubbering</strong></div>
+            </div>
+            <div class="st-btn-col">
+              <button type="button" class="st-primary-btn" id="stClearApkCacheBtn">🧹 សម្អាត Cache វីដេអូ (Free Space)</button>
+              <button type="button" class="st-danger-btn" id="stClearSessionBtn">🗑 លុបទិន្នន័យបកប្រែដែលបានរក្សាទុក</button>
+            </div>
+          </div>
+
+          <!-- TAB 7: Check Updates -->
+          <div class="apk-st-pane" data-st-pane="updates">
+            <div class="st-section-title">CHECK FOR UPDATES</div>
+            <div class="st-card">
+              <div class="st-kv-row"><span>Installed APK Version</span><strong id="stInstalledVerVal">v1.0.2</strong></div>
+              <div class="st-kv-row"><span>Web Studio Sync</span><strong style="color:#34d399;">Auto Live Sync ✓</strong></div>
+              <p class="st-note-text" id="stUpdateStatusText">ចុចប៊ូតុងខាងក្រោមដើម្បីពិនិត្យ ឬទាញយក APK ជំនាន់ថ្មីបំផុត។</p>
+            </div>
+            <div class="st-btn-col">
+              <button type="button" class="st-primary-btn" id="stCheckUpdateBtn">🔄 ពិនិត្យ និងទាញយក APK ជំនាន់ថ្មី</button>
+            </div>
+          </div>
+
+          <!-- TAB 8: About LK Doubbering -->
+          <div class="apk-st-pane" data-st-pane="about">
+            <div class="st-section-title">ABOUT LK DOUBBERING</div>
+            <div class="st-about-card">
+              <img src="./icons/icon-192.png" alt="LK Doubbering Logo" class="st-about-logo" />
+              <h4>LK Doubbering</h4>
+              <span class="st-about-ver" id="stAboutVerVal">Android App · v1.0.2</span>
+              <p>កម្មវិធីបញ្ចូលសំឡេងខ្មែរ AI (ពិសិដ្ឋ &amp; ស្រីមុំ) 100% ឥតគិតថ្លៃ សម្រាប់វីដេអូ 9:16 និងរឿងភាគ។</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="apk-st-footer">
+        <span class="apk-st-autosave">● Auto-Save ON</span>
+        <button type="button" class="exp-close-btn" id="doneApkSettingsBtn">បិទ</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Persistent DOM Audio Elements (plays loudly on iPhone even in Silent Mode!) -->
   <audio id="voicePreviewAudio" playsinline preload="auto" style="display:none;"></audio>
   <audio id="khmerDubAudio" playsinline preload="auto" style="display:none;"></audio>
@@ -1003,6 +1211,6 @@
   <!-- Toast Container -->
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
-  <script src="./lk-studio.js?v=20261226d" type="module"></script>
+  <script src="./lk-studio.js?v=20261226e" type="module"></script>
 </body>
 </html>

@@ -277,6 +277,7 @@ const state = {
     voiceEngine: 'auto',
     defaultSpeaker: 'auto',
     translationTone: 'natural',
+    preferredSourceLang: 'auto',
     exportQuality: '1080p',
     kiriApiKey: '',
     maxCompress: 1.45,
@@ -1778,7 +1779,9 @@ function addLog(level, category, message) {
 }
 
 function renderLogs() {
-  // System Diagnostics panel removed per new studio workstation UI; keep logs in memory only.
+  if (typeof ApkSettingsModal !== 'undefined' && ApkSettingsModal.isOpen) {
+    ApkSettingsModal.renderLogs();
+  }
 }
 
 function showToast(msg) {
@@ -1829,10 +1832,13 @@ function sleep(ms) {
 
 // ---------- Compact Inline AI Progress Controller (0% → 100% per stage) ----------
 function setStepProgress(stepNum, status, pct, detail = '') {
-  const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+  const clamped = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
   if (els.pipelineProgress) els.pipelineProgress.style.width = `${clamped}%`;
   if (els.inlineAiPct) {
-    els.inlineAiPct.textContent = detail ? `${clamped}% · ${detail}` : `${clamped}%`;
+    const cleanDetail = detail && !String(detail).includes('%') && /^\d+\/\d+$/.test(String(detail).trim())
+      ? ` · ${String(detail).trim()}`
+      : '';
+    els.inlineAiPct.textContent = `${clamped}%${cleanDetail}`;
   }
 }
 
@@ -3334,26 +3340,43 @@ const FreeLocalWhisper = {
       `Detected ${regions.length} speech segment(s) grouped into ${windows.length} context window(s) across 00:00–${formatMMSS(duration)}.`
     );
 
+    const fileProgressMap = new Map();
+    let maxDlPct = 5;
     const transcriber = await this.loadModel((info) => {
       if (info.status === 'progress' && Number.isFinite(info.progress)) {
-        const dlPct = Math.max(5, Math.min(28, Math.round(5 + info.progress * 0.23)));
-        setStepProgress(1, 'active', dlPct, `AI ${Math.round(info.progress)}%`);
+        const key = info.file || 'model';
+        fileProgressMap.set(key, Math.max(0, Math.min(100, info.progress)));
+        let sum = 0;
+        fileProgressMap.forEach((v) => { sum += v; });
+        const avgPct = sum / Math.max(1, fileProgressMap.size);
+        const dlPct = Math.max(maxDlPct, Math.min(28, Math.round(5 + avgPct * 0.23)));
+        maxDlPct = dlPct;
+        setStepProgress(1, 'active', dlPct);
         AIVisualizer.setHeadline(
           state.lang === 'km'
-            ? `កំពុងទាញយក AI ស្តាប់សំឡេងហ្វ្រី (លើកដំបូងតែប៉ុណ្ណោះ)... ${Math.round(info.progress)}%`
-            : `Downloading Free Speech AI (first time only)... ${Math.round(info.progress)}%`
+            ? 'កំពុងទាញយក AI ស្តាប់សំឡេងហ្វ្រី (លើកដំបូងតែប៉ុណ្ណោះ)...'
+            : 'Downloading Free Speech AI (first time only)...'
         );
       }
     });
 
     // Lock dominant language across the entire video so Whisper never drifts Chinese → Japanese mid-clip!
-    setStepProgress(1, 'active', 30, 'Detecting language');
+    setStepProgress(1, 'active', 30);
     AIVisualizer.setHeadline(
       state.lang === 'km'
         ? 'កំពុងចាប់ភាសាដើមរបស់តួអង្គដើម្បីបកប្រែឱ្យត្រូវ 100%...'
         : 'Locking primary spoken language for accurate transcription...'
     );
-    const langInfo = await this.detectDominantVideoLanguage(transcriber, fullPcm, windows);
+    const manualSlMap = {
+      'zh-CN': { whisperLang: 'chinese', translateSl: 'zh-CN', label: 'Chinese (Locked)' },
+      en: { whisperLang: 'english', translateSl: 'en', label: 'English (Locked)' },
+      th: { whisperLang: 'thai', translateSl: 'th', label: 'Thai (Locked)' },
+      ko: { whisperLang: 'korean', translateSl: 'ko', label: 'Korean (Locked)' },
+      ja: { whisperLang: 'japanese', translateSl: 'ja', label: 'Japanese (Locked)' },
+      vi: { whisperLang: 'vietnamese', translateSl: 'vi', label: 'Vietnamese (Locked)' },
+    };
+    const manualLang = manualSlMap[state.settings.preferredSourceLang || 'auto'];
+    const langInfo = manualLang || (await this.detectDominantVideoLanguage(transcriber, fullPcm, windows));
     state.lastDetectedSourceLang = langInfo.translateSl || 'auto';
     addLog('info', 'voice', `Locked video speech language: ${langInfo.label} (${langInfo.whisperLang || 'auto'}).`);
 
@@ -8409,6 +8432,216 @@ function bindEvents() {
   });
 }
 
+// =========================================================================
+// APK-ONLY SETTINGS MODAL CONTROLLER (8 Tabs matching Photo 2)
+// Strictly visible ONLY inside Android APK (window.AndroidBridge)!
+// =========================================================================
+const ApkSettingsModal = {
+  isOpen: false,
+  activeTab: 'ai',
+  bound: false,
+
+  getAppVersion() {
+    try {
+      if (window.AndroidBridge && typeof window.AndroidBridge.getAppVersion === 'function') {
+        return window.AndroidBridge.getAppVersion() || 'v1.0.2';
+      }
+    } catch {}
+    return 'v1.0.2';
+  },
+
+  refreshCacheInfo() {
+    const cacheEl = $('stCacheSizeVal');
+    if (!cacheEl) return;
+    try {
+      if (window.AndroidBridge && typeof window.AndroidBridge.getCacheSizeMB === 'function') {
+        cacheEl.textContent = `${window.AndroidBridge.getCacheSizeMB()} MB`;
+        return;
+      }
+    } catch {}
+    cacheEl.textContent = '0.0 MB';
+  },
+
+  renderLogs() {
+    const box = $('stLogsBox');
+    if (!box) return;
+    if (!state.logs || state.logs.length === 0) {
+      box.innerHTML = '<div class="st-log-empty">មិនទាន់មានកំណត់ត្រាបកប្រែនៅឡើយទេ។</div>';
+      return;
+    }
+    box.innerHTML = state.logs
+      .slice(-80)
+      .reverse()
+      .map(
+        (l) =>
+          `<div><span style="color:#64748b">[${escapeHtml(l.time)}]</span> <span style="color:#38bdf8">${escapeHtml(l.badge)}</span> ${escapeHtml(l.message)}</div>`
+      )
+      .join('');
+  },
+
+  switchTab(tabName) {
+    this.activeTab = tabName || 'ai';
+    document.querySelectorAll('#apkStSidebar .apk-st-nav-item').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.stTab === this.activeTab);
+    });
+    document.querySelectorAll('#apkSettingsModal .apk-st-pane').forEach((pane) => {
+      pane.classList.toggle('active', pane.dataset.stPane === this.activeTab);
+    });
+    if (this.activeTab === 'logs') this.renderLogs();
+    if (this.activeTab === 'storage') this.refreshCacheInfo();
+  },
+
+  syncValues() {
+    const ver = this.getAppVersion();
+    const verTag = $('apkStVersionTag');
+    const instVer = $('stInstalledVerVal');
+    const aboutVer = $('stAboutVerVal');
+    if (verTag) verTag.textContent = ver;
+    if (instVer) instVer.textContent = ver;
+    if (aboutVer) aboutVer.textContent = `Android App · ${ver}`;
+
+    const toneSel = $('stToneSelect');
+    if (toneSel) toneSel.value = state.settings.translationTone || 'natural';
+    const srcLangSel = $('stSourceLangSelect');
+    if (srcLangSel) srcLangSel.value = state.settings.preferredSourceLang || 'auto';
+    const vEngSel = $('stVoiceEngineSelect');
+    if (vEngSel) vEngSel.value = state.settings.voiceEngine || 'edge';
+    const spkSel = $('stDefaultSpeakerSelect');
+    if (spkSel) spkSel.value = state.settings.defaultSpeaker || 'auto';
+    const syncSl = $('stSyncSlider');
+    const syncVal = $('stSyncVal');
+    if (syncSl) syncSl.value = String(state.settings.syncOffsetMs || 0);
+    if (syncVal) {
+      const ms = state.settings.syncOffsetMs || 0;
+      syncVal.textContent = `${ms > 0 ? '+' : ''}${ms} ms`;
+    }
+    const whisperEl = $('stWhisperModelVal');
+    if (whisperEl) whisperEl.textContent = `${FreeLocalWhisper.loadedModelId || 'Xenova/whisper-base'} (Quantized)`;
+    const bridgeEl = $('stBridgeStatusVal');
+    if (bridgeEl) bridgeEl.textContent = window.AndroidBridge ? 'Android Native Connected ✓' : 'Browser Preview';
+    this.refreshCacheInfo();
+    this.renderLogs();
+  },
+
+  open() {
+    this.bind();
+    this.isOpen = true;
+    this.syncValues();
+    $('apkSettingsModal')?.classList.remove('hidden');
+  },
+
+  close() {
+    this.isOpen = false;
+    $('apkSettingsModal')?.classList.add('hidden');
+  },
+
+  bind() {
+    if (this.bound) return;
+    this.bound = true;
+
+    const modal = $('apkSettingsModal');
+    modal?.addEventListener('click', (e) => {
+      if (e.target === modal || e.target.closest('#closeApkSettingsBtn') || e.target.closest('#doneApkSettingsBtn')) {
+        this.close();
+        return;
+      }
+      const navBtn = e.target.closest('.apk-st-nav-item[data-st-tab]');
+      if (navBtn) {
+        this.switchTab(navBtn.dataset.stTab);
+      }
+    });
+
+    $('stToneSelect')?.addEventListener('change', (e) => {
+      state.settings.translationTone = e.target.value;
+      if (els.translationToneSelect) els.translationToneSelect.value = e.target.value;
+      saveSettings();
+      showToast('បានរក្សាទុករចនាប័ទ្មការបកប្រែ!');
+    });
+
+    $('stSourceLangSelect')?.addEventListener('change', (e) => {
+      state.settings.preferredSourceLang = e.target.value;
+      saveSettings();
+      showToast(`បានកំណត់ភាសាដើម៖ ${e.target.options[e.target.selectedIndex].text}`);
+    });
+
+    $('stClearLogsBtn')?.addEventListener('click', () => {
+      state.logs = [];
+      this.renderLogs();
+      showToast('បានសម្អាត Translate Logs រួចរាល់!');
+    });
+
+    $('stVoiceEngineSelect')?.addEventListener('change', (e) => {
+      state.settings.voiceEngine = e.target.value;
+      if (els.voiceEngineSelect) els.voiceEngineSelect.value = e.target.value;
+      saveSettings();
+    });
+
+    $('stDefaultSpeakerSelect')?.addEventListener('change', (e) => {
+      state.settings.defaultSpeaker = e.target.value;
+      updateVoiceCardUI(e.target.value);
+      saveSettings();
+    });
+
+    $('stTestMaleBtn')?.addEventListener('click', () => VoicePreviewPlayer.preview('Piseth'));
+    $('stTestFemaleBtn')?.addEventListener('click', () => VoicePreviewPlayer.preview('Sreymom'));
+
+    $('stSyncSlider')?.addEventListener('input', (e) => {
+      const ms = Number(e.target.value) || 0;
+      state.settings.syncOffsetMs = ms;
+      const sign = ms > 0 ? '+' : '';
+      const lbl = `${sign}${ms} ms`;
+      if ($('stSyncVal')) $('stSyncVal').textContent = lbl;
+      if (els.syncOffsetSlider) els.syncOffsetSlider.value = String(ms);
+      if (els.syncOffsetVal) els.syncOffsetVal.textContent = lbl;
+      saveSettings();
+    });
+
+    $('stThemeDarkBtn')?.addEventListener('click', () => applyTheme('dark'));
+    $('stThemeLightBtn')?.addEventListener('click', () => applyTheme('light'));
+    $('stLangKmBtn')?.addEventListener('click', () => applyLanguage('km'));
+    $('stLangEnBtn')?.addEventListener('click', () => applyLanguage('en'));
+
+    $('stReloadStudioBtn')?.addEventListener('click', () => {
+      window.location.reload();
+    });
+
+    $('stClearApkCacheBtn')?.addEventListener('click', () => {
+      try {
+        if (window.AndroidBridge && typeof window.AndroidBridge.clearVideoCache === 'function') {
+          const freed = window.AndroidBridge.clearVideoCache();
+          this.refreshCacheInfo();
+          showToast(`🧹 បានសម្អាត Cache វីដេអូ (${freed} MB) រួចរាល់!`);
+          return;
+        }
+      } catch {}
+      showToast('បានសម្អាត Cache រួចរាល់!');
+    });
+
+    $('stClearSessionBtn')?.addEventListener('click', () => {
+      els.clearSessionBtn?.click();
+    });
+
+    $('stCheckUpdateBtn')?.addEventListener('click', () => {
+      const apkUrl = 'https://github.com/oneclick310/lk-doubbering/releases/download/v1.0.0-apk/LK-Doubbering.apk';
+      const statusEl = $('stUpdateStatusText');
+      if (statusEl) {
+        statusEl.textContent = 'កំពុងបើកលីងទាញយក LK-Doubbering.apk ជំនាន់ថ្មីបំផុត...';
+      }
+      try {
+        if (window.AndroidBridge && typeof window.AndroidBridge.openExternalUrl === 'function') {
+          window.AndroidBridge.openExternalUrl(apkUrl);
+          return;
+        }
+      } catch {}
+      window.open(apkUrl, '_blank');
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (this.isOpen && e.key === 'Escape') this.close();
+    });
+  },
+};
+
 // ---------- Initialization ----------
 async function init() {
   applyTheme(localStorage.getItem(STORAGE_KEYS.THEME) || 'dark');
@@ -8468,6 +8701,13 @@ async function init() {
   // Register lightweight network-first PWA Service Worker
   if ('serviceWorker' in navigator && !window.AndroidBridge) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+
+  // Show ⚙️ Setting button ONLY when running inside Android APK (per user request: update តែលើ apk ទេ)
+  const isAndroidApk = Boolean(window.AndroidBridge);
+  if (isAndroidApk) {
+    document.documentElement.classList.add('is-android-apk');
+    $('apkSettingsBtn')?.addEventListener('click', () => ApkSettingsModal.open());
   }
 
   // Always start fresh on page load/refresh so old dialogue lines never remain stuck.

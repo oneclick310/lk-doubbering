@@ -608,6 +608,86 @@ public class MainActivity extends AppCompatActivity {
                 }
             } catch (Exception ignored) {}
         }
+
+        @JavascriptInterface
+        public String getAppVersion() {
+            try {
+                String name = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+                if (name != null && !name.trim().isEmpty()) {
+                    return name.startsWith("v") ? name : ("v" + name);
+                }
+            } catch (Exception ignored) {}
+            return "v1.0.2";
+        }
+
+        @JavascriptInterface
+        public String getCacheSizeMB() {
+            try {
+                long bytes = computeDirSizeBytes(getCacheDir());
+                double mb = bytes / (1024.0 * 1024.0);
+                return String.format(java.util.Locale.US, "%.1f", mb);
+            } catch (Exception e) {
+                return "0.0";
+            }
+        }
+
+        @JavascriptInterface
+        public String clearVideoCache() {
+            try {
+                long before = computeDirSizeBytes(getCacheDir());
+                File pickedDir = new File(getCacheDir(), "lk_picked");
+                deleteDirContents(pickedDir);
+                runOnUiThread(() -> {
+                    try {
+                        if (webView != null) webView.clearCache(true);
+                    } catch (Exception ignored) {}
+                });
+                long after = computeDirSizeBytes(getCacheDir());
+                double freedMb = Math.max(0L, before - after) / (1024.0 * 1024.0);
+                return String.format(java.util.Locale.US, "%.1f", freedMb);
+            } catch (Exception e) {
+                return "0.0";
+            }
+        }
+
+        @JavascriptInterface
+        public void openExternalUrl(String url) {
+            if (url == null || url.trim().isEmpty()) return;
+            final String clean = url.trim();
+            if (!clean.startsWith("https://") && !clean.startsWith("http://")) return;
+            runOnUiThread(() -> {
+                try {
+                    Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(clean));
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(intent);
+                } catch (Exception ignored) {}
+            });
+        }
+    }
+
+    private long computeDirSizeBytes(File dir) {
+        if (dir == null || !dir.exists()) return 0L;
+        if (dir.isFile()) return dir.length();
+        long total = 0L;
+        File[] children = dir.listFiles();
+        if (children != null) {
+            for (File child : children) {
+                total += computeDirSizeBytes(child);
+            }
+        }
+        return total;
+    }
+
+    private void deleteDirContents(File dir) {
+        if (dir == null || !dir.exists()) return;
+        File[] children = dir.listFiles();
+        if (children == null) return;
+        for (File child : children) {
+            try {
+                if (child.isDirectory()) deleteDirContents(child);
+                child.delete();
+            } catch (Exception ignored) {}
+        }
     }
 
     @Override
