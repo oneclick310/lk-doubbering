@@ -499,19 +499,26 @@
             <button type="button" class="quality-pill" data-quality="720p">
               <strong>720p</strong>
               <span>HD</span>
+              <em class="quality-size" id="qualitySize720p">~35 MB/នាទី</em>
             </button>
             <button type="button" class="quality-pill active" data-quality="1080p">
               <strong>1080p</strong>
               <span>Full HD</span>
+              <em class="quality-size" id="qualitySize1080p">~65 MB/នាទី</em>
             </button>
             <button type="button" class="quality-pill" data-quality="2k">
               <strong>2K</strong>
               <span>QHD</span>
+              <em class="quality-size" id="qualitySize2k">~106 MB/នាទី</em>
             </button>
             <button type="button" class="quality-pill" data-quality="4k">
               <strong>4K</strong>
               <span>Ultra HD</span>
+              <em class="quality-size" id="qualitySize4k">~166 MB/នាទី</em>
             </button>
+          </div>
+          <div class="quality-size-note" id="qualitySizeNote">
+            ទំហំប៉ាន់ស្មាន 1080p Full HD៖ ~65 MB/នាទី (~1.26 GB / 20 នាទី)
           </div>
 
           <button type="button" class="export-video-btn" id="exportVideoBtn">
@@ -562,7 +569,7 @@
     </aside>
 
     <!-- ================================================================ -->
-    <!-- SECTION 3: តារាងអក្សររត់ និងពាក្យសន្ទនា (Clean Empty State per Photo 3) -->
+    <!-- SECTION 3: តារាងអក្សររត់ និងពាក្យសន្ទនា (Clean Empty State)          -->
     <!-- ================================================================ -->
     <section class="studio-panel panel-script" id="scriptCard">
       <div class="panel-header">
@@ -588,26 +595,7 @@
         </div>
       </div>
 
-      <!-- Compact Script Action Toolbar (visible once dialogue lines exist) -->
-      <div class="script-toolbar hidden" id="scriptToolbar">
-        <button type="button" class="mini-action-btn" id="resynthVoiceBtn" title="Synthesize Khmer AI voice">
-          <span>🔊</span> <span data-i18n="btnVoice">សំឡេង AI</span>
-        </button>
-        <button type="button" class="mini-action-btn" id="replayBtn" title="Replay video with Khmer voice">
-          <span id="replayIcon">▶</span> <span id="replayLabel" data-i18n="btnReplay">ចាក់ស្តាប់</span>
-        </button>
-        <button type="button" class="mini-action-btn" id="downloadAudioBtn" title="Download dubbed audio (.wav)">
-          <span>⬇️</span> <span data-i18n="btnAudio">.wav</span>
-        </button>
-        <button type="button" class="mini-action-btn" id="downloadSrtBtn" title="Download Khmer subtitles (.srt)">
-          <span>⬇️</span> <span>.srt</span>
-        </button>
-        <button type="button" class="mini-action-btn accent-export-pill" id="quickExportJumpBtn" title="Export dubbed MP4">
-          <span>🎬</span> <span data-i18n="tabExport">នាំចេញ</span>
-        </button>
-      </div>
-
-      <!-- Script Panel Body: Clean Empty State (Photo 3 buttons removed!) OR Editable Dialogue Rows -->
+      <!-- Script Panel Body: Clean Empty State OR Editable Dialogue Rows (Photo 1 action bar removed) -->
       <div class="script-panel-body">
         <div class="script-empty" id="scriptEmpty">
           <button type="button" class="empty-plus-box" id="emptyStartBtn" aria-label="Start AI Khmer Dubbing">+</button>
@@ -622,13 +610,14 @@
     </section>
 
     <!-- ================================================================ -->
-    <!-- SECTION 4 (VERY BOTTOM — Moved out of Voice Tab per Photo 1):    -->
-    <!-- 🔑 Google Gemini API Key, Kiri TTS & AI Settings Standalone Card  -->
+    <!-- SECTION 4 (VERY BOTTOM):                                         -->
+    <!-- 🔑 Google Gemini API Key (with Remaining % Quota), Kiri TTS & AI -->
     <!-- ================================================================ -->
     <section class="studio-panel panel-api" id="apiSettingsCard">
       <details class="api-card-details" id="apiConfigDetails">
         <summary class="api-card-summary">
           <span class="api-card-title">🔑 <span data-i18n="apiSettingsSummary">Google Gemini API Key &amp; ការកំណត់ AI</span></span>
+          <span class="api-quota-summary-pill is-empty" id="apiQuotaSummaryBadge">មិនទាន់ដាក់ Key</span>
         </summary>
 
         <div class="api-card-body">
@@ -646,6 +635,7 @@
             <button type="button" class="tool-btn" id="addKeyBtn" data-i18n="addKey">+ បន្ថែម Key</button>
             <button type="button" class="tool-btn" id="toggleKeysVisBtn">👁 Show</button>
             <button type="button" class="tool-btn" id="checkKeysBtn" data-i18n="checkKeys">✓ ពិនិត្យ</button>
+            <button type="button" class="tool-btn" id="resetQuotaBtn" title="Reset estimated daily %">↻ Reset %</button>
             <span class="keys-count" id="keysCountLabel">1 key</span>
           </div>
 

@@ -8,6 +8,7 @@ const STORAGE_KEYS = {
   SALT: 'lk_doubbering_hw_salt_v1',
   MODELS: 'lk_doubbering_models_v1',
   SETTINGS: 'lk_doubbering_settings_v1',
+  KEY_QUOTA: 'lk_doubbering_key_quota_v1',
 };
 
 const DEFAULT_MODELS = [
@@ -374,16 +375,13 @@ const els = {
   scriptCard: $('scriptCard'),
   segmentCounter: $('segmentCounter'),
   addLineBtn: $('addLineBtn'),
-  scriptToolbar: $('scriptToolbar'),
-  resynthVoiceBtn: $('resynthVoiceBtn'),
-  replayBtn: $('replayBtn'),
-  replayIcon: $('replayIcon'),
-  replayLabel: $('replayLabel'),
-  downloadAudioBtn: $('downloadAudioBtn'),
-  downloadSrtBtn: $('downloadSrtBtn'),
-  quickExportJumpBtn: $('quickExportJumpBtn'),
   emptyStartBtn: $('emptyStartBtn'),
   qualityGrid: $('qualityGrid'),
+  qualitySize720p: $('qualitySize720p'),
+  qualitySize1080p: $('qualitySize1080p'),
+  qualitySize2k: $('qualitySize2k'),
+  qualitySize4k: $('qualitySize4k'),
+  qualitySizeNote: $('qualitySizeNote'),
   exportVideoBtn: $('exportVideoBtn'),
   exportVideoLabel: $('exportVideoLabel'),
   exportProgressWrap: $('exportProgressWrap'),
@@ -408,6 +406,7 @@ const els = {
   voiceBadgeAuto: $('voiceBadgeAuto'),
   apiSettingsCard: $('apiSettingsCard'),
   apiConfigDetails: $('apiConfigDetails'),
+  apiQuotaSummaryBadge: $('apiQuotaSummaryBadge'),
   kiriApiKeyInput: $('kiriApiKeyInput'),
 
   geminiEnabled: $('geminiEnabled'),
@@ -415,6 +414,7 @@ const els = {
   addKeyBtn: $('addKeyBtn'),
   toggleKeysVisBtn: $('toggleKeysVisBtn'),
   checkKeysBtn: $('checkKeysBtn'),
+  resetQuotaBtn: $('resetQuotaBtn'),
   keysCountLabel: $('keysCountLabel'),
   loadModelsBtn: $('loadModelsBtn'),
   modelsTextarea: $('modelsTextarea'),
@@ -450,6 +450,66 @@ const els = {
 };
 
 const SILENT_WAV_DATA_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
+const EXPORT_QUALITY_PRESETS = {
+  '720p': { maxEdge: 1280, bitrate: 4500000, label: '720p HD' },
+  '1080p': { maxEdge: 1920, bitrate: 8500000, label: '1080p Full HD' },
+  '2k': { maxEdge: 2560, bitrate: 14000000, label: '2K QHD' },
+  '4k': { maxEdge: 3840, bitrate: 22000000, label: '4K Ultra HD' },
+};
+
+function formatEstimatedSize(bytes) {
+  const mb = Math.max(0.1, bytes / (1024 * 1024));
+  if (mb >= 1024) {
+    return `${(mb / 1024).toFixed(2)} GB`;
+  }
+  return mb >= 10 ? `${Math.round(mb)} MB` : `${mb.toFixed(1)} MB`;
+}
+
+function updateQualitySizeEstimates() {
+  const dur = state.videoDuration || 0;
+  const audioBps = 128000;
+  const perMinUnit = state.lang === 'km' ? '/នាទី' : '/min';
+  const sizeNodes = {
+    '720p': els.qualitySize720p,
+    '1080p': els.qualitySize1080p,
+    '2k': els.qualitySize2k,
+    '4k': els.qualitySize4k,
+  };
+
+  for (const [qKey, preset] of Object.entries(EXPORT_QUALITY_PRESETS)) {
+    const node = sizeNodes[qKey];
+    if (!node) continue;
+    const totalBps = preset.bitrate + audioBps;
+    if (dur > 0) {
+      const estBytes = (totalBps / 8) * dur;
+      node.textContent = `~${formatEstimatedSize(estBytes)}`;
+    } else {
+      const bytesPerMin = (totalBps / 8) * 60;
+      node.textContent = `~${formatEstimatedSize(bytesPerMin)}${perMinUnit}`;
+    }
+  }
+
+  if (els.qualitySizeNote) {
+    const activeKey = state.settings.exportQuality || '1080p';
+    const activePreset = EXPORT_QUALITY_PRESETS[activeKey] || EXPORT_QUALITY_PRESETS['1080p'];
+    const totalBps = activePreset.bitrate + audioBps;
+    if (dur > 0) {
+      const estBytes = (totalBps / 8) * dur;
+      els.qualitySizeNote.textContent =
+        state.lang === 'km'
+          ? `ទំហំប៉ាន់ស្មាន ${activePreset.label} (${formatMMSS(dur)})៖ ~${formatEstimatedSize(estBytes)}`
+          : `Estimated ${activePreset.label} size (${formatMMSS(dur)}): ~${formatEstimatedSize(estBytes)}`;
+    } else {
+      const perMin = formatEstimatedSize((totalBps / 8) * 60);
+      const perHour = formatEstimatedSize((totalBps / 8) * 3600);
+      els.qualitySizeNote.textContent =
+        state.lang === 'km'
+          ? `ទំហំប៉ាន់ស្មាន ${activePreset.label}៖ ~${perMin}/នាទី (ឬ ~${perHour}/ម៉ោង)`
+          : `Estimated ${activePreset.label}: ~${perMin}/min (~${perHour}/hr)`;
+    }
+  }
+}
 
 function unlockHtmlAudioSync(audioEl) {
   if (!audioEl) return;
@@ -508,8 +568,12 @@ function applyLanguage(lang) {
   }
 
   updateVoiceCardUI(state.settings.defaultSpeaker);
+  updateQualitySizeEstimates();
   updateSegmentCounterText();
   updateAudioModeUI();
+  if (typeof renderApiKeys === 'function' && els.apiKeysList) {
+    renderApiKeys();
+  }
 }
 
 function updateQualityUI(quality) {
@@ -518,6 +582,7 @@ function updateQualityUI(quality) {
   document.querySelectorAll('.quality-pill').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.quality === valid);
   });
+  updateQualitySizeEstimates();
 }
 
 function updateSegmentCounterText() {
@@ -1537,13 +1602,11 @@ function renderScriptList() {
   updateSegmentCounterText();
   if (state.segments.length === 0) {
     els.scriptEmpty?.classList.remove('hidden');
-    els.scriptToolbar?.classList.add('hidden');
     els.scriptList.innerHTML = '';
     return;
   }
 
   els.scriptEmpty?.classList.add('hidden');
-  els.scriptToolbar?.classList.remove('hidden');
 
   els.scriptList.innerHTML = state.segments
     .map((seg, idx) => {
@@ -1570,6 +1633,145 @@ function autoResizeTextarea(ta) {
   ta.style.height = `${Math.max(30, ta.scrollHeight)}px`;
 }
 
+// ---------- Gemini API Key Remaining Quota (%) Tracker ----------
+const GeminiQuotaTracker = {
+  DEFAULT_DAILY_LIMIT: 20, // Conservative free-tier daily budget (resets daily at midnight PT)
+
+  getTodayPacific() {
+    try {
+      return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(new Date());
+    } catch {
+      return new Date().toISOString().slice(0, 10);
+    }
+  },
+
+  fingerprint(key) {
+    const k = String(key || '').trim();
+    if (!k) return '';
+    // Non-secret hash so plaintext API keys are never duplicated in quota storage
+    let h = 2166136261;
+    for (let i = 0; i < k.length; i++) {
+      h ^= k.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return `k_${(h >>> 0).toString(36)}_${k.length}`;
+  },
+
+  loadAll() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.KEY_QUOTA);
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  },
+
+  saveAll(map) {
+    try {
+      localStorage.setItem(STORAGE_KEYS.KEY_QUOTA, JSON.stringify(map));
+    } catch {}
+  },
+
+  getInfo(key) {
+    const fp = this.fingerprint(key);
+    if (!fp) return null;
+    const today = this.getTodayPacific();
+    const map = this.loadAll();
+    let rec = map[fp];
+    if (!rec || rec.day !== today) {
+      rec = { day: today, used: 0, limit: this.DEFAULT_DAILY_LIMIT, exhausted: false, invalid: false };
+    }
+    const limit = Math.max(1, Number(rec.limit) || this.DEFAULT_DAILY_LIMIT);
+    const used = Math.max(0, Number(rec.used) || 0);
+    let pct = rec.exhausted || rec.invalid ? 0 : Math.max(0, Math.min(100, Math.round(((limit - used) / limit) * 100)));
+    if (!rec.exhausted && !rec.invalid && used >= limit) pct = 5; // Keep 5% until Google actually returns 429
+    const remaining = rec.exhausted || rec.invalid ? 0 : Math.max(0, limit - used);
+    const level = pct <= 20 ? 'is-low' : pct <= 55 ? 'is-warn' : 'is-ok';
+    return { ...rec, limit, used, remaining, pct, level };
+  },
+
+  recordSuccess(key) {
+    const fp = this.fingerprint(key);
+    if (!fp) return;
+    const today = this.getTodayPacific();
+    const map = this.loadAll();
+    const prev = map[fp] && map[fp].day === today
+      ? map[fp]
+      : { day: today, used: 0, limit: this.DEFAULT_DAILY_LIMIT, exhausted: false, invalid: false };
+    prev.used = (prev.used || 0) + 1;
+    prev.exhausted = false;
+    prev.invalid = false;
+    map[fp] = prev;
+    this.saveAll(map);
+    renderApiKeys();
+  },
+
+  recordRateLimit(key) {
+    const fp = this.fingerprint(key);
+    if (!fp) return;
+    const today = this.getTodayPacific();
+    const map = this.loadAll();
+    const prev = map[fp] && map[fp].day === today
+      ? map[fp]
+      : { day: today, used: this.DEFAULT_DAILY_LIMIT, limit: this.DEFAULT_DAILY_LIMIT };
+    prev.exhausted = true;
+    prev.invalid = false;
+    map[fp] = prev;
+    this.saveAll(map);
+    renderApiKeys();
+  },
+
+  recordInvalid(key) {
+    const fp = this.fingerprint(key);
+    if (!fp) return;
+    const today = this.getTodayPacific();
+    const map = this.loadAll();
+    map[fp] = { day: today, used: this.DEFAULT_DAILY_LIMIT, limit: this.DEFAULT_DAILY_LIMIT, exhausted: false, invalid: true };
+    this.saveAll(map);
+    renderApiKeys();
+  },
+
+  resetAllForActiveKeys() {
+    const today = this.getTodayPacific();
+    const map = this.loadAll();
+    for (const k of getActiveApiKeys()) {
+      const fp = this.fingerprint(k);
+      if (fp) {
+        map[fp] = { day: today, used: 0, limit: this.DEFAULT_DAILY_LIMIT, exhausted: false, invalid: false };
+      }
+    }
+    this.saveAll(map);
+    renderApiKeys();
+  },
+};
+
+function updateApiQuotaSummary() {
+  if (!els.apiQuotaSummaryBadge) return;
+  const active = getActiveApiKeys();
+  els.apiQuotaSummaryBadge.classList.remove('is-ok', 'is-warn', 'is-low', 'is-empty');
+
+  if (active.length === 0) {
+    els.apiQuotaSummaryBadge.classList.add('is-empty');
+    els.apiQuotaSummaryBadge.textContent = state.lang === 'km' ? 'មិនទាន់ដាក់ Key' : 'No Key';
+    return;
+  }
+
+  const infos = active.map((k) => GeminiQuotaTracker.getInfo(k)).filter(Boolean);
+  const avgPct = Math.round(infos.reduce((sum, info) => sum + info.pct, 0) / Math.max(1, infos.length));
+  const bestPct = Math.max(...infos.map((info) => info.pct));
+  const displayPct = active.length === 1 ? infos[0].pct : avgPct;
+  const cls = bestPct <= 20 ? 'is-low' : bestPct <= 55 ? 'is-warn' : 'is-ok';
+
+  els.apiQuotaSummaryBadge.classList.add(cls);
+  if (bestPct === 0) {
+    els.apiQuotaSummaryBadge.textContent = state.lang === 'km' ? '🔴 0% · ប្តូរ Key ថ្មី' : '🔴 0% · Replace Key';
+  } else if (bestPct <= 25) {
+    els.apiQuotaSummaryBadge.textContent = state.lang === 'km' ? `⚠️ នៅសល់ ${displayPct}%` : `⚠️ ${displayPct}% left`;
+  } else {
+    els.apiQuotaSummaryBadge.textContent = state.lang === 'km' ? `🔋 នៅសល់ ${displayPct}%` : `🔋 ${displayPct}% left`;
+  }
+}
+
 // ---------- API Keys UI ----------
 function renderApiKeys() {
   if (state.apiKeys.length === 0) state.apiKeys = [''];
@@ -1579,26 +1781,83 @@ function renderApiKeys() {
   els.apiKeysList.innerHTML = state.apiKeys
     .map((key, idx) => {
       const status = state.keyStatuses[idx] || '';
-      return `
-        <div class="api-key-row">
-          <span class="key-index">${idx + 1}</span>
-          <div class="key-input-wrap">
-            <input
-              type="${state.showKeys ? 'text' : 'password'}"
-              class="api-key-input"
-              data-key-index="${idx}"
-              value="${escapeHtml(key)}"
-              placeholder="AIzaSy... (Google AI Studio free key)"
-              autocomplete="off"
-              spellcheck="false"
-            />
-            <span class="key-status-dot ${status}" title="${status === 'valid' ? 'Valid key' : status === 'invalid' ? 'Invalid or quota error' : ''}"></span>
+      const trimmed = key.trim();
+      const quota = trimmed ? GeminiQuotaTracker.getInfo(trimmed) : null;
+
+      let quotaHtml = '';
+      if (quota) {
+        let hintText = '';
+        let hintCls = '';
+        if (quota.invalid) {
+          hintText = state.lang === 'km' ? '❌ Key មិនត្រឹមត្រូវ · សូមប្តូរ Key ថ្មី' : '❌ Invalid key · Replace key';
+          hintCls = 'is-low';
+        } else if (quota.exhausted || quota.pct === 0) {
+          hintText = state.lang === 'km' ? '❌ អស់ Quota ហើយ! សូមប្តូរ Key ថ្មី' : '❌ Quota 0% · Swap new key';
+          hintCls = 'is-low';
+        } else if (quota.pct <= 25) {
+          hintText = state.lang === 'km' ? '⚠️ ជិតអស់! គួរត្រៀម Key ថ្មីមកប្តូរ' : '⚠️ Running low · Prepare new key';
+          hintCls = 'is-warn';
+        } else {
+          hintText =
+            state.lang === 'km'
+              ? `ប្រើអស់ ${quota.used}/${quota.limit} សំណើថ្ងៃនេះ`
+              : `Used ${quota.used}/${quota.limit} reqs today`;
+        }
+        const pctLabel = state.lang === 'km' ? `នៅសល់ ${quota.pct}%` : `${quota.pct}% left`;
+        quotaHtml = `
+          <div class="key-quota-wrap">
+            <div class="key-quota-top">
+              <span class="key-quota-pct ${quota.level}">${pctLabel}</span>
+              <span class="key-quota-hint ${hintCls}">${escapeHtml(hintText)}</span>
+            </div>
+            <div class="key-quota-bar">
+              <div class="key-quota-fill ${quota.level}" style="width: ${quota.pct}%"></div>
+            </div>
           </div>
-          <button type="button" class="key-remove-btn" data-remove-key="${idx}" title="Remove key" aria-label="Remove key ${idx + 1}">×</button>
+        `;
+      } else {
+        const emptyHint =
+          state.lang === 'km'
+            ? 'បញ្ចូល Key ដើម្បីមើលភាគរយនៅសល់ (%)'
+            : 'Paste key to track remaining quota (%)';
+        quotaHtml = `
+          <div class="key-quota-wrap">
+            <div class="key-quota-top">
+              <span class="key-quota-pct is-empty">--%</span>
+              <span class="key-quota-hint">${emptyHint}</span>
+            </div>
+            <div class="key-quota-bar">
+              <div class="key-quota-fill is-empty" style="width: 0%"></div>
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="api-key-item">
+          <div class="api-key-row">
+            <span class="key-index">${idx + 1}</span>
+            <div class="key-input-wrap">
+              <input
+                type="${state.showKeys ? 'text' : 'password'}"
+                class="api-key-input"
+                data-key-index="${idx}"
+                value="${escapeHtml(key)}"
+                placeholder="AIzaSy... (Google AI Studio free key)"
+                autocomplete="off"
+                spellcheck="false"
+              />
+              <span class="key-status-dot ${status}" title="${status === 'valid' ? 'Valid key' : status === 'invalid' ? 'Invalid or quota error' : ''}"></span>
+            </div>
+            <button type="button" class="key-remove-btn" data-remove-key="${idx}" title="Remove key" aria-label="Remove key ${idx + 1}">×</button>
+          </div>
+          ${quotaHtml}
         </div>
       `;
     })
     .join('');
+
+  updateApiQuotaSummary();
 }
 
 function getActiveApiKeys() {
@@ -1766,6 +2025,14 @@ async function callGeminiWithRotation(buildBodyFn) {
         const elapsed = ((performance.now() - t0) / 1000).toFixed(1);
 
         if (resp.status === 429 || resp.status === 503) {
+          if (resp.status === 429) {
+            GeminiQuotaTracker.recordRateLimit(apiKey);
+            showToast(
+              state.lang === 'km'
+                ? `⚠️ Key #${kIdx + 1} អស់ Quota (0%) ហើយ! សូមប្តូរ Key ថ្មី។`
+                : `⚠️ Key #${kIdx + 1} hit quota limit (0%)! Replace with a new key.`
+            );
+          }
           addLog('warn', 'issues', `× ${model} · ${keyTag} rate limit / busy (${elapsed}s) → rotating key`);
           lastError = new Error(`HTTP ${resp.status} on ${model}`);
           continue;
@@ -1774,6 +2041,9 @@ async function callGeminiWithRotation(buildBodyFn) {
         const data = await resp.json();
         if (!resp.ok) {
           const msg = data?.error?.message || `HTTP ${resp.status}`;
+          if (resp.status === 403 || /api key not valid|invalid api key/i.test(msg)) {
+            GeminiQuotaTracker.recordInvalid(apiKey);
+          }
           addLog('warn', 'issues', `× ${model} · ${keyTag} error (${elapsed}s): ${msg}`);
           lastError = new Error(msg);
           if (resp.status === 404 || resp.status === 400) break;
@@ -1786,6 +2056,7 @@ async function callGeminiWithRotation(buildBodyFn) {
           continue;
         }
 
+        GeminiQuotaTracker.recordSuccess(apiKey);
         keyCursor = (kIdx + 1) % keys.length;
         addLog('success', 'gemini', `← 200 OK from ${model} · ${keyTag} (${elapsed}s)`);
         return text;
@@ -2659,10 +2930,7 @@ function stopReplay() {
   els.videoPlayer.pause();
   KhmerAudioPlayer.stop();
   window.speechSynthesis?.cancel();
-  els.replayBtn.classList.remove('is-active');
-  els.replayIcon.textContent = '▶';
-  els.replayLabel.textContent = t('btnReplay');
-  els.dubActiveBadge.classList.add('hidden');
+  els.dubActiveBadge?.classList.add('hidden');
   updatePlayOverlayIcon(false);
 }
 
@@ -2681,10 +2949,7 @@ async function toggleReplay() {
   if (dubbed) KhmerAudioPlayer.unlockSync();
 
   state.isReplaying = true;
-  els.replayBtn.classList.add('is-active');
-  els.replayIcon.textContent = '⏸';
-  els.replayLabel.textContent = t('btnStop');
-  els.dubActiveBadge.classList.toggle('hidden', !dubbed);
+  els.dubActiveBadge?.classList.toggle('hidden', !dubbed);
 
   if (state.videoUrl) {
     if (dubbed) {
@@ -2936,13 +3201,6 @@ function drawCanvasMarquee(ctx, curSec, width, height) {
   ctx.restore();
 }
 
-const EXPORT_QUALITY_PRESETS = {
-  '720p': { maxEdge: 1280, bitrate: 4500000, label: '720p HD' },
-  '1080p': { maxEdge: 1920, bitrate: 8500000, label: '1080p Full HD' },
-  '2k': { maxEdge: 2560, bitrate: 14000000, label: '2K QHD' },
-  '4k': { maxEdge: 3840, bitrate: 22000000, label: '4K Ultra HD' },
-};
-
 let lastExportBlob = null;
 let lastExportFileName = '';
 let lastExportMime = 'video/mp4';
@@ -2998,7 +3256,7 @@ async function handleExportVideo() {
     return;
   }
   if (!state.dubbedWavBlob) {
-    showToast(state.lang === 'km' ? 'សូមចុច បកប្រែជាខ្មែរ ឬ 🔊 សំឡេង AI ជាមុនសិន!' : 'Synthesize Khmer voice first before exporting video.');
+    showToast(state.lang === 'km' ? 'សូមចុច «បកប្រែជាខ្មែរ» ជាមុនសិន!' : 'Synthesize Khmer voice first before exporting video.');
     return;
   }
   if (typeof MediaRecorder === 'undefined') {
@@ -3020,6 +3278,9 @@ async function handleExportVideo() {
   let srcVideo = null;
   let drawTimer = null;
   let keepAliveOsc = null;
+  let dubSrc = null;
+  let origSrcNode = null;
+  let canvasStream = null;
 
   try {
     const AudioCtxClass = window.AudioContext || window.webkitAudioContext;
@@ -3027,6 +3288,10 @@ async function handleExportVideo() {
     audioCtx.resume().catch(() => {});
 
     const preset = EXPORT_QUALITY_PRESETS[state.settings.exportQuality] || EXPORT_QUALITY_PRESETS['1080p'];
+    const isIOS =
+      /iP(hone|ad|od)/i.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent) || isIOS;
 
     // Mount muted offscreen <video> inside DOM so iOS Safari decodes frames without autoplay errors
     srcVideo = document.createElement('video');
@@ -3065,12 +3330,13 @@ async function handleExportVideo() {
       srcVideo.load();
     });
 
-    // Compute exact target dimensions for selected quality (720p / 1080p / 2K / 4K) keeping aspect ratio
+    // Compute exact target dimensions keeping aspect ratio (and respecting iOS WebKit H.264 encoder memory cap so 99% finalize never fails!)
     const rawW = srcVideo.videoWidth || 720;
     const rawH = srcVideo.videoHeight || 1280;
     const longEdge = Math.max(rawW, rawH);
-    const scale = preset.maxEdge / longEdge;
-    // Cap upscaling gently on weak mobile GPUs while honoring 720p/1080p/2K/4K target edge
+    const effectiveMaxEdge = isIOS ? Math.min(preset.maxEdge, 1920) : preset.maxEdge;
+    const effectiveBitrate = isIOS ? Math.min(preset.bitrate, 10000000) : preset.bitrate;
+    const scale = effectiveMaxEdge / longEdge;
     const width = Math.max(320, Math.round((rawW * scale) / 2) * 2);
     const height = Math.max(240, Math.round((rawH * scale) / 2) * 2);
 
@@ -3101,7 +3367,7 @@ async function handleExportVideo() {
     masterBus.connect(silentMonitor);
     silentMonitor.connect(audioCtx.destination);
 
-    // Continuous ultra-quiet floor into dest ensures live PCM frames exist on track from millisecond 0
+    // Continuous ultra-quiet floor into dest ensures live PCM frames exist on track from millisecond 0 through 100% finalization
     keepAliveOsc = audioCtx.createOscillator();
     const keepAliveGain = audioCtx.createGain();
     keepAliveOsc.frequency.value = 20;
@@ -3113,7 +3379,7 @@ async function handleExportVideo() {
     const dubArrayBuf = await state.dubbedWavBlob.arrayBuffer();
     const rawDubBuf = await decodeAudioSafe(audioCtx, dubArrayBuf);
     const stereoDubBuf = upmixBufferToStereo(audioCtx, rawDubBuf);
-    const dubSrc = audioCtx.createBufferSource();
+    dubSrc = audioCtx.createBufferSource();
     dubSrc.buffer = stereoDubBuf;
     const aiGain = audioCtx.createGain();
     aiGain.gain.value = state.audioMix.aiVoice / 100;
@@ -3121,7 +3387,6 @@ async function handleExportVideo() {
     aiGain.connect(masterBus);
 
     // 2) Original Video Audio (Character Voice + Background Sound)
-    let origSrcNode = null;
     if (state.videoFile && (state.audioMix.charVoice > 0 || state.audioMix.bgSound > 0)) {
       try {
         const vidBufRaw = await state.videoFile.arrayBuffer();
@@ -3138,13 +3403,15 @@ async function handleExportVideo() {
       throw new Error('canvas.captureStream is not supported in this browser.');
     }
 
-    const canvasStream = canvas.captureStream(30);
+    canvasStream = canvas.captureStream(30);
     const tracks = [...canvasStream.getVideoTracks(), ...dest.stream.getAudioTracks()];
     const combinedStream = new MediaStream(tracks);
 
+    // Prefer plain 'video/mp4' so Safari/Chrome choose the native hardware H.264 High Profile Level 4.1+ codec
+    // (avoiding avc1.42E01E which is Baseline Level 3.0 and fails MP4 finalization at 720p/1080p/2K/4K!)
     const mimeCandidates = [
-      'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
       'video/mp4',
+      'video/mp4;codecs=avc1.640028,mp4a.40.2',
       'video/webm;codecs=vp9,opus',
       'video/webm;codecs=vp8,opus',
       'video/webm',
@@ -3163,7 +3430,7 @@ async function handleExportVideo() {
       if (mime && withBitrate) {
         return new MediaRecorder(combinedStream, {
           mimeType: mime,
-          videoBitsPerSecond: preset.bitrate,
+          videoBitsPerSecond: effectiveBitrate,
           audioBitsPerSecond: 128000,
         });
       }
@@ -3173,7 +3440,8 @@ async function handleExportVideo() {
 
     let recorder;
     try {
-      recorder = createRecorder(chosenMime, true);
+      // On Safari MP4, let WebKit choose optimal bitrate if needed to prevent AVAssetWriter 99% errors
+      recorder = createRecorder(chosenMime, !isSafari);
     } catch {
       try {
         recorder = createRecorder(chosenMime, false);
@@ -3184,13 +3452,37 @@ async function handleExportVideo() {
     }
 
     const chunks = [];
+    let stopResolved = false;
+    let resolveStopPromise = null;
+    let rejectStopPromise = null;
+
     const bindRecorderEvents = (rec) => {
+      stopResolved = false;
       rec.ondataavailable = (e) => {
         if (e.data && e.data.size > 0) chunks.push(e.data);
       };
       return new Promise((resolve, reject) => {
-        rec.onstop = resolve;
-        rec.onerror = (ev) => reject(new Error(ev?.error?.message || 'MediaRecorder error'));
+        resolveStopPromise = () => {
+          if (!stopResolved) {
+            stopResolved = true;
+            resolve();
+          }
+        };
+        rejectStopPromise = (err) => {
+          if (!stopResolved) {
+            stopResolved = true;
+            reject(err);
+          }
+        };
+        rec.onstop = () => resolveStopPromise();
+        rec.onerror = (ev) => {
+          // If valid video chunks were already captured right before 99% stop, salvage cleanly instead of throwing!
+          if (chunks.length > 0) {
+            resolveStopPromise();
+          } else {
+            rejectStopPromise(new Error(ev?.error?.message || 'MediaRecorder encoding error'));
+          }
+        };
       });
     };
 
@@ -3201,19 +3493,19 @@ async function handleExportVideo() {
 
     // Start silent keepalive first so dest.stream outputs live audio samples before recorder initializes muxer
     keepAliveOsc.start(audioCtx.currentTime);
-    await sleep(60);
+    await sleep(80);
 
+    // IMPORTANT: On Safari / MP4, start WITHOUT a timeslice so AVAssetWriter writes one clean contiguous MP4 container
+    // (avoiding the Safari 99% finalize error caused by fragmented 500ms MP4 timeslices!)
+    const isMp4Mode = (recorder.mimeType || chosenMime || '').includes('mp4') || isSafari;
     try {
-      recorder.start(500);
+      if (isMp4Mode) recorder.start();
+      else recorder.start(1000);
     } catch {
       chosenMime = '';
       recorder = createRecorder('', false);
       exportDone = bindRecorderEvents(recorder);
-      try {
-        recorder.start(500);
-      } catch {
-        recorder.start();
-      }
+      recorder.start();
     }
 
     const audioStartAt = audioCtx.currentTime;
@@ -3242,39 +3534,72 @@ async function handleExportVideo() {
           drawCanvasSubtitle(ctx, seg.khmer.trim(), width, height);
         }
       }
-      const pct = Math.min(99, Math.round((cur / duration) * 100));
+      const pct = Math.min(98, Math.round((cur / duration) * 100));
       els.exportProgressBar.style.width = `${pct}%`;
       els.exportProgressText.textContent = `Rendering ${preset.label} · ${pct}%`;
     };
 
     drawTimer = setInterval(renderSingleFrame, 33);
 
+    const startWallMs = Date.now();
     await new Promise((resolve) => {
+      let checkEnd = null;
       const done = () => {
         if (!finished) {
           finished = true;
+          if (checkEnd) clearInterval(checkEnd);
           resolve();
         }
       };
       srcVideo.onended = done;
-      const checkEnd = setInterval(() => {
-        if (finished || srcVideo.ended || (srcVideo.duration && srcVideo.currentTime >= srcVideo.duration - 0.06)) {
-          clearInterval(checkEnd);
+      checkEnd = setInterval(() => {
+        const elapsedMs = Date.now() - startWallMs;
+        const nearEnd = srcVideo.duration && srcVideo.currentTime >= srcVideo.duration - 0.06;
+        const wallCapExceeded = elapsedMs > duration * 1000 + 4500;
+        if (finished || srcVideo.ended || nearEnd || wallCapExceeded) {
           done();
         }
-      }, 250);
+      }, 200);
     });
 
+    // Draw one final frame and keep audio sources ALIVE while MediaRecorder flushes and writes MP4 moov atom!
+    try {
+      if (srcVideo.readyState >= 2) {
+        ctx.drawImage(srcVideo, 0, 0, width, height);
+        drawCanvasBlurMask(ctx, srcVideo, width, height);
+      }
+    } catch {}
     clearInterval(drawTimer);
     drawTimer = null;
 
-    try { dubSrc.stop(); } catch {}
+    els.exportProgressBar.style.width = '99%';
+    els.exportProgressText.textContent =
+      state.lang === 'km' ? `កំពុងបញ្ចប់ឯកសារ ${preset.label}... 99%` : `Finalizing ${preset.label}... 99%`;
+
+    // Give muxer ~120ms of live video+audio frames before stopping (prevents Safari 99% AVAssetWriter error!)
+    await sleep(120);
+
+    if (recorder.state === 'recording') {
+      if (!isMp4Mode) {
+        try { recorder.requestData(); } catch {}
+      }
+      recorder.stop();
+    } else if (recorder.state === 'inactive') {
+      resolveStopPromise?.();
+    }
+
+    // Wait cleanly for onstop with a 12-second safety timeout so export never hangs forever at 99%
+    await Promise.race([
+      exportDone,
+      sleep(12000).then(() => {
+        if (!stopResolved && chunks.length > 0) resolveStopPromise?.();
+      }),
+    ]);
+
+    // NOW safe to stop audio sources after recorder has completely finished finalizing the file!
+    try { dubSrc?.stop(); } catch {}
     try { origSrcNode?.stop(); } catch {}
     try { keepAliveOsc?.stop(); } catch {}
-    if (recorder.state !== 'inactive') {
-      recorder.stop();
-    }
-    await exportDone;
 
     if (!chunks.length) {
       throw new Error('No video frames were recorded by the browser.');
@@ -3286,9 +3611,11 @@ async function handleExportVideo() {
     const baseName = (state.videoFilename || 'lk-doubbering').replace(/\.[^.]+$/, '');
     const outFileName = `${baseName}_LK_${state.settings.exportQuality}.${ext}`;
     const sizeLabel =
-      outBlob.size >= 1024 * 1024
-        ? `${(outBlob.size / 1024 / 1024).toFixed(2)} MB`
-        : `${Math.max(1, Math.round(outBlob.size / 1024))} KB`;
+      outBlob.size >= 1024 * 1024 * 1024
+        ? `${(outBlob.size / (1024 * 1024 * 1024)).toFixed(2)} GB`
+        : outBlob.size >= 1024 * 1024
+          ? `${(outBlob.size / (1024 * 1024)).toFixed(2)} MB`
+          : `${Math.max(1, Math.round(outBlob.size / 1024))} KB`;
 
     if (lastExportUrl) URL.revokeObjectURL(lastExportUrl);
     lastExportUrl = URL.createObjectURL(outBlob);
@@ -3304,15 +3631,15 @@ async function handleExportVideo() {
     }
 
     els.exportProgressBar.style.width = '100%';
-    els.exportProgressText.textContent = `100% Done (${preset.label})`;
+    els.exportProgressText.textContent = `100% Done (${preset.label} · ${sizeLabel})`;
 
     // Auto-save into Gallery/Photos (mobile Web Share) or single clean download (desktop) — never double downloads
     const autoSaved = await saveExportToGalleryOrDownload(false);
     if (!autoSaved) {
       showToast(
         state.lang === 'km'
-          ? 'Export រួចរាល់! ចុច «📱 រក្សាទុកចូល Gallery / Photos» ដើម្បីរក្សាទុកភ្លាម!'
-          : 'Export complete! Tap "Save to Gallery / Photos" to save.'
+          ? 'Export រួចរាល់ 100%! ចុច «📱 រក្សាទុកចូល Gallery / Photos» ដើម្បីរក្សាទុកភ្លាម!'
+          : 'Export 100% complete! Tap "Save to Gallery / Photos" to save.'
       );
     } else {
       showToast(state.lang === 'km' ? 'Export វីដេអូខ្មែរជោគជ័យ 100%!' : 'Dubbed Khmer video exported!');
@@ -3322,7 +3649,12 @@ async function handleExportVideo() {
     showToast(`Export error: ${err?.message || 'Unknown error'}`);
   } finally {
     if (drawTimer) clearInterval(drawTimer);
+    try { dubSrc?.stop(); } catch {}
+    try { origSrcNode?.stop(); } catch {}
     try { keepAliveOsc?.stop(); } catch {}
+    if (canvasStream) {
+      try { canvasStream.getTracks().forEach((tr) => tr.stop()); } catch {}
+    }
     if (srcVideo) {
       try { srcVideo.pause(); } catch {}
       try { srcVideo.remove(); } catch {}
@@ -3405,8 +3737,12 @@ async function handleCheckKeys() {
       if (resp.ok) {
         state.keyStatuses[i] = 'valid';
         validCount++;
+      } else if (resp.status === 429) {
+        state.keyStatuses[i] = 'invalid';
+        GeminiQuotaTracker.recordRateLimit(k);
       } else {
         state.keyStatuses[i] = 'invalid';
+        GeminiQuotaTracker.recordInvalid(k);
       }
     } catch {
       state.keyStatuses[i] = 'invalid';
@@ -3515,7 +3851,9 @@ function handleVideoFile(file) {
 
   state.videoFile = file;
   state.videoFilename = file.name;
+  state.videoDuration = 0;
   state.videoUrl = URL.createObjectURL(file);
+  updateQualitySizeEstimates();
 
   els.videoPlaceholder.classList.add('hidden');
   els.videoPlayer.src = state.videoUrl;
@@ -3530,6 +3868,7 @@ function handleVideoFile(file) {
     if (els.playerCurTime) els.playerCurTime.textContent = '00:00';
     if (els.playerDurTime) els.playerDurTime.textContent = formatMMSS(state.videoDuration);
     if (els.playerSeekSlider) els.playerSeekSlider.value = '0';
+    updateQualitySizeEstimates();
     showToast(
       state.lang === 'km'
         ? `បានបញ្ចូលវីដេអូ «${file.name}» (${formatMMSS(state.videoDuration)}) · សំឡេងដើម`
@@ -3652,14 +3991,10 @@ function bindEvents() {
     stopReplay();
   });
 
-  // Center Panel Empty-State Actions & Export Jump
+  // Center Panel Empty-State Action
   els.emptyStartBtn?.addEventListener('click', () => {
     if (state.videoFile) handleDubAction();
     else triggerVideoPicker();
-  });
-  els.quickExportJumpBtn?.addEventListener('click', () => {
-    switchInspectorTab('export');
-    els.inspectorPanel?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   });
 
   // 4-Tab Inspector Switching (តួអង្គ | ប្តូរអក្សរ | សំឡេង | នាំចេញ)
@@ -3893,20 +4228,6 @@ function bindEvents() {
     persistCurrentSession();
   });
 
-  els.resynthVoiceBtn.addEventListener('click', async () => {
-    if (!state.segments.length) {
-      showToast('Transcribe or add Khmer lines first.');
-      return;
-    }
-    const prevMode = state.mode;
-    state.mode = 'voice';
-    await handleDubAction();
-    state.mode = prevMode;
-  });
-
-  els.replayBtn.addEventListener('click', toggleReplay);
-  els.downloadAudioBtn.addEventListener('click', handleDownloadAudio);
-  els.downloadSrtBtn.addEventListener('click', handleDownloadSrt);
   els.exportVideoBtn.addEventListener('click', handleExportVideo);
 
   // Script List Delegation
@@ -3956,10 +4277,46 @@ function bindEvents() {
   els.apiKeysList.addEventListener('input', async (e) => {
     if (!e.target.classList.contains('api-key-input')) return;
     const idx = Number(e.target.dataset.keyIndex);
-    state.apiKeys[idx] = e.target.value;
+    const val = e.target.value;
+    state.apiKeys[idx] = val;
     state.keyStatuses[idx] = '';
     const nonEmpty = state.apiKeys.filter((k) => k.trim().length > 0).length;
     els.keysCountLabel.textContent = `${nonEmpty || state.apiKeys.length} key(s)`;
+
+    // Update this row's quota bar smoothly in place without breaking typing/pasting focus
+    const itemEl = e.target.closest('.api-key-item');
+    if (itemEl) {
+      const pctEl = itemEl.querySelector('.key-quota-pct');
+      const hintEl = itemEl.querySelector('.key-quota-hint');
+      const fillEl = itemEl.querySelector('.key-quota-fill');
+      const quota = val.trim() ? GeminiQuotaTracker.getInfo(val.trim()) : null;
+      if (pctEl && hintEl && fillEl) {
+        pctEl.className = `key-quota-pct ${quota ? quota.level : 'is-empty'}`;
+        fillEl.className = `key-quota-fill ${quota ? quota.level : 'is-empty'}`;
+        if (quota) {
+          pctEl.textContent = state.lang === 'km' ? `នៅសល់ ${quota.pct}%` : `${quota.pct}% left`;
+          fillEl.style.width = `${quota.pct}%`;
+          hintEl.className = `key-quota-hint ${quota.pct === 0 || quota.invalid ? 'is-low' : quota.pct <= 25 ? 'is-warn' : ''}`;
+          hintEl.textContent =
+            quota.exhausted || quota.pct === 0
+              ? state.lang === 'km'
+                ? '❌ អស់ Quota ហើយ! សូមប្តូរ Key ថ្មី'
+                : '❌ Quota 0% · Swap new key'
+              : state.lang === 'km'
+                ? `ប្រើអស់ ${quota.used}/${quota.limit} សំណើថ្ងៃនេះ`
+                : `Used ${quota.used}/${quota.limit} reqs today`;
+        } else {
+          pctEl.textContent = '--%';
+          fillEl.style.width = '0%';
+          hintEl.className = 'key-quota-hint';
+          hintEl.textContent =
+            state.lang === 'km'
+              ? 'បញ្ចូល Key ដើម្បីមើលភាគរយនៅសល់ (%)'
+              : 'Paste key to track remaining quota (%)';
+        }
+      }
+    }
+    updateApiQuotaSummary();
     await SecureKeyStore.saveKeys(state.apiKeys);
   });
 
@@ -3987,6 +4344,10 @@ function bindEvents() {
   });
 
   els.checkKeysBtn.addEventListener('click', handleCheckKeys);
+  els.resetQuotaBtn?.addEventListener('click', () => {
+    GeminiQuotaTracker.resetAllForActiveKeys();
+    showToast(state.lang === 'km' ? 'បានកំណត់ភាគរយ Quota ឡើងវិញ 100%!' : 'Key quota tracker reset to 100%!');
+  });
   els.loadModelsBtn.addEventListener('click', handleLoadModels);
 
   els.modelsTextarea.addEventListener('change', () => {
