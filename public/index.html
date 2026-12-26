@@ -608,8 +608,105 @@
   </main>
 
   <!-- ====================================================================== -->
-  <!-- MODAL 1 (Photo 1): កំណត់សំឡេងតួអង្គដោយដៃ (Manual Character Assignment)  -->
-  <!-- Pops up automatically after clicking «បកប្រែជាខ្មែរ» completes!           -->
+  <!-- MODAL 0 (Photo 4): កំណត់តួអង្គ & Confirm ក្រោយ AI Speech Recognition 100% -->
+  <!-- ====================================================================== -->
+  <div class="studio-modal-backdrop hidden" id="transcribeSetupModal" role="dialog" aria-modal="true" aria-labelledby="setupModalHeading">
+    <div class="studio-modal setup-modal">
+      <div class="studio-modal-header">
+        <div class="studio-modal-title-group">
+          <span class="modal-hdr-ico">✨</span>
+          <h3 id="setupModalHeading">កំណត់តួអង្គមុនពេលដកស្រង់អក្សរ (Transcribe Setup)</h3>
+        </div>
+        <button type="button" class="modal-x-btn" id="closeSetupModalXBtn" aria-label="Close">×</button>
+      </div>
+
+      <div class="setup-modal-body">
+        <div class="setup-stage-banner" id="setupStageStatusBanner">
+          ✓ AI Speech Recognition 100% · សូមពិនិត្យ និងចុច Confirm ដើម្បីបកប្រែជាខ្មែរ
+        </div>
+
+        <!-- TTS Engine Toggle -->
+        <div class="setup-section">
+          <label class="setup-label">ម៉ាស៊ីនសំឡេង (TTS Engine)</label>
+          <div class="setup-engine-toggle">
+            <button type="button" class="setup-eng-btn active" id="setupEngineEdgeBtn" data-tts-eng="edge">
+              Edge TTS (Online)
+            </button>
+            <button type="button" class="setup-eng-btn" id="setupEngineOfflineBtn" data-tts-eng="auto">
+              KAMDUBTTS (Offline · 20 Voices)
+            </button>
+          </div>
+        </div>
+
+        <!-- Character Mode Cards -->
+        <div class="setup-section">
+          <label class="setup-label">ទម្រង់ចាប់តួអង្គ (Character Mode)</label>
+          <div class="setup-char-grid">
+            <button type="button" class="setup-char-card active" id="setupCharModeTwoBtn" data-char-mode="two">
+              <div class="setup-char-top">
+                <strong>👥 ២ តួ (ប្រុស + ស្រី)</strong>
+              </div>
+              <p>ប្រើតែតួឯកប្រុស ១ និងតួឯកស្រី ១ ប៉ុណ្ណោះ ស័ក្ដិសមសម្រាប់រឿងខ្លី ២ នាក់</p>
+            </button>
+            <button type="button" class="setup-char-card is-disabled" id="setupCharModeMultiBtn" data-char-mode="multi">
+              <div class="setup-char-top">
+                <strong>👥 ច្រើនតួ (Auto Multi)</strong>
+                <span class="setup-soon-pill">បិទសិន</span>
+              </div>
+              <p>AI ចាប់សំឡេង និងអាយុបំបែកតួច្រើនដោយស្វ័យប្រវត្តិ</p>
+            </button>
+          </div>
+        </div>
+
+        <!-- Lead Male Voice -->
+        <div class="setup-section">
+          <label class="setup-voice-label is-male" for="setupLeadMaleSelect">♂ សំឡេងតួឯកប្រុស (Lead Male)</label>
+          <div class="setup-voice-row">
+            <select id="setupLeadMaleSelect" class="setup-voice-select">
+              <option value="Piseth" selected>Edge TTS — Piseth (ប្រុស)</option>
+            </select>
+            <button type="button" class="setup-listen-btn is-male" id="setupListenMaleBtn">🔊 ស្តាប់</button>
+          </div>
+        </div>
+
+        <!-- Lead Female Voice -->
+        <div class="setup-section">
+          <label class="setup-voice-label is-female" for="setupLeadFemaleSelect">♀ សំឡេងតួឯកស្រី (Lead Female)</label>
+          <div class="setup-voice-row">
+            <select id="setupLeadFemaleSelect" class="setup-voice-select">
+              <option value="Sreymom" selected>Edge TTS — Sreymom (ស្រី)</option>
+            </select>
+            <button type="button" class="setup-listen-btn is-female" id="setupListenFemaleBtn">🔊 ស្តាប់</button>
+          </div>
+        </div>
+
+        <!-- 3 Pipeline Checkboxes -->
+        <div class="setup-checks">
+          <label class="setup-check-row">
+            <input type="checkbox" id="setupManualAssignChk" checked />
+            <span>បើកផ្ទាំងកំណត់តួដោយដៃ (Manual Assign) ភ្លាមក្រោយពេលបកប្រែចប់</span>
+          </label>
+          <label class="setup-check-row">
+            <input type="checkbox" id="setupAutoTranslateChk" />
+            <span>បកប្រែស្វ័យប្រវត្តិក្រោយ Transcribe ចប់ (Auto Translate after Transcribe)</span>
+          </label>
+          <label class="setup-check-row">
+            <input type="checkbox" id="setupAutoTtsChk" />
+            <span>បង្កើតសំឡេងស្វ័យប្រវត្តិក្រោយបកប្រែចប់ (Auto TTS after Translate)</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="setup-modal-footer">
+        <button type="button" class="exp-close-btn" id="cancelSetupModalBtn">បោះបង់</button>
+        <button type="button" class="setup-confirm-btn" id="confirmSetupModalBtn">✓ Confirm · បកប្រែជាខ្មែរ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- MODAL 1 (Photo 3): កំណត់សំឡេងតួអង្គដោយដៃ (Manual Character Assignment)  -->
+  <!-- Pops up for Stage 2 (Translation) & Stage 3 (Voice Synthesis) Confirm!  -->
   <!-- ====================================================================== -->
   <div class="studio-modal-backdrop hidden" id="speakerAssignModal" role="dialog" aria-modal="true" aria-labelledby="speakerModalHeading">
     <div class="studio-modal speaker-modal">
@@ -617,9 +714,13 @@
         <div class="studio-modal-title-group">
           <span class="modal-hdr-ico">👥</span>
           <h3 id="speakerModalHeading">កំណត់សំឡេងតួអង្គដោយដៃ</h3>
-          <span class="modal-hint-pill">ចុចលេខ 1-2 ខណៈពេល Play · Space ដើម្បីឈប់/លេង</span>
+          <span class="modal-hint-pill" id="speakerModalHintPill">ចុចលេខ 1-2 ខណៈពេល Play · Space ដើម្បីឈប់/លេង</span>
         </div>
-        <button type="button" class="modal-done-btn" id="closeSpeakerModalBtn">× រួចរាល់ (បិទ)</button>
+        <div class="modal-header-actions">
+          <button type="button" class="modal-done-btn hidden" id="cancelSpeakerStageBtn">បោះបង់</button>
+          <button type="button" class="modal-done-btn is-export-jump hidden" id="confirmSpeakerExportBtn">🎞️ Export MP4</button>
+          <button type="button" class="modal-done-btn" id="closeSpeakerModalBtn">× រួចរាល់ (បិទ)</button>
+        </div>
       </div>
 
       <div class="speaker-modal-grid">

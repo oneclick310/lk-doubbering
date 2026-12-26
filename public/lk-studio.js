@@ -440,8 +440,31 @@ const els = {
   subColorPicker: $('subColorPicker'),
   subPreviewSample: $('subPreviewSample'),
 
-  // Modal 1 (Photo 1): Manual Character Voice Assignment
+  // Modal 0 (Photo 4): Stage 1 Transcribe Setup & Confirm
+  transcribeSetupModal: $('transcribeSetupModal'),
+  setupModalHeading: $('setupModalHeading'),
+  closeSetupModalXBtn: $('closeSetupModalXBtn'),
+  setupStageStatusBanner: $('setupStageStatusBanner'),
+  setupEngineEdgeBtn: $('setupEngineEdgeBtn'),
+  setupEngineOfflineBtn: $('setupEngineOfflineBtn'),
+  setupCharModeTwoBtn: $('setupCharModeTwoBtn'),
+  setupCharModeMultiBtn: $('setupCharModeMultiBtn'),
+  setupLeadMaleSelect: $('setupLeadMaleSelect'),
+  setupListenMaleBtn: $('setupListenMaleBtn'),
+  setupLeadFemaleSelect: $('setupLeadFemaleSelect'),
+  setupListenFemaleBtn: $('setupListenFemaleBtn'),
+  setupManualAssignChk: $('setupManualAssignChk'),
+  setupAutoTranslateChk: $('setupAutoTranslateChk'),
+  setupAutoTtsChk: $('setupAutoTtsChk'),
+  cancelSetupModalBtn: $('cancelSetupModalBtn'),
+  confirmSetupModalBtn: $('confirmSetupModalBtn'),
+
+  // Modal 1 (Photo 3): Manual Character Voice Assignment & Stage 2/3 Confirm
   speakerAssignModal: $('speakerAssignModal'),
+  speakerModalHeading: $('speakerModalHeading'),
+  speakerModalHintPill: $('speakerModalHintPill'),
+  cancelSpeakerStageBtn: $('cancelSpeakerStageBtn'),
+  confirmSpeakerExportBtn: $('confirmSpeakerExportBtn'),
   closeSpeakerModalBtn: $('closeSpeakerModalBtn'),
   speakerModalVideo: $('speakerModalVideo'),
   speakerVideoSubWrap: $('speakerVideoSubWrap'),
@@ -3838,16 +3861,72 @@ function parseCustomSrt(rawText) {
   return segments.sort((a, b) => a.start - b.start);
 }
 
-// ---------- Main Dubbing Orchestrator (Single Video OR Folder Batch eps1 → epsN) ----------
-async function dubSingleVideoPipeline(file, knownDuration = 0, customSrtSegments = [], opts = {}) {
-  const hasGeminiKey = state.settings.geminiEnabled && getActiveApiKeys().length > 0;
-  let transcribed;
+// =========================================================================
+// STAGE 1 CONFIRMATION MODAL (Photo 4): Transcribe Setup & Confirm
+// =========================================================================
+const TranscribeSetupModal = {
+  isOpen: false,
+  pendingResolve: null,
+  autoTranslate: false,
+  autoTts: false,
 
+  waitForConfirm({ lineCount = 0, epCount = 1 } = {}) {
+    if (this.pendingResolve) {
+      try { this.pendingResolve(false); } catch {}
+      this.pendingResolve = null;
+    }
+    this.isOpen = true;
+
+    if (els.setupStageStatusBanner) {
+      const epNote = epCount > 1 ? ` (${epCount} ភាគ)` : '';
+      els.setupStageStatusBanner.textContent =
+        state.lang === 'km'
+          ? `✓ AI Speech Recognition 100%${epNote} · រកឃើញ ${lineCount} ឃ្លា — សូមពិនិត្យ និងចុច Confirm ដើម្បីបកប្រែជាខ្មែរ`
+          : `✓ AI Speech Recognition 100%${epNote} · ${lineCount} lines detected — Confirm to run AI Khmer Translation`;
+    }
+    if (els.setupEngineEdgeBtn && els.setupEngineOfflineBtn) {
+      const isEdge = state.settings.voiceEngine !== 'auto';
+      els.setupEngineEdgeBtn.classList.toggle('active', isEdge);
+      els.setupEngineOfflineBtn.classList.toggle('active', !isEdge);
+    }
+    if (els.setupAutoTranslateChk) els.setupAutoTranslateChk.checked = Boolean(this.autoTranslate);
+    if (els.setupAutoTtsChk) els.setupAutoTtsChk.checked = Boolean(this.autoTts);
+
+    els.transcribeSetupModal?.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+
+    return new Promise((resolve) => {
+      this.pendingResolve = resolve;
+    });
+  },
+
+  finish(confirmed) {
+    if (!this.isOpen) return;
+    this.isOpen = false;
+    this.autoTranslate = Boolean(els.setupAutoTranslateChk?.checked);
+    this.autoTts = Boolean(els.setupAutoTtsChk?.checked);
+    els.transcribeSetupModal?.classList.add('hidden');
+    document.body.style.overflow = '';
+    VideoFrameKeeper.restoreVisibleFrame();
+    const res = this.pendingResolve;
+    this.pendingResolve = null;
+    if (res) res(Boolean(confirmed));
+  },
+};
+
+// ---------- Helper: Stage 1 Speech Recognition for a single video file ----------
+async function transcribeSingleVideoOnly(file, knownDuration = 0, customSrtSegments = []) {
   if (customSrtSegments.length > 0) {
-    transcribed = customSrtSegments;
-    setStepProgress(1, 'done', 100, `${transcribed.length} SRT lines`);
-    addLog('success', 'gemini', `✓ Loaded ${transcribed.length} line(s) from Custom SRT subtitles — translating directly into Khmer.`);
-  } else if (hasGeminiKey) {
+    AIVisualizer.start('transcribe');
+    setStepProgress(1, 'active', 45, `${customSrtSegments.length} SRT`);
+    await sleep(220);
+    setStepProgress(1, 'done', 100, `${customSrtSegments.length} SRT lines`);
+    addLog('success', 'gemini', `✓ Loaded ${customSrtSegments.length} line(s) from Custom SRT subtitles.`);
+    return customSrtSegments.map((s) => ({ ...s }));
+  }
+
+  const hasGeminiKey = state.settings.geminiEnabled && getActiveApiKeys().length > 0;
+  if (hasGeminiKey) {
     try {
       addLog('audio', 'voice', `Analyzing video & character speech locally from "${file.name}"...`);
       const { duration, chunks } = await extractVideoAudioChunks(file, knownDuration);
@@ -3855,36 +3934,21 @@ async function dubSingleVideoPipeline(file, knownDuration = 0, customSrtSegments
         state.videoDuration = duration;
         updateQualitySizeEstimates();
       }
-      addLog(
-        'success',
-        'voice',
-        `Media ready (00:00 → ${formatMMSS(duration)}, ${chunks.length} clip(s)). Video stayed 100% on your device.`
-      );
-      transcribed = await runTranscribe(chunks, duration);
+      return await runTranscribe(chunks, duration);
     } catch (geminiErr) {
-      // Seamless Zero-Hiccup Fallback: if Gemini quota runs out or fails, switch immediately to Built-in Free Whisper AI!
-      addLog(
-        'warn',
-        'gemini',
-        `Gemini transcribe paused (${geminiErr.message}) — switching seamlessly to Built-in Free Speech AI (No Key).`
-      );
-      transcribed = await FreeLocalWhisper.transcribeVideoFile(file, knownDuration);
+      addLog('warn', 'gemini', `Gemini transcribe paused (${geminiErr.message}) — switching seamlessly to Free Speech AI.`);
+      return await FreeLocalWhisper.transcribeVideoFile(file, knownDuration);
     }
-  } else {
-    // 100% FREE ZERO-API-KEY MODE: Browser-local Whisper AI + Acoustic F0 Pitch Gender Detection
-    addLog('audio', 'voice', `Running 100% Free Built-in AI (No Gemini Key required) on "${file.name}"...`);
-    transcribed = await FreeLocalWhisper.transcribeVideoFile(file, knownDuration);
   }
 
-  const translated = await runTranslate(transcribed, { silentRender: Boolean(opts.silentRender) });
-  await runVoiceSynthesis(translated);
-  return {
-    segments: translated.map((s) => ({ ...s })),
-    dubbedWavBlob: state.dubbedWavBlob,
-    duration: state.videoDuration,
-  };
+  addLog('audio', 'voice', `Running Free AI Speech Recognition on "${file.name}"...`);
+  return await FreeLocalWhisper.transcribeVideoFile(file, knownDuration);
 }
 
+// ---------- Main 3-Stage Interactive Confirm Dubbing Orchestrator ----------
+// Stage 1: AI Speech Recognition (0% → 100%) → Confirm Modal (Photo 4)
+// Stage 2: AI Khmer Translation (0% → 100%) → Confirm Modal (Photo 3)
+// Stage 3: AI Khmer Voice Synthesis (0% → 100%) → Final Confirm Modal (Photo 3 + Export MP4)
 async function handleDubAction() {
   if (state.isRunning) return;
 
@@ -3901,134 +3965,209 @@ async function handleDubAction() {
     return;
   }
 
-  const usingFreeNoKey = !state.settings.geminiEnabled || getActiveApiKeys().length === 0;
-  if (usingFreeNoKey) {
-    showToast(
-      state.lang === 'km'
-        ? '✨ កំពុងប្រើមុខងារហ្វ្រី (មិនបាច់ដាក់ Gemini Key)...'
-        : '✨ Running Free No-Key Mode (Built-in AI + Free Khmer Translate)...'
-    );
-  }
-
   state.isRunning = true;
   els.dubMainBtn.disabled = true;
-  els.dubMainBtnText.textContent = t('dubbingNow');
+  els.dubMainBtnText.textContent = state.lang === 'km' ? 'AI Speech Recognition...' : 'AI Speech Recognition...';
   resetPipelineUI();
 
   try {
+    // =========================================================================
+    // STAGE 1: AI SPEECH RECOGNITION (0% → 100%) → CONFIRM (Photo 4)
+    // =========================================================================
     if (hasFolderBatch) {
       const total = state.folderQueue.length;
-      const allAlreadyDone = state.folderQueue.every((ep) => ep.status === 'done');
-      if (allAlreadyDone) {
-        state.folderQueue.forEach((ep) => {
-          ep.status = 'pending';
-          ep.error = '';
-          ep.segments = [];
-        });
-      }
-
-      // Keep script table clean while translating all episodes (eps1 → epsN),
-      // then drop ALL translated Khmer lines into Photo 3 table all at once when done!
+      state.folderQueue.forEach((ep) => {
+        ep.status = 'pending';
+        ep.error = '';
+        ep.segments = [];
+        ep.dubbedWavBlob = null;
+      });
       state.segments = [];
       renderScriptList();
 
-      let completedCount = 0;
-      let failedCount = 0;
-
+      const allTranscribed = [];
       for (let i = 0; i < total; i++) {
         const ep = state.folderQueue[i];
-        if (ep.status === 'done' && !allAlreadyDone) {
-          completedCount++;
-          continue;
-        }
-
         ep.status = 'running';
-        ep.error = '';
         selectEpisodeFromQueue(i, true, { skipScriptRender: true });
         renderFolderQueue();
-
-        els.dubMainBtnText.textContent =
-          state.lang === 'km'
-            ? `កំពុងបកប្រែ ភាគ ${i + 1}/${total}...`
-            : `Dubbing Ep ${i + 1}/${total}...`;
-        resetPipelineUI();
+        els.dubMainBtnText.textContent = `AI Speech Recognition (${i + 1}/${total})...`;
 
         try {
           const epDur = ep.duration || (await probeVideoFileDuration(ep.file));
           ep.duration = epDur;
-          const result = await dubSingleVideoPipeline(ep.file, epDur, [], { silentRender: true });
-          ep.segments = result.segments.map((seg) => ({
-            ...seg,
-            epIdx: i,
-            epLabel: ep.shortLabel,
-          }));
-          ep.dubbedWavBlob = result.dubbedWavBlob;
-          ep.duration = result.duration || epDur;
-          ep.status = 'done';
-          completedCount++;
-          renderFolderQueue();
+          const epLines = await transcribeSingleVideoOnly(ep.file, epDur, []);
+          ep.segments = epLines.map((seg) => ({ ...seg, epIdx: i, epLabel: ep.shortLabel }));
+          allTranscribed.push(...ep.segments);
         } catch (epErr) {
           ep.status = 'error';
           ep.error = epErr?.message || 'Error';
-          failedCount++;
           renderFolderQueue();
-          addLog('error', 'issues', `[${ep.name}] ${ep.error}`);
         }
       }
 
-      AIVisualizer.stop(true);
+      if (!allTranscribed.length) {
+        throw new Error(state.lang === 'km' ? 'រកមិនឃើញសំឡេងនិយាយក្នុង Folder នេះទេ។' : 'No spoken dialogue detected in folder.');
+      }
 
-      // Consolidate ALL translated Khmer lines from eps1 → epsN into the script table (Photo 3) all at once!
-      const allConsolidatedSegments = [];
-      state.folderQueue.forEach((ep, epIdx) => {
-        if (Array.isArray(ep.segments) && ep.segments.length > 0) {
-          ep.segments.forEach((seg) => {
-            allConsolidatedSegments.push({ ...seg, epIdx, epLabel: ep.shortLabel });
-          });
-        }
+      setStepProgress(1, 'done', 100, `${allTranscribed.length} lines`);
+      els.pipelineProgress.style.width = '100%';
+      AIVisualizer.stop(false);
+      if (els.inlineAiPct) els.inlineAiPct.textContent = '100%';
+      if (els.inlineAiStage) els.inlineAiStage.textContent = 'AI SPEECH RECOGNITION · 100%';
+
+      // Pause & pop up Photo 4 Modal to confirm before Stage 2!
+      const confirmedStage1 = await TranscribeSetupModal.waitForConfirm({
+        lineCount: allTranscribed.length,
+        epCount: total,
       });
+      if (!confirmedStage1) {
+        AIVisualizer.stop(true);
+        showToast(state.lang === 'km' ? 'បានផ្អាកនៅដំណាក់កាលទី ១។' : 'Paused after Stage 1.');
+        return;
+      }
+
+      // =========================================================================
+      // STAGE 2: AI KHMER TRANSLATION (0% → 100%) → CONFIRM (Photo 3)
+      // =========================================================================
+      els.dubMainBtnText.textContent = state.lang === 'km' ? 'AI Khmer Translation...' : 'AI Khmer Translation...';
+      const allTranslated = [];
+      for (let i = 0; i < total; i++) {
+        const ep = state.folderQueue[i];
+        if (!ep.segments?.length) continue;
+        selectEpisodeFromQueue(i, true, { skipScriptRender: true });
+        els.dubMainBtnText.textContent = `AI Khmer Translation (${i + 1}/${total})...`;
+        const trLines = await runTranslate(ep.segments, { silentRender: true });
+        ep.segments = trLines.map((seg) => ({ ...seg, epIdx: i, epLabel: ep.shortLabel }));
+        allTranslated.push(...ep.segments);
+      }
+
+      const firstValidIdx = state.folderQueue.findIndex((ep) => ep.segments?.length > 0);
+      if (firstValidIdx !== -1) {
+        selectEpisodeFromQueue(firstValidIdx, true, { skipScriptRender: true });
+      }
+      state.segments = allTranslated;
+      renderScriptList();
+
+      setStepProgress(2, 'done', 100, `${allTranslated.length} lines`);
+      els.pipelineProgress.style.width = '100%';
+      AIVisualizer.stop(false);
+      if (els.inlineAiPct) els.inlineAiPct.textContent = '100%';
+      if (els.inlineAiStage) els.inlineAiStage.textContent = 'AI KHMER TRANSLATION · 100%';
+
+      // Pause & pop up Photo 3 Modal to review/assign Male & Female speakers and Confirm!
+      const confirmedStage2 = await SpeakerAssignModal.waitForStageConfirm('translate');
+      if (!confirmedStage2) {
+        AIVisualizer.stop(true);
+        showToast(state.lang === 'km' ? 'បានរក្សាទុកអត្ថបទបកប្រែខ្មែររួចរាល់។' : 'Saved Khmer translation (Voice step cancelled).');
+        return;
+      }
+
+      // =========================================================================
+      // STAGE 3: AI KHMER VOICE SYNTHESIS (0% → 100%) → CONFIRM (Photo 3)
+      // =========================================================================
+      els.dubMainBtnText.textContent = state.lang === 'km' ? 'AI Khmer Voice Synthesis...' : 'AI Khmer Voice Synthesis...';
+      let doneEps = 0;
+      for (let i = 0; i < total; i++) {
+        const ep = state.folderQueue[i];
+        const epSegs = state.segments.filter((s) => s.epIdx === i);
+        if (!epSegs.length) continue;
+        ep.segments = epSegs.map((s) => ({ ...s }));
+        selectEpisodeFromQueue(i, true, { skipScriptRender: true });
+        els.dubMainBtnText.textContent = `AI Khmer Voice Synthesis (${i + 1}/${total})...`;
+        await runVoiceSynthesis(ep.segments);
+        ep.dubbedWavBlob = state.dubbedWavBlob;
+        ep.status = 'done';
+        doneEps++;
+        renderFolderQueue();
+      }
 
       const firstDoneIdx = state.folderQueue.findIndex((ep) => ep.status === 'done');
       if (firstDoneIdx !== -1) {
         selectEpisodeFromQueue(firstDoneIdx, true, { skipScriptRender: true });
       }
-      state.segments = allConsolidatedSegments;
       renderScriptList();
       updateAudioModeUI();
 
-      if (failedCount === 0) {
-        showToast(
-          state.lang === 'km'
-            ? `🎉 បកប្រែរួចរាល់ទាំង ${completedCount}/${total} ភាគ (${allConsolidatedSegments.length} ជួរ)!`
-            : `🎉 Dubbed all ${completedCount}/${total} episodes (${allConsolidatedSegments.length} lines)!`
-        );
-      } else {
-        showToast(
-          state.lang === 'km'
-            ? `បកប្រែរួច ${completedCount}/${total} ភាគ (បរាជ័យ ${failedCount} ភាគ)។`
-            : `Dubbed ${completedCount}/${total} episodes (${failedCount} failed).`
-        );
-      }
+      setStepProgress(3, 'done', 100, `${doneEps}/${total} eps`);
+      els.pipelineProgress.style.width = '100%';
+      AIVisualizer.stop(false);
+      if (els.inlineAiPct) els.inlineAiPct.textContent = '100%';
+      if (els.inlineAiStage) els.inlineAiStage.textContent = 'AI KHMER VOICE SYNTHESIS · 100%';
 
-      // Automatically open Photo 1 Manual Character Voice Assignment modal once done!
-      if (state.segments.length > 0) {
-        SpeakerAssignModal.open();
-      }
+      showToast(
+        state.lang === 'km'
+          ? `🎉 បង្កើតសំឡេងខ្មែររួចរាល់ 100% ទាំង ${doneEps}/${total} ភាគ! សូមពិនិត្យ និងចុច Confirm។`
+          : `🎉 Voice Synthesis 100% complete (${doneEps}/${total} eps)! Confirm to finish.`
+      );
+      await SpeakerAssignModal.waitForStageConfirm('voice');
+      AIVisualizer.stop(true);
       return;
     }
 
-    // Single Video Full Dub Pipeline
-    await dubSingleVideoPipeline(state.videoFile, state.videoDuration, customSrtSegments, { silentRender: false });
-    addLog('success', 'voice', '✓ Full Khmer dub 100% complete! Ready to review characters or export MP4.');
+    // ---------------- SINGLE VIDEO 3-STAGE CONFIRM PIPELINE ----------------
+    const transcribed = await transcribeSingleVideoOnly(state.videoFile, state.videoDuration, customSrtSegments);
+    state.segments = transcribed;
+    renderScriptList();
+
+    setStepProgress(1, 'done', 100, `${transcribed.length} lines`);
+    els.pipelineProgress.style.width = '100%';
+    AIVisualizer.stop(false);
+    if (els.inlineAiPct) els.inlineAiPct.textContent = '100%';
+    if (els.inlineAiStage) els.inlineAiStage.textContent = 'AI SPEECH RECOGNITION · 100%';
+
+    // STAGE 1 CONFIRM (Photo 4 Modal)
+    const confirmedStage1 = await TranscribeSetupModal.waitForConfirm({
+      lineCount: transcribed.length,
+      epCount: 1,
+    });
+    if (!confirmedStage1) {
+      AIVisualizer.stop(true);
+      showToast(state.lang === 'km' ? 'បានផ្អាកនៅដំណាក់កាល AI Speech Recognition។' : 'Paused after AI Speech Recognition.');
+      return;
+    }
+
+    // STAGE 2: AI KHMER TRANSLATION (0% → 100%)
+    els.dubMainBtnText.textContent = state.lang === 'km' ? 'AI Khmer Translation...' : 'AI Khmer Translation...';
+    const translated = await runTranslate(state.segments, { silentRender: false });
+    state.segments = translated;
+    renderScriptList();
+
+    setStepProgress(2, 'done', 100, `${translated.length} lines`);
+    els.pipelineProgress.style.width = '100%';
+    AIVisualizer.stop(false);
+    if (els.inlineAiPct) els.inlineAiPct.textContent = '100%';
+    if (els.inlineAiStage) els.inlineAiStage.textContent = 'AI KHMER TRANSLATION · 100%';
+
+    // STAGE 2 CONFIRM (Photo 3 Modal — review/edit Male & Female characters before Voice Synthesis!)
+    const confirmedStage2 = await SpeakerAssignModal.waitForStageConfirm('translate');
+    if (!confirmedStage2) {
+      AIVisualizer.stop(true);
+      showToast(state.lang === 'km' ? 'បានរក្សាទុកអត្ថបទបកប្រែខ្មែររួចរាល់។' : 'Saved Khmer translation.');
+      return;
+    }
+
+    // STAGE 3: AI KHMER VOICE SYNTHESIS (0% → 100%)
+    els.dubMainBtnText.textContent = state.lang === 'km' ? 'AI Khmer Voice Synthesis...' : 'AI Khmer Voice Synthesis...';
+    await runVoiceSynthesis(state.segments);
+    updateAudioModeUI();
+
+    setStepProgress(3, 'done', 100, `${state.segments.length} clips`);
+    els.pipelineProgress.style.width = '100%';
+    AIVisualizer.stop(false);
+    if (els.inlineAiPct) els.inlineAiPct.textContent = '100%';
+    if (els.inlineAiStage) els.inlineAiStage.textContent = 'AI KHMER VOICE SYNTHESIS · 100%';
+
+    addLog('success', 'voice', '✓ AI Khmer Voice Synthesis 100% complete! Confirm in review modal.');
     showToast(
       state.lang === 'km'
-        ? '✅ បកប្រែជាសំឡេងខ្មែររួចរាល់ 100%! សូមពិនិត្យសំឡេងតួអង្គ។'
-        : 'Khmer dub 100% complete! Review character voices.'
+        ? '✅ AI Khmer Voice Synthesis 100%! សូមពិនិត្យ និងចុច Confirm ដើម្បីបញ្ចប់។'
+        : '✅ AI Khmer Voice Synthesis 100%! Confirm to finish.'
     );
-    // Automatically pop up Photo 1 Manual Character Voice Assignment modal!
-    if (state.segments.length > 0) {
-      SpeakerAssignModal.open();
-    }
+
+    // STAGE 3 FINAL CONFIRM (Photo 3 Modal + quick Export MP4 button to Photo 5)
+    await SpeakerAssignModal.waitForStageConfirm('voice');
+    AIVisualizer.stop(true);
   } catch (err) {
     AIVisualizer.stop(true);
     addLog('error', 'issues', `Pipeline stopped: ${err.message}`);
@@ -4041,7 +4180,7 @@ async function handleDubAction() {
 }
 
 // =========================================================================
-// MODAL 1 CONTROLLER (Photo 1): កំណត់សំឡេងតួអង្គដោយដៃ
+// MODAL 1 CONTROLLER (Photo 3): កំណត់សំឡេងតួអង្គដោយដៃ + Stage 2/3 Confirm
 // =========================================================================
 const SpeakerAssignModal = {
   isOpen: false,
@@ -4049,6 +4188,8 @@ const SpeakerAssignModal = {
   dirty: false,
   modalVideoUrl: null,
   loadedEpIdx: -1,
+  confirmStage: null, // null | 'translate' | 'voice'
+  pendingResolve: null,
 
   formatShortTime(sec) {
     const s = Math.max(0, Math.floor(Number(sec) || 0));
@@ -4057,7 +4198,50 @@ const SpeakerAssignModal = {
     return `${m}:${String(rem).padStart(2, '0')}`;
   },
 
-  open() {
+  applyHeaderMode(stage = null) {
+    this.confirmStage = stage;
+    if (stage === 'translate') {
+      if (els.speakerModalHeading) els.speakerModalHeading.textContent = 'កំណត់សំឡេងតួអង្គដោយដៃ (Confirm ដំណាក់កាលទី ២)';
+      if (els.speakerModalHintPill) els.speakerModalHintPill.textContent = '✓ AI Khmer Translation 100% · ចុច 1-2 កំណត់ប្រុស/ស្រី រួចចុច Confirm';
+      if (els.closeSpeakerModalBtn) {
+        els.closeSpeakerModalBtn.textContent = '✓ Confirm · បង្កើតសំឡេងខ្មែរ';
+        els.closeSpeakerModalBtn.classList.add('is-confirm');
+      }
+      els.cancelSpeakerStageBtn?.classList.remove('hidden');
+      els.confirmSpeakerExportBtn?.classList.add('hidden');
+    } else if (stage === 'voice') {
+      if (els.speakerModalHeading) els.speakerModalHeading.textContent = 'បញ្ជាក់សំឡេងខ្មែររួចរាល់ (Confirm ដំណាក់កាលទី ៣)';
+      if (els.speakerModalHintPill) els.speakerModalHintPill.textContent = '✓ AI Khmer Voice Synthesis 100% · ពិនិត្យរួចចុច Confirm ឬ Export MP4';
+      if (els.closeSpeakerModalBtn) {
+        els.closeSpeakerModalBtn.textContent = '✓ Confirm · រួចរាល់';
+        els.closeSpeakerModalBtn.classList.add('is-confirm');
+      }
+      els.cancelSpeakerStageBtn?.classList.add('hidden');
+      els.confirmSpeakerExportBtn?.classList.remove('hidden');
+    } else {
+      if (els.speakerModalHeading) els.speakerModalHeading.textContent = 'កំណត់សំឡេងតួអង្គដោយដៃ';
+      if (els.speakerModalHintPill) els.speakerModalHintPill.textContent = 'ចុចលេខ 1-2 ខណៈពេល Play · Space ដើម្បីឈប់/លេង';
+      if (els.closeSpeakerModalBtn) {
+        els.closeSpeakerModalBtn.textContent = '× រួចរាល់ (បិទ)';
+        els.closeSpeakerModalBtn.classList.remove('is-confirm');
+      }
+      els.cancelSpeakerStageBtn?.classList.add('hidden');
+      els.confirmSpeakerExportBtn?.classList.add('hidden');
+    }
+  },
+
+  waitForStageConfirm(stage) {
+    if (this.pendingResolve) {
+      try { this.pendingResolve(false); } catch {}
+      this.pendingResolve = null;
+    }
+    this.open(stage);
+    return new Promise((resolve) => {
+      this.pendingResolve = resolve;
+    });
+  },
+
+  open(stage = null) {
     if (!state.segments.length) {
       showToast(state.lang === 'km' ? 'មិនទាន់មានឃ្លាសន្ទនាសម្រាប់កំណត់តួអង្គទេ។' : 'No dialogue lines yet.');
       return;
@@ -4067,6 +4251,7 @@ const SpeakerAssignModal = {
     this.dirty = false;
     this.activeIdx = 0;
     this.loadedEpIdx = -1;
+    this.applyHeaderMode(stage);
 
     els.speakerAssignModal?.classList.remove('hidden');
     document.body.style.overflow = 'hidden';
@@ -4099,9 +4284,14 @@ const SpeakerAssignModal = {
     }
   },
 
-  async close() {
+  async close(confirmed = true, openExportAfter = false) {
     if (!this.isOpen) return;
+    const stageWas = this.confirmStage;
+    const res = this.pendingResolve;
+    this.pendingResolve = null;
+    this.confirmStage = null;
     this.isOpen = false;
+
     try { els.speakerModalVideo?.pause(); } catch {}
     if (this.modalVideoUrl) {
       URL.revokeObjectURL(this.modalVideoUrl);
@@ -4122,8 +4312,8 @@ const SpeakerAssignModal = {
     }
     renderScriptList();
 
-    // If user manually changed any character voices, re-synthesize Khmer audio for the active episode
-    if (this.dirty && state.segments.length > 0 && !state.isRunning) {
+    // Re-synthesize Khmer audio if user edited voices during standalone edit or Stage 3 voice review
+    if (this.dirty && state.segments.length > 0 && stageWas !== 'translate') {
       const targetSegs =
         state.folderQueue.length > 0 && state.activeEpisodeIdx >= 0
           ? state.segments.filter((s) => s.epIdx === state.activeEpisodeIdx)
@@ -4144,6 +4334,13 @@ const SpeakerAssignModal = {
       }
     }
     this.dirty = false;
+
+    if (res) {
+      res(Boolean(confirmed));
+    }
+    if (openExportAfter) {
+      setTimeout(() => ExportDubModal.open(), 60);
+    }
   },
 
   renderLinesList() {
@@ -6495,10 +6692,40 @@ function bindEvents() {
   // Clicking Export button opens Photo 2 Export Dubbed Video modal!
   els.exportVideoBtn.addEventListener('click', () => ExportDubModal.open());
 
-  // --- MODAL 1 (Photo 1): Manual Character Voice Assignment Events ---
-  els.closeSpeakerModalBtn?.addEventListener('click', () => SpeakerAssignModal.close());
+  // --- MODAL 0 (Photo 4): Stage 1 Transcribe Setup & Confirm Events ---
+  els.closeSetupModalXBtn?.addEventListener('click', () => TranscribeSetupModal.finish(false));
+  els.cancelSetupModalBtn?.addEventListener('click', () => TranscribeSetupModal.finish(false));
+  els.confirmSetupModalBtn?.addEventListener('click', () => TranscribeSetupModal.finish(true));
+  els.setupEngineEdgeBtn?.addEventListener('click', () => {
+    state.settings.voiceEngine = 'edge';
+    els.setupEngineEdgeBtn.classList.add('active');
+    els.setupEngineOfflineBtn?.classList.remove('active');
+    saveSettings();
+  });
+  els.setupEngineOfflineBtn?.addEventListener('click', () => {
+    state.settings.voiceEngine = 'auto';
+    els.setupEngineOfflineBtn.classList.add('active');
+    els.setupEngineEdgeBtn?.classList.remove('active');
+    saveSettings();
+  });
+  els.setupCharModeTwoBtn?.addEventListener('click', () => {
+    els.setupCharModeTwoBtn.classList.add('active');
+    els.setupCharModeMultiBtn?.classList.remove('active');
+  });
+  els.setupCharModeMultiBtn?.addEventListener('click', () => {
+    showToast(state.lang === 'km' ? 'មុខងារច្រើនតួកំពុងអភិវឌ្ឍ (បិទសិន) · ប្រើ ២ តួ (ប្រុស + ស្រី)។' : 'Auto Multi is coming soon — using 2-Character Male/Female mode.');
+  });
+  els.setupListenMaleBtn?.addEventListener('click', () => VoicePreviewPlayer.preview('Piseth'));
+  els.setupListenFemaleBtn?.addEventListener('click', () => VoicePreviewPlayer.preview('Sreymom'));
+
+  // --- MODAL 1 (Photo 3): Manual Character Voice Assignment & Stage 2/3 Confirm Events ---
+  els.closeSpeakerModalBtn?.addEventListener('click', () => SpeakerAssignModal.close(true, false));
+  els.cancelSpeakerStageBtn?.addEventListener('click', () => SpeakerAssignModal.close(false, false));
+  els.confirmSpeakerExportBtn?.addEventListener('click', () => SpeakerAssignModal.close(true, true));
   els.speakerAssignModal?.addEventListener('click', (e) => {
-    if (e.target === els.speakerAssignModal) SpeakerAssignModal.close();
+    if (e.target === els.speakerAssignModal && !SpeakerAssignModal.confirmStage) {
+      SpeakerAssignModal.close(true, false);
+    }
   });
 
   els.assignMaleBtn?.addEventListener('click', (e) => {
