@@ -3412,5 +3412,248 @@ textarea {
   }
 }
 
+/* ---------- Centered Live AI Progress Popup (Replaces old inline strip) ---------- */
+.ai-progress-backdrop {
+  z-index: 320;
+}
+
+.ai-progress-modal {
+  max-width: 480px;
+  padding: 20px 22px;
+  gap: 12px;
+  border-color: rgba(56, 189, 248, 0.42);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(56, 189, 248, 0.2);
+}
+
+.ai-progress-bar-lg {
+  height: 9px;
+}
+
+/* ---------- PHOTO 6 (photo-7.jpg): Folder Multi-Video Confirm Modal ---------- */
+.folder-merge-modal {
+  max-width: 680px;
+}
+
+.fm-body {
+  padding: 15px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.fm-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.fm-top-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.fm-list-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: #e2e8f0;
+}
+
+.fm-dur-pill {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #34d399;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  border-radius: 999px;
+  padding: 3px 10px;
+}
+
+.fm-add-btn {
+  border: 1px solid rgba(96, 165, 250, 0.55);
+  background: rgba(59, 130, 246, 0.22);
+  color: #93c5fd;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 6px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.fm-add-btn:hover {
+  background: rgba(59, 130, 246, 0.34);
+  color: #ffffff;
+}
+
+.fm-video-list {
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  background: #071022;
+  overflow-y: auto;
+  max-height: 290px;
+}
+
+.fm-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 12px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+  transition: background 0.15s;
+}
+
+.fm-row:last-child {
+  border-bottom: none;
+}
+
+.fm-row.is-first {
+  background: rgba(14, 116, 144, 0.34);
+}
+
+.fm-thumb {
+  width: 58px;
+  height: 36px;
+  border-radius: 6px;
+  background: #334155;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  overflow: hidden;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  color: #94a3b8;
+}
+
+.fm-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.fm-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #94a3b8;
+  flex-shrink: 0;
+}
+
+.fm-row.is-first .fm-dot {
+  background: #38bdf8;
+}
+
+.fm-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fm-time-badge {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #cbd5e1;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-radius: 6px;
+  padding: 3px 8px;
+  flex-shrink: 0;
+}
+
+.fm-remove-btn {
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 16px;
+  line-height: 1;
+  padding: 4px 6px;
+  cursor: pointer;
+}
+
+.fm-remove-btn:hover {
+  color: #fb7185;
+}
+
+.fm-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  background: #0a152b;
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
+  flex-shrink: 0;
+}
+
+.fm-footer-summary {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+
+.fm-footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fm-confirm-btn {
+  border: none;
+  border-radius: 999px;
+  padding: 9px 18px;
+  background: linear-gradient(90deg, #06b6d4, #22d3ee);
+  color: #031520;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(6, 182, 212, 0.38);
+  white-space: nowrap;
+}
+
+/* ---------- PHOTO 7 (photo-7_2.jpg): Export Merge vs Split Indigo Card ---------- */
+.exp-merge-card {
+  background: rgba(49, 46, 129, 0.28);
+  border: 1px solid rgba(129, 140, 248, 0.45);
+  border-radius: 13px;
+  padding: 11px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.exp-merge-hdr {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #c7d2fe;
+}
+
+.exp-mode-btn.is-merged.active {
+  border-color: #22d3ee;
+  background: linear-gradient(90deg, #06b6d4, #22d3ee);
+  color: #04131d;
+  box-shadow: 0 4px 14px rgba(6, 182, 212, 0.35);
+}
+
+.exp-mode-btn:not(.is-merged).active {
+  border-color: #38bdf8;
+  background: rgba(14, 165, 233, 0.22);
+  color: #ffffff;
+}
+
+
 
 

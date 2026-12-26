@@ -440,6 +440,18 @@ const els = {
   subColorPicker: $('subColorPicker'),
   subPreviewSample: $('subPreviewSample'),
 
+  // Modal Folder (Photo 6 / photo-7.jpg): Multi-Video Confirm & Temp Merge
+  folderMergeModal: $('folderMergeModal'),
+  folderModalHeading: $('folderModalHeading'),
+  closeFolderModalXBtn: $('closeFolderModalXBtn'),
+  folderModalTotalDur: $('folderModalTotalDur'),
+  folderModalAddBtn: $('folderModalAddBtn'),
+  folderAddMoreInput: $('folderAddMoreInput'),
+  folderModalList: $('folderModalList'),
+  folderModalFooterSummary: $('folderModalFooterSummary'),
+  cancelFolderModalBtn: $('cancelFolderModalBtn'),
+  confirmFolderMergeBtn: $('confirmFolderMergeBtn'),
+
   // Modal 0 (Photo 4): Stage 1 Transcribe Setup & Confirm
   transcribeSetupModal: $('transcribeSetupModal'),
   setupModalHeading: $('setupModalHeading'),
@@ -459,7 +471,7 @@ const els = {
   cancelSetupModalBtn: $('cancelSetupModalBtn'),
   confirmSetupModalBtn: $('confirmSetupModalBtn'),
 
-  // Modal 1 (Photo 3): Manual Character Voice Assignment & Stage 2/3 Confirm
+  // Modal 1 (Photo 5): Manual Character Voice Assignment & Stage 2 Confirm
   speakerAssignModal: $('speakerAssignModal'),
   speakerModalHeading: $('speakerModalHeading'),
   speakerModalHintPill: $('speakerModalHintPill'),
@@ -487,7 +499,7 @@ const els = {
   modalPreviewFemaleBtn: $('modalPreviewFemaleBtn'),
   speakerModalLinesList: $('speakerModalLinesList'),
 
-  // Modal 2 (Photo 2): Export Dubbed Video
+  // Modal 2 (Photo 7 / photo-7_2.jpg): Export Dubbed Video
   exportDubModal: $('exportDubModal'),
   closeExportModalXBtn: $('closeExportModalXBtn'),
   closeExportModalBtn: $('closeExportModalBtn'),
@@ -507,9 +519,9 @@ const els = {
   expRecapAutoCutToggle: $('expRecapAutoCutToggle'),
   expBatchModeBox: $('expBatchModeBox'),
   expBatchCountHint: $('expBatchCountHint'),
-  expModeSingleBtn: $('expModeSingleBtn'),
-  expSingleEpTag: $('expSingleEpTag'),
-  expModeBatchBtn: $('expModeBatchBtn'),
+  expModeMergedBtn: $('expModeMergedBtn'),
+  expModeSplitBtn: $('expModeSplitBtn'),
+  expSplitEpCount: $('expSplitEpCount'),
   expModalProgressWrap: $('expModalProgressWrap'),
   expModalProgressBar: $('expModalProgressBar'),
   expModalProgressText: $('expModalProgressText'),
@@ -533,7 +545,7 @@ state.exportOpts = {
   qualityTier: 'balanced',
   autoDuck: true,
   recapAutoCut: false,
-  exportMode: 'single', // 'single' | 'batch'
+  exportMode: 'merged', // 'merged' (1 combined MP4) | 'split' (individual episode MP4s)
   saveDirHandle: null,
   saveDirName: '',
   subfolder: '',
@@ -3946,9 +3958,9 @@ async function transcribeSingleVideoOnly(file, knownDuration = 0, customSrtSegme
 }
 
 // ---------- Main 3-Stage Interactive Confirm Dubbing Orchestrator ----------
-// Stage 1: AI Speech Recognition (0% → 100%) → Confirm Modal (Photo 4)
-// Stage 2: AI Khmer Translation (0% → 100%) → Confirm Modal (Photo 3)
-// Stage 3: AI Khmer Voice Synthesis (0% → 100%) → Final Confirm Modal (Photo 3 + Export MP4)
+// Stage 1: AI Speech Recognition (0% → 100% popup) → Confirm Modal (Photo 4)
+// Stage 2: AI Khmer Translation (0% → 100% popup) → Confirm Modal (Photo 5)
+// Stage 3: AI Khmer Voice Synthesis (0% → 100% popup) → Auto-open Export Modal (Photo 7)
 async function handleDubAction() {
   if (state.isRunning) return;
 
@@ -3972,7 +3984,7 @@ async function handleDubAction() {
 
   try {
     // =========================================================================
-    // STAGE 1: AI SPEECH RECOGNITION (0% → 100%) → CONFIRM (Photo 4)
+    // STAGE 1: AI SPEECH RECOGNITION (0% → 100% popup) → CONFIRM (Photo 4)
     // =========================================================================
     if (hasFolderBatch) {
       const total = state.folderQueue.length;
@@ -4012,9 +4024,10 @@ async function handleDubAction() {
 
       setStepProgress(1, 'done', 100, `${allTranscribed.length} lines`);
       els.pipelineProgress.style.width = '100%';
-      AIVisualizer.stop(false);
       if (els.inlineAiPct) els.inlineAiPct.textContent = '100%';
       if (els.inlineAiStage) els.inlineAiStage.textContent = 'AI SPEECH RECOGNITION · 100%';
+      await sleep(180);
+      AIVisualizer.stop(true);
 
       // Pause & pop up Photo 4 Modal to confirm before Stage 2!
       const confirmedStage1 = await TranscribeSetupModal.waitForConfirm({
@@ -4022,13 +4035,12 @@ async function handleDubAction() {
         epCount: total,
       });
       if (!confirmedStage1) {
-        AIVisualizer.stop(true);
         showToast(state.lang === 'km' ? 'បានផ្អាកនៅដំណាក់កាលទី ១។' : 'Paused after Stage 1.');
         return;
       }
 
       // =========================================================================
-      // STAGE 2: AI KHMER TRANSLATION (0% → 100%) → CONFIRM (Photo 3)
+      // STAGE 2: AI KHMER TRANSLATION (0% → 100% popup) → CONFIRM (Photo 5)
       // =========================================================================
       els.dubMainBtnText.textContent = state.lang === 'km' ? 'AI Khmer Translation...' : 'AI Khmer Translation...';
       const allTranslated = [];
@@ -4051,20 +4063,20 @@ async function handleDubAction() {
 
       setStepProgress(2, 'done', 100, `${allTranslated.length} lines`);
       els.pipelineProgress.style.width = '100%';
-      AIVisualizer.stop(false);
       if (els.inlineAiPct) els.inlineAiPct.textContent = '100%';
       if (els.inlineAiStage) els.inlineAiStage.textContent = 'AI KHMER TRANSLATION · 100%';
+      await sleep(180);
+      AIVisualizer.stop(true);
 
-      // Pause & pop up Photo 3 Modal to review/assign Male & Female speakers and Confirm!
+      // Pause & pop up Photo 5 Modal to review/assign Male & Female speakers and Confirm!
       const confirmedStage2 = await SpeakerAssignModal.waitForStageConfirm('translate');
       if (!confirmedStage2) {
-        AIVisualizer.stop(true);
         showToast(state.lang === 'km' ? 'បានរក្សាទុកអត្ថបទបកប្រែខ្មែររួចរាល់។' : 'Saved Khmer translation (Voice step cancelled).');
         return;
       }
 
       // =========================================================================
-      // STAGE 3: AI KHMER VOICE SYNTHESIS (0% → 100%) → CONFIRM (Photo 3)
+      // STAGE 3: AI KHMER VOICE SYNTHESIS (0% → 100% popup) → PHOTO 7 EXPORT MODAL
       // =========================================================================
       els.dubMainBtnText.textContent = state.lang === 'km' ? 'AI Khmer Voice Synthesis...' : 'AI Khmer Voice Synthesis...';
       let doneEps = 0;
@@ -4091,17 +4103,17 @@ async function handleDubAction() {
 
       setStepProgress(3, 'done', 100, `${doneEps}/${total} eps`);
       els.pipelineProgress.style.width = '100%';
-      AIVisualizer.stop(false);
       if (els.inlineAiPct) els.inlineAiPct.textContent = '100%';
       if (els.inlineAiStage) els.inlineAiStage.textContent = 'AI KHMER VOICE SYNTHESIS · 100%';
+      await sleep(180);
+      AIVisualizer.stop(true);
 
       showToast(
         state.lang === 'km'
-          ? `🎉 បង្កើតសំឡេងខ្មែររួចរាល់ 100% ទាំង ${doneEps}/${total} ភាគ! សូមពិនិត្យ និងចុច Confirm។`
-          : `🎉 Voice Synthesis 100% complete (${doneEps}/${total} eps)! Confirm to finish.`
+          ? `🎉 បង្កើតសំឡេងខ្មែររួចរាល់ 100% ទាំង ${doneEps}/${total} ភាគ! ត្រៀម Export វីដេអូ។`
+          : `🎉 Voice Synthesis 100% complete (${doneEps}/${total} eps)! Ready to export.`
       );
-      await SpeakerAssignModal.waitForStageConfirm('voice');
-      AIVisualizer.stop(true);
+      ExportDubModal.open();
       return;
     }
 
@@ -4112,9 +4124,10 @@ async function handleDubAction() {
 
     setStepProgress(1, 'done', 100, `${transcribed.length} lines`);
     els.pipelineProgress.style.width = '100%';
-    AIVisualizer.stop(false);
     if (els.inlineAiPct) els.inlineAiPct.textContent = '100%';
     if (els.inlineAiStage) els.inlineAiStage.textContent = 'AI SPEECH RECOGNITION · 100%';
+    await sleep(180);
+    AIVisualizer.stop(true);
 
     // STAGE 1 CONFIRM (Photo 4 Modal)
     const confirmedStage1 = await TranscribeSetupModal.waitForConfirm({
@@ -4122,12 +4135,11 @@ async function handleDubAction() {
       epCount: 1,
     });
     if (!confirmedStage1) {
-      AIVisualizer.stop(true);
       showToast(state.lang === 'km' ? 'បានផ្អាកនៅដំណាក់កាល AI Speech Recognition។' : 'Paused after AI Speech Recognition.');
       return;
     }
 
-    // STAGE 2: AI KHMER TRANSLATION (0% → 100%)
+    // STAGE 2: AI KHMER TRANSLATION (0% → 100% popup)
     els.dubMainBtnText.textContent = state.lang === 'km' ? 'AI Khmer Translation...' : 'AI Khmer Translation...';
     const translated = await runTranslate(state.segments, { silentRender: false });
     state.segments = translated;
@@ -4135,39 +4147,39 @@ async function handleDubAction() {
 
     setStepProgress(2, 'done', 100, `${translated.length} lines`);
     els.pipelineProgress.style.width = '100%';
-    AIVisualizer.stop(false);
     if (els.inlineAiPct) els.inlineAiPct.textContent = '100%';
     if (els.inlineAiStage) els.inlineAiStage.textContent = 'AI KHMER TRANSLATION · 100%';
+    await sleep(180);
+    AIVisualizer.stop(true);
 
-    // STAGE 2 CONFIRM (Photo 3 Modal — review/edit Male & Female characters before Voice Synthesis!)
+    // STAGE 2 CONFIRM (Photo 5 Modal — review/edit Male & Female characters before Voice Synthesis!)
     const confirmedStage2 = await SpeakerAssignModal.waitForStageConfirm('translate');
     if (!confirmedStage2) {
-      AIVisualizer.stop(true);
       showToast(state.lang === 'km' ? 'បានរក្សាទុកអត្ថបទបកប្រែខ្មែររួចរាល់។' : 'Saved Khmer translation.');
       return;
     }
 
-    // STAGE 3: AI KHMER VOICE SYNTHESIS (0% → 100%)
+    // STAGE 3: AI KHMER VOICE SYNTHESIS (0% → 100% popup)
     els.dubMainBtnText.textContent = state.lang === 'km' ? 'AI Khmer Voice Synthesis...' : 'AI Khmer Voice Synthesis...';
     await runVoiceSynthesis(state.segments);
     updateAudioModeUI();
 
     setStepProgress(3, 'done', 100, `${state.segments.length} clips`);
     els.pipelineProgress.style.width = '100%';
-    AIVisualizer.stop(false);
     if (els.inlineAiPct) els.inlineAiPct.textContent = '100%';
     if (els.inlineAiStage) els.inlineAiStage.textContent = 'AI KHMER VOICE SYNTHESIS · 100%';
+    await sleep(180);
+    AIVisualizer.stop(true);
 
-    addLog('success', 'voice', '✓ AI Khmer Voice Synthesis 100% complete! Confirm in review modal.');
+    addLog('success', 'voice', '✓ AI Khmer Voice Synthesis 100% complete! Opening Export Dubbed Video modal.');
     showToast(
       state.lang === 'km'
-        ? '✅ AI Khmer Voice Synthesis 100%! សូមពិនិត្យ និងចុច Confirm ដើម្បីបញ្ចប់។'
-        : '✅ AI Khmer Voice Synthesis 100%! Confirm to finish.'
+        ? '✅ AI Khmer Voice Synthesis 100%! ត្រៀម Export វីដេអូខ្មែរ។'
+        : '✅ AI Khmer Voice Synthesis 100%! Ready to Export MP4.'
     );
 
-    // STAGE 3 FINAL CONFIRM (Photo 3 Modal + quick Export MP4 button to Photo 5)
-    await SpeakerAssignModal.waitForStageConfirm('voice');
-    AIVisualizer.stop(true);
+    // STAGE 3 COMPLETE → Auto-open Photo 7 Export Dubbed Video modal!
+    ExportDubModal.open();
   } catch (err) {
     AIVisualizer.stop(true);
     addLog('error', 'issues', `Pipeline stopped: ${err.message}`);
@@ -4473,7 +4485,11 @@ const ExportDubModal = {
 
   refreshResOptions() {
     if (!els.expModalResSelect) return;
-    const dur = state.videoDuration || 0;
+    const queueDur =
+      state.folderQueue.length > 1
+        ? state.folderQueue.reduce((acc, ep) => acc + (ep.duration || 0), 0)
+        : 0;
+    const dur = queueDur || state.videoDuration || 0;
     const unit = state.lang === 'km' ? '/នាទី' : '/min';
     const labels = {
       original: 'Original (ដូចដើម)',
@@ -4511,7 +4527,6 @@ const ExportDubModal = {
     const hasMulti = queue.length > 1;
     els.expBatchModeBox?.classList.toggle('hidden', !hasMulti);
     if (!hasMulti) {
-      state.exportOpts.exportMode = 'single';
       if (els.expModalStartLabel && !state.isExporting) {
         els.expModalStartLabel.textContent = 'Export MP4';
       }
@@ -4519,34 +4534,34 @@ const ExportDubModal = {
     }
 
     const doneCount = queue.filter((ep) => ep.status === 'done' && ep.dubbedWavBlob).length;
-    const activeEp = queue[state.activeEpisodeIdx] || queue[0];
-    if (els.expSingleEpTag) {
-      els.expSingleEpTag.textContent = activeEp?.shortLabel || 'ភាគនេះ';
-    }
     if (els.expBatchCountHint) {
       els.expBatchCountHint.textContent =
         state.lang === 'km'
-          ? `${doneCount}/${queue.length} ភាគរួចរាល់`
-          : `${doneCount}/${queue.length} eps ready`;
+          ? `${queue.length} ភាគដែលបាន Merge`
+          : `${queue.length} Merged Episodes`;
+    }
+    if (els.expSplitEpCount) {
+      els.expSplitEpCount.textContent = String(queue.length);
     }
 
-    const mode = state.exportOpts.exportMode === 'batch' ? 'batch' : 'single';
-    els.expModeSingleBtn?.classList.toggle('active', mode === 'single');
-    els.expModeBatchBtn?.classList.toggle('active', mode === 'batch');
+    const mode = state.exportOpts.exportMode === 'split' ? 'split' : 'merged';
+    state.exportOpts.exportMode = mode;
+    els.expModeMergedBtn?.classList.toggle('active', mode === 'merged');
+    els.expModeSplitBtn?.classList.toggle('active', mode === 'split');
 
     if (els.expModalStartLabel && !state.isExporting) {
-      if (mode === 'batch') {
+      if (mode === 'split') {
         const count = doneCount || queue.length;
         els.expModalStartLabel.textContent =
-          state.lang === 'km' ? `Export Batch (${count} ភាគ)` : `Export Batch (${count} eps)`;
+          state.lang === 'km' ? `Export ${count} ភាគ` : `Export ${count} Episodes`;
       } else {
-        els.expModalStartLabel.textContent = `Export MP4 (${activeEp?.shortLabel || 'Ep'})`;
+        els.expModalStartLabel.textContent = 'Export MP4';
       }
     }
   },
 
   setExportMode(mode) {
-    state.exportOpts.exportMode = mode === 'batch' ? 'batch' : 'single';
+    state.exportOpts.exportMode = mode === 'split' ? 'split' : 'merged';
     this.updateBatchModeUI();
   },
 
@@ -5492,25 +5507,487 @@ async function exportSingleEpisodeToBlob({
   }
 }
 
+async function exportMergedEpisodesToBlob({
+  audioCtx,
+  episodes,
+  setExportProgressUI,
+}) {
+  let drawTimer = null;
+  let keepAliveOsc = null;
+  let canvasStream = null;
+  let currentSrcVideo = null;
+  let currentTempUrl = '';
+  let currentDubSrc = null;
+  let currentOrigSrc = null;
+
+  const decodeAudioSafe = (ctxObj, arrBuf) =>
+    new Promise((resolve, reject) => {
+      try {
+        const maybePromise = ctxObj.decodeAudioData(arrBuf.slice(0), resolve, reject);
+        if (maybePromise && typeof maybePromise.then === 'function') {
+          maybePromise.then(resolve, reject);
+        }
+      } catch (e) {
+        reject(e);
+      }
+    });
+
+  const mountVideoForExport = async (file) => {
+    const tempUrl = URL.createObjectURL(file);
+    const v = document.createElement('video');
+    v.src = tempUrl;
+    v.muted = true;
+    v.defaultMuted = true;
+    v.playsInline = true;
+    v.setAttribute('playsinline', '');
+    v.setAttribute('webkit-playsinline', '');
+    v.preload = 'auto';
+    v.style.cssText = 'position:fixed;top:0;left:0;width:2px;height:2px;opacity:0.001;pointer-events:none;z-index:-1;';
+    document.body.appendChild(v);
+    try {
+      await new Promise((res, rej) => {
+        const to = setTimeout(() => rej(new Error(`Video load timeout: ${file.name}`)), 15000);
+        const finish = () => { clearTimeout(to); res(); };
+        v.onloadeddata = finish;
+        v.oncanplay = finish;
+        v.onloadedmetadata = () => {
+          if (v.readyState >= 2) finish();
+          else setTimeout(finish, 350);
+        };
+        v.onerror = () => { clearTimeout(to); rej(new Error(`Could not decode video: ${file.name}`)); };
+        v.load();
+      });
+      return { videoEl: v, tempUrl };
+    } catch (err) {
+      try { v.remove(); } catch {}
+      try { URL.revokeObjectURL(tempUrl); } catch {}
+      throw err;
+    }
+  };
+
+  try {
+    const selectedRes = state.exportOpts.resolution || state.settings.exportQuality || '1080p';
+    const basePreset = EXPORT_QUALITY_PRESETS[selectedRes] || EXPORT_QUALITY_PRESETS['1080p'];
+    const qualityMult =
+      state.exportOpts.qualityTier === 'high'
+        ? 1.3
+        : state.exportOpts.qualityTier === 'compact'
+          ? 0.65
+          : 1.0;
+    const preset = {
+      maxEdge: selectedRes === 'original' ? 0 : basePreset.maxEdge,
+      bitrate: Math.round(basePreset.bitrate * qualityMult),
+      label: selectedRes === 'original' ? 'Original' : basePreset.label,
+    };
+
+    const isIOS =
+      /iP(hone|ad|od)/i.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent) || isIOS;
+
+    // Mount first episode to lock target canvas resolution
+    const firstLoaded = await mountVideoForExport(episodes[0].ep.file);
+    currentSrcVideo = firstLoaded.videoEl;
+    currentTempUrl = firstLoaded.tempUrl;
+
+    const rawW = currentSrcVideo.videoWidth || 720;
+    const rawH = currentSrcVideo.videoHeight || 1280;
+    const longEdge = Math.max(rawW, rawH);
+    const targetEdge = preset.maxEdge > 0 ? preset.maxEdge : longEdge;
+    const effectiveMaxEdge = isIOS ? Math.min(targetEdge, 1920) : targetEdge;
+    const effectiveBitrate = isIOS ? Math.min(preset.bitrate, 10000000) : preset.bitrate;
+    const scale = effectiveMaxEdge / longEdge;
+    const width = Math.max(320, Math.round((rawW * scale) / 2) * 2);
+    const height = Math.max(240, Math.round((rawH * scale) / 2) * 2);
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, width, height);
+    if (currentSrcVideo.readyState >= 2) {
+      try { ctx.drawImage(currentSrcVideo, 0, 0, width, height); } catch {}
+    }
+
+    const dest = audioCtx.createMediaStreamDestination();
+    try {
+      dest.channelCount = 2;
+      dest.channelCountMode = 'explicit';
+    } catch {}
+
+    const masterBus = audioCtx.createGain();
+    masterBus.gain.value = 1.0;
+    masterBus.connect(dest);
+
+    const silentMonitor = audioCtx.createGain();
+    silentMonitor.gain.value = 0.00001;
+    masterBus.connect(silentMonitor);
+    silentMonitor.connect(audioCtx.destination);
+
+    keepAliveOsc = audioCtx.createOscillator();
+    const keepAliveGain = audioCtx.createGain();
+    keepAliveOsc.frequency.value = 20;
+    keepAliveGain.gain.value = 0.00001;
+    keepAliveOsc.connect(keepAliveGain);
+    keepAliveGain.connect(masterBus);
+
+    if (typeof canvas.captureStream !== 'function') {
+      throw new Error('canvas.captureStream is not supported in this browser.');
+    }
+    canvasStream = canvas.captureStream(30);
+    const combinedStream = new MediaStream([...canvasStream.getVideoTracks(), ...dest.stream.getAudioTracks()]);
+
+    const mimeCandidates = [
+      'video/mp4',
+      'video/mp4;codecs=avc1.640028,mp4a.40.2',
+      'video/webm;codecs=vp9,opus',
+      'video/webm;codecs=vp8,opus',
+      'video/webm',
+    ];
+    let chosenMime = '';
+    for (const candidate of mimeCandidates) {
+      try {
+        if (MediaRecorder.isTypeSupported(candidate)) {
+          chosenMime = candidate;
+          break;
+        }
+      } catch {}
+    }
+
+    const createRecorder = (mime, withBitrate) => {
+      if (mime && withBitrate) {
+        return new MediaRecorder(combinedStream, {
+          mimeType: mime,
+          videoBitsPerSecond: effectiveBitrate,
+          audioBitsPerSecond: 128000,
+        });
+      }
+      if (mime) return new MediaRecorder(combinedStream, { mimeType: mime });
+      return new MediaRecorder(combinedStream);
+    };
+
+    let recorder;
+    try {
+      recorder = createRecorder(chosenMime, !isSafari);
+    } catch {
+      try {
+        recorder = createRecorder(chosenMime, false);
+      } catch {
+        chosenMime = '';
+        recorder = createRecorder('', false);
+      }
+    }
+
+    const chunks = [];
+    let stopResolved = false;
+    let resolveStopPromise = null;
+    let rejectStopPromise = null;
+
+    const bindRecorderEvents = (rec) => {
+      stopResolved = false;
+      rec.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) chunks.push(e.data);
+      };
+      return new Promise((resolve, reject) => {
+        resolveStopPromise = () => {
+          if (!stopResolved) {
+            stopResolved = true;
+            resolve();
+          }
+        };
+        rejectStopPromise = (err) => {
+          if (!stopResolved) {
+            stopResolved = true;
+            reject(err);
+          }
+        };
+        rec.onstop = () => resolveStopPromise();
+        rec.onerror = (ev) => {
+          if (chunks.length > 0) resolveStopPromise();
+          else rejectStopPromise(new Error(ev?.error?.message || 'MediaRecorder merge error'));
+        };
+      });
+    };
+
+    let exportDone = bindRecorderEvents(recorder);
+    await audioCtx.resume();
+    keepAliveOsc.start(audioCtx.currentTime);
+    await sleep(60);
+
+    const isMp4Mode = (recorder.mimeType || chosenMime || '').includes('mp4') || isSafari;
+    try {
+      if (isMp4Mode) recorder.start();
+      else recorder.start(1000);
+    } catch {
+      chosenMime = '';
+      recorder = createRecorder('', false);
+      exportDone = bindRecorderEvents(recorder);
+      recorder.start();
+    }
+
+    const estimatedTotalSec = Math.max(
+      1,
+      episodes.reduce((acc, item) => acc + Math.max(1, item.ep.duration || 10), 0)
+    );
+    let completedSec = 0;
+
+    for (let eIdx = 0; eIdx < episodes.length; eIdx++) {
+      const { ep, segs } = episodes[eIdx];
+      let srcVideo = currentSrcVideo;
+      let tempUrl = currentTempUrl;
+
+      if (eIdx > 0) {
+        const loaded = await mountVideoForExport(ep.file);
+        srcVideo = loaded.videoEl;
+        tempUrl = loaded.tempUrl;
+        currentSrcVideo = srcVideo;
+        currentTempUrl = tempUrl;
+      }
+
+      // Decode this episode's Khmer voice + vocal-stripped background audio
+      const dubArrayBuf = await ep.dubbedWavBlob.arrayBuffer();
+      const rawDubBuf = await decodeAudioSafe(audioCtx, dubArrayBuf);
+      const stereoDubBuf = upmixBufferToStereo(audioCtx, rawDubBuf);
+      const dubSrc = audioCtx.createBufferSource();
+      dubSrc.buffer = stereoDubBuf;
+      const aiGain = audioCtx.createGain();
+      aiGain.gain.value = Math.max(0, Math.min(1.5, state.audioMix.aiVoice / 100));
+      dubSrc.connect(aiGain);
+      aiGain.connect(masterBus);
+      currentDubSrc = dubSrc;
+
+      let origSrcNode = null;
+      let bgDuckGain = null;
+      let isMonoOrigAudio = false;
+      if (ep.file && (state.audioMix.charVoice > 0 || state.audioMix.bgSound > 0)) {
+        try {
+          const vidBufRaw = await ep.file.arrayBuffer();
+          const origDecoded = await decodeAudioSafe(audioCtx, vidBufRaw);
+          const sideRatio = detectStereoSideRatio(origDecoded);
+          isMonoOrigAudio = sideRatio < 0.055;
+          origSrcNode = audioCtx.createBufferSource();
+          origSrcNode.buffer = upmixBufferToStereo(audioCtx, origDecoded);
+          bgDuckGain = audioCtx.createGain();
+          bgDuckGain.gain.value = 1.0;
+          LiveAudioMixer.buildSplitGraph(audioCtx, origSrcNode, bgDuckGain, { isMonoSource: isMonoOrigAudio });
+          bgDuckGain.connect(masterBus);
+          currentOrigSrc = origSrcNode;
+        } catch {
+          // Optional original background audio
+        }
+      }
+
+      srcVideo.currentTime = 0;
+      await srcVideo.play();
+      await new Promise((resolve) => {
+        if (typeof srcVideo.requestVideoFrameCallback === 'function') {
+          let settled = false;
+          const t = setTimeout(() => { if (!settled) { settled = true; resolve(); } }, 120);
+          srcVideo.requestVideoFrameCallback(() => {
+            if (!settled) {
+              settled = true;
+              clearTimeout(t);
+              resolve();
+            }
+          });
+        } else {
+          const t0 = performance.now();
+          const poll = () => {
+            if (srcVideo.currentTime > 0 || performance.now() - t0 > 90) resolve();
+            else setTimeout(poll, 10);
+          };
+          poll();
+        }
+      });
+
+      const userSyncSec = (Number(state.settings.syncOffsetMs) || 0) / 1000;
+      const videoStartOffset = Math.max(0, srcVideo.currentTime || 0);
+      const audioNow = audioCtx.currentTime;
+      if (userSyncSec >= 0) {
+        dubSrc.start(audioNow + userSyncSec, videoStartOffset);
+      } else {
+        dubSrc.start(audioNow, videoStartOffset + Math.abs(userSyncSec));
+      }
+      if (origSrcNode) {
+        origSrcNode.start(audioNow, videoStartOffset);
+      }
+
+      const epDur = Math.max(0.5, srcVideo.duration || ep.duration || 1);
+      let epFinished = false;
+
+      const drawEpisodeFrame = () => {
+        if (epFinished) return;
+        const cur = srcVideo.currentTime || 0;
+        if (srcVideo.readyState >= 2) {
+          try {
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(0, 0, width, height);
+            const vw = srcVideo.videoWidth || width;
+            const vh = srcVideo.videoHeight || height;
+            const fit = Math.min(width / vw, height / vh);
+            const dw = vw * fit;
+            const dh = vh * fit;
+            ctx.drawImage(srcVideo, (width - dw) / 2, (height - dh) / 2, dw, dh);
+            drawCanvasBlurMask(ctx, srcVideo, width, height);
+          } catch {}
+        }
+        drawCanvasMarquee(ctx, completedSec + cur, width, height);
+        drawCanvasLogo(ctx, width, height);
+
+        const seg = segs.find((s) => cur >= s.start - 0.08 && cur <= s.end + 0.12);
+        if (bgDuckGain) {
+          const targetDuck = seg
+            ? isMonoOrigAudio
+              ? 0.02
+              : state.exportOpts.autoDuck
+                ? 0.26
+                : 0.55
+            : 1.0;
+          try { bgDuckGain.gain.setTargetAtTime(targetDuck, audioCtx.currentTime, 0.05); } catch {}
+        }
+        if (state.settings.subBurn && seg && seg.khmer.trim()) {
+          drawCanvasSubtitle(ctx, seg.khmer.trim(), width, height);
+        }
+        const pct = Math.min(98, Math.round(((completedSec + cur) / estimatedTotalSec) * 100));
+        setExportProgressUI(
+          pct,
+          `Merge ${eIdx + 1}/${episodes.length} (${ep.shortLabel}) · ${preset.label} · ${pct}%`
+        );
+      };
+
+      drawTimer = setInterval(drawEpisodeFrame, 33);
+
+      const startWallMs = Date.now();
+      await new Promise((resolve) => {
+        let checkEnd = null;
+        const done = () => {
+          if (!epFinished) {
+            epFinished = true;
+            if (checkEnd) clearInterval(checkEnd);
+            resolve();
+          }
+        };
+        srcVideo.onended = done;
+        checkEnd = setInterval(() => {
+          const elapsedMs = Date.now() - startWallMs;
+          const nearEnd = srcVideo.duration && srcVideo.currentTime >= srcVideo.duration - 0.06;
+          const wallCapExceeded = elapsedMs > epDur * 1000 + 4500;
+          if (epFinished || srcVideo.ended || nearEnd || wallCapExceeded) {
+            done();
+          }
+        }, 200);
+      });
+
+      clearInterval(drawTimer);
+      drawTimer = null;
+      completedSec += epDur;
+
+      try { dubSrc.stop(); dubSrc.disconnect(); } catch {}
+      try { aiGain.disconnect(); } catch {}
+      if (origSrcNode) { try { origSrcNode.stop(); origSrcNode.disconnect(); } catch {} }
+      if (bgDuckGain) { try { bgDuckGain.disconnect(); } catch {} }
+      currentDubSrc = null;
+      currentOrigSrc = null;
+
+      try { srcVideo.pause(); srcVideo.remove(); } catch {}
+      try { URL.revokeObjectURL(tempUrl); } catch {}
+      currentSrcVideo = null;
+      currentTempUrl = '';
+    }
+
+    setExportProgressUI(
+      99,
+      state.lang === 'km'
+        ? `កំពុងបញ្ចប់វីដេអូរួម ${episodes.length} ភាគ (${preset.label})... 99%`
+        : `Finalizing merged ${episodes.length}-ep video (${preset.label})... 99%`
+    );
+    await sleep(120);
+
+    if (recorder.state === 'recording') {
+      if (!isMp4Mode) {
+        try { recorder.requestData(); } catch {}
+      }
+      recorder.stop();
+    } else if (recorder.state === 'inactive') {
+      resolveStopPromise?.();
+    }
+
+    await Promise.race([
+      exportDone,
+      sleep(12000).then(() => {
+        if (!stopResolved && chunks.length > 0) resolveStopPromise?.();
+      }),
+    ]);
+
+    try { keepAliveOsc?.stop(); } catch {}
+    if (!chunks.length) {
+      throw new Error('No video frames were recorded during merged export.');
+    }
+
+    const finalMime = recorder.mimeType || chosenMime || 'video/mp4';
+    const ext = finalMime.includes('mp4') ? 'mp4' : 'webm';
+    const outBlob = new Blob(chunks, { type: finalMime });
+    const folderBase = (state.folderName || 'LK_Doubbering').replace(/[\\/:*?"<>|]/g, '_');
+    const subPrefix = (state.exportOpts.subfolder || '').trim().replace(/[\\/:*?"<>|]/g, '_');
+    const outFileName = subPrefix
+      ? `${subPrefix}_${folderBase}_Merged_${episodes.length}eps_LK_${selectedRes}.${ext}`
+      : `${folderBase}_Merged_${episodes.length}eps_LK_${selectedRes}.${ext}`;
+    const sizeLabel =
+      outBlob.size >= 1024 * 1024 * 1024
+        ? `${(outBlob.size / (1024 * 1024 * 1024)).toFixed(2)} GB`
+        : outBlob.size >= 1024 * 1024
+          ? `${(outBlob.size / (1024 * 1024)).toFixed(2)} MB`
+          : `${Math.max(1, Math.round(outBlob.size / 1024))} KB`;
+    const outUrl = URL.createObjectURL(outBlob);
+
+    return {
+      blob: outBlob,
+      url: outUrl,
+      fileName: outFileName,
+      mime: finalMime,
+      width,
+      height,
+      sizeLabel,
+      presetLabel: preset.label,
+      subPrefix,
+    };
+  } finally {
+    if (drawTimer) clearInterval(drawTimer);
+    try { currentDubSrc?.stop(); } catch {}
+    try { currentOrigSrc?.stop(); } catch {}
+    try { keepAliveOsc?.stop(); } catch {}
+    if (canvasStream) {
+      try { canvasStream.getTracks().forEach((tr) => tr.stop()); } catch {}
+    }
+    if (currentSrcVideo) {
+      try { currentSrcVideo.pause(); currentSrcVideo.remove(); } catch {}
+    }
+    if (currentTempUrl) {
+      try { URL.revokeObjectURL(currentTempUrl); } catch {}
+    }
+  }
+}
+
 async function handleExportVideo() {
   if (state.isExporting) return;
 
-  const isBatchMode =
-    state.exportOpts.exportMode === 'batch' &&
-    state.folderQueue.length > 1;
+  const isMultiFolder = state.folderQueue.length > 1;
+  const isMergedMode = isMultiFolder && state.exportOpts.exportMode !== 'split';
+  const isSplitMode = isMultiFolder && state.exportOpts.exportMode === 'split';
 
-  const dubbedBatchEpisodes = isBatchMode
+  const dubbedBatchEpisodes = isMultiFolder
     ? state.folderQueue
         .map((ep, idx) => ({ ep, idx }))
         .filter(({ ep }) => ep.status === 'done' && ep.dubbedWavBlob && ep.file)
     : [];
 
-  if (isBatchMode) {
+  if (isMultiFolder) {
     if (!dubbedBatchEpisodes.length) {
       showToast(
         state.lang === 'km'
           ? 'សូមចុច «បកប្រែជាខ្មែរ» ដើម្បីបកប្រែភាគក្នុង Folder ជាមុនសិន!'
-          : 'Dub your folder episodes to Khmer first before Batch Export!'
+          : 'Dub your folder episodes to Khmer first before exporting!'
       );
       return;
     }
@@ -5560,14 +6037,68 @@ async function handleExportVideo() {
     audioCtx = new AudioCtxClass();
     audioCtx.resume().catch(() => {});
 
-    if (isBatchMode) {
+    if (isMergedMode) {
+      const mergePayload = dubbedBatchEpisodes.map(({ ep, idx }) => {
+        const epSegs = state.segments.filter((s) => s.epIdx === idx);
+        return { ep, idx, segs: epSegs.length ? epSegs : ep.segments || [] };
+      });
+      const res = await exportMergedEpisodesToBlob({
+        audioCtx,
+        episodes: mergePayload,
+        setExportProgressUI,
+      });
+
+      if (lastExportUrl) {
+        try { URL.revokeObjectURL(lastExportUrl); } catch {}
+      }
+      lastExportUrl = res.url;
+      lastExportBlob = res.blob;
+      lastExportFileName = res.fileName;
+      lastExportMime = res.mime;
+
+      const metaText = `${res.fileName} · ${mergePayload.length} ភាគរួម · ${res.width}×${res.height} · ${res.sizeLabel}`;
+      if (els.exportDownloadLink && els.exportReadyBar) {
+        els.exportDownloadLink.href = lastExportUrl;
+        els.exportDownloadLink.download = res.fileName;
+        els.exportReadyMeta.textContent = metaText;
+        els.exportReadyBar.classList.remove('hidden');
+      }
+      if (els.expModalDownloadLink && els.expModalReadyBar) {
+        els.expModalDownloadLink.href = lastExportUrl;
+        els.expModalDownloadLink.download = res.fileName;
+        els.expModalReadyMeta.textContent = metaText;
+        els.expModalReadyBar.classList.remove('hidden');
+      }
+
+      setExportProgressUI(100, `100% Done (${mergePayload.length} ភាគរួម · ${res.sizeLabel})`);
+
+      const savedToDir = await writeBlobToSaveDir(res.blob, res.fileName, res.subPrefix);
+      if (savedToDir) {
+        showToast(
+          state.lang === 'km'
+            ? `🎉 បានរក្សាទុកវីដេអូរួម (${mergePayload.length} ភាគ) ចូល Folder «${state.exportOpts.saveDirName}» រួចរាល់!`
+            : `🎉 Saved merged ${mergePayload.length}-ep video to "${state.exportOpts.saveDirName}"!`
+        );
+      } else {
+        const autoSaved = await saveExportToGalleryOrDownload(false);
+        showToast(
+          autoSaved
+            ? state.lang === 'km'
+              ? `🎉 Export វីដេអូរួម (${mergePayload.length} ភាគ) ជោគជ័យ 100%!`
+              : `🎉 Merged ${mergePayload.length}-ep MP4 exported!`
+            : state.lang === 'km'
+              ? 'Export វីដេអូរួម 100%! ចុច «📱 រក្សាទុកចូល Gallery / Photos» ខាងក្រោម។'
+              : 'Merged Export 100%! Tap "Save to Gallery / Photos" below.'
+        );
+      }
+    } else if (isSplitMode) {
       const total = dubbedBatchEpisodes.length;
       let savedDirCount = 0;
 
       for (let b = 0; b < total; b++) {
         const { ep, idx } = dubbedBatchEpisodes[b];
         const epSegs = state.segments.filter((s) => s.epIdx === idx);
-        const prefix = `Batch ${b + 1}/${total} (${ep.shortLabel}) · `;
+        const prefix = `ភាគ ${b + 1}/${total} (${ep.shortLabel}) · `;
         const res = await exportSingleEpisodeToBlob({
           audioCtx,
           videoUrl: '',
@@ -6006,6 +6537,260 @@ function selectEpisodeFromQueue(idx, silent = false, opts = {}) {
   }
 }
 
+function formatKhmerDuration(totalSec) {
+  const sec = Math.max(0, Math.round(Number(totalSec) || 0));
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${m} នាទី ${String(s).padStart(2, '0')} វី`;
+}
+
+function formatClockMmSs(totalSec) {
+  const sec = Math.max(0, Math.round(Number(totalSec) || 0));
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+async function probeVideoThumbAndDuration(file) {
+  const tempUrl = URL.createObjectURL(file);
+  const v = document.createElement('video');
+  v.muted = true;
+  v.defaultMuted = true;
+  v.playsInline = true;
+  v.preload = 'metadata';
+  v.src = tempUrl;
+
+  let duration = 0;
+  let thumbUrl = '';
+  try {
+    await new Promise((resolve) => {
+      const to = setTimeout(resolve, 4500);
+      v.onloadedmetadata = () => {
+        if (Number.isFinite(v.duration) && v.duration > 0) duration = v.duration;
+        clearTimeout(to);
+        resolve();
+      };
+      v.onerror = () => {
+        clearTimeout(to);
+        resolve();
+      };
+      v.load();
+    });
+
+    if (duration > 0) {
+      await new Promise((resolve) => {
+        const to = setTimeout(resolve, 2000);
+        const onSeeked = () => {
+          clearTimeout(to);
+          resolve();
+        };
+        v.onseeked = onSeeked;
+        try {
+          v.currentTime = Math.min(0.25, duration * 0.1);
+        } catch {
+          clearTimeout(to);
+          resolve();
+        }
+      });
+      if (v.readyState >= 2 && v.videoWidth && v.videoHeight) {
+        try {
+          const c = document.createElement('canvas');
+          const w = 116;
+          const h = 72;
+          c.width = w;
+          c.height = h;
+          const cx = c.getContext('2d');
+          const fit = Math.max(w / v.videoWidth, h / v.videoHeight);
+          const dw = v.videoWidth * fit;
+          const dh = v.videoHeight * fit;
+          cx.drawImage(v, (w - dw) / 2, (h - dh) / 2, dw, dh);
+          thumbUrl = c.toDataURL('image/jpeg', 0.72);
+        } catch {}
+      }
+    }
+  } finally {
+    try { v.removeAttribute('src'); v.load(); } catch {}
+    try { URL.revokeObjectURL(tempUrl); } catch {}
+  }
+  return { duration, thumbUrl };
+}
+
+// =========================================================================
+// MODAL FOLDER (Photo 6 / photo-7.jpg): វីដេអូច្រើន — ជ្រើសរើសវិធីដំណើរការ
+// =========================================================================
+const FolderMergeModal = {
+  isOpen: false,
+  folderName: '',
+  pendingItems: [], // { file, name, duration, thumbUrl, probed }
+  probeToken: 0,
+
+  open(files, folderName = '') {
+    this.probeToken++;
+    this.isOpen = true;
+    this.folderName = folderName || '';
+    const sorted = sortEpisodeFiles(files);
+    this.pendingItems = sorted.map((file) => ({
+      file,
+      name: file.name,
+      duration: 0,
+      thumbUrl: '',
+      probed: false,
+    }));
+    this.render();
+    els.folderMergeModal?.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+    this.probeAllPending();
+  },
+
+  close() {
+    if (!this.isOpen) return;
+    this.probeToken++;
+    this.isOpen = false;
+    els.folderMergeModal?.classList.add('hidden');
+    document.body.style.overflow = '';
+    VideoFrameKeeper.restoreVisibleFrame();
+  },
+
+  async probeAllPending() {
+    const token = this.probeToken;
+    for (let i = 0; i < this.pendingItems.length; i++) {
+      if (!this.isOpen || token !== this.probeToken) return;
+      const item = this.pendingItems[i];
+      if (!item || item.probed) continue;
+      item.probed = true;
+      try {
+        const res = await probeVideoThumbAndDuration(item.file);
+        if (!this.isOpen || token !== this.probeToken) return;
+        item.duration = res.duration || 0;
+        item.thumbUrl = res.thumbUrl || '';
+        this.render();
+      } catch {}
+    }
+  },
+
+  addMoreFiles(fileList) {
+    const incoming = sortEpisodeFiles(fileList);
+    if (!incoming.length) return;
+    const existingKeys = new Set(this.pendingItems.map((x) => `${x.name}::${x.file.size}`));
+    const mergedFiles = [...this.pendingItems.map((x) => x.file)];
+    let added = 0;
+    for (const f of incoming) {
+      const k = `${f.name}::${f.size}`;
+      if (!existingKeys.has(k)) {
+        existingKeys.add(k);
+        mergedFiles.push(f);
+        added++;
+      }
+    }
+    if (!added) return;
+
+    const oldMetaByKey = new Map(this.pendingItems.map((x) => [`${x.name}::${x.file.size}`, x]));
+    const reSorted = sortEpisodeFiles(mergedFiles);
+    this.pendingItems = reSorted.map((file) => {
+      const prev = oldMetaByKey.get(`${file.name}::${file.size}`);
+      return prev || { file, name: file.name, duration: 0, thumbUrl: '', probed: false };
+    });
+    this.render();
+    this.probeAllPending();
+  },
+
+  removeAt(idx) {
+    if (idx < 0 || idx >= this.pendingItems.length) return;
+    this.pendingItems.splice(idx, 1);
+    if (!this.pendingItems.length) {
+      this.close();
+      return;
+    }
+    this.render();
+  },
+
+  render() {
+    const items = this.pendingItems;
+    const count = items.length;
+    const totalSec = items.reduce((acc, it) => acc + (it.duration || 0), 0);
+    const approxMin = Math.max(1, Math.round(totalSec / 60));
+    const durKh = formatKhmerDuration(totalSec);
+
+    if (els.folderModalHeading) {
+      els.folderModalHeading.textContent =
+        totalSec > 0
+          ? `វីដេអូច្រើន (${count} ភាគ · ~${approxMin} នាទី) — ជ្រើសរើសវិធីដំណើរការ`
+          : `វីដេអូច្រើន (${count} ភាគ) — ជ្រើសរើសវិធីដំណើរការ`;
+    }
+    if (els.folderModalTotalDur) {
+      els.folderModalTotalDur.textContent = `🕒 សរុប: ${durKh}`;
+    }
+    if (els.folderModalFooterSummary) {
+      els.folderModalFooterSummary.textContent = `សរុប ${count} ភាគ · ${durKh}`;
+    }
+    if (els.confirmFolderMergeBtn) {
+      els.confirmFolderMergeBtn.textContent =
+        totalSec > 0
+          ? `🔗 Temp Merge ជា ១ រឿង (${count} · ~${approxMin} នាទី)`
+          : `🔗 Temp Merge ជា ១ រឿង (${count} ភាគ)`;
+    }
+    if (els.folderModalList) {
+      els.folderModalList.innerHTML = items
+        .map((it, idx) => {
+          const thumbHtml = it.thumbUrl
+            ? `<img src="${it.thumbUrl}" alt="" />`
+            : '🎬';
+          const timeText = it.duration > 0 ? formatClockMmSs(it.duration) : '--:--';
+          return `
+            <div class="fm-row ${idx === 0 ? 'is-first' : ''}">
+              <div class="fm-thumb">${thumbHtml}</div>
+              <span class="fm-dot"></span>
+              <span class="fm-title" title="${escapeHtml(it.name)}">${idx + 1}. ${escapeHtml(it.name)}</span>
+              <span class="fm-time-badge">${timeText}</span>
+              <button type="button" class="fm-remove-btn" data-fm-remove="${idx}" aria-label="Remove">×</button>
+            </div>
+          `;
+        })
+        .join('');
+    }
+  },
+
+  confirm() {
+    if (!this.pendingItems.length) {
+      this.close();
+      return;
+    }
+    const items = [...this.pendingItems];
+    const folderName = this.folderName;
+    this.close();
+
+    if (items.length === 1) {
+      handleVideoFile(items[0].file);
+      return;
+    }
+
+    state.folderName = folderName;
+    state.folderQueue = items.map((it, idx) => ({
+      file: it.file,
+      name: it.name,
+      shortLabel: formatEpisodeChipLabel(it.name, idx),
+      status: 'pending',
+      segments: [],
+      dubbedWavBlob: null,
+      duration: it.duration || 0,
+      error: '',
+    }));
+    state.exportOpts.exportMode = 'merged';
+    state.activeEpisodeIdx = -1;
+    state.segments = [];
+    renderScriptList();
+
+    selectEpisodeFromQueue(0, true);
+    renderFolderQueue();
+    ExportDubModal.updateBatchModeUI();
+    showToast(
+      state.lang === 'km'
+        ? `✅ បាន Confirm និងបញ្ចូល ${items.length} ភាគ (${state.folderQueue[0].shortLabel} → ${state.folderQueue[items.length - 1].shortLabel})! ចុច «✨ បកប្រែជាខ្មែរ» ដើម្បីចាប់ផ្ដើម។`
+        : `✅ Confirmed ${items.length} episodes! Click "Dub to Khmer" to start.`
+    );
+  },
+};
+
 function handleFolderFiles(fileList) {
   const sorted = sortEpisodeFiles(fileList);
   if (!sorted.length) {
@@ -6019,28 +6804,16 @@ function handleFolderFiles(fileList) {
 
   // Extract folder name from webkitRelativePath if available
   const firstPath = sorted[0].webkitRelativePath || '';
-  state.folderName = firstPath.includes('/') ? firstPath.split('/')[0] : '';
-  state.folderQueue = sorted.map((file, idx) => ({
-    file,
-    name: file.name,
-    shortLabel: formatEpisodeChipLabel(file.name, idx),
-    status: 'pending',
-    segments: [],
-    dubbedWavBlob: null,
-    duration: 0,
-    error: '',
-  }));
-  state.activeEpisodeIdx = -1;
-  state.segments = [];
-  renderScriptList();
+  const folderName = firstPath.includes('/') ? firstPath.split('/')[0] : '';
 
-  selectEpisodeFromQueue(0, true);
-  renderFolderQueue();
-  showToast(
-    state.lang === 'km'
-      ? `📁 បានបញ្ចូល ${sorted.length} ភាគ (${state.folderQueue[0].shortLabel} → ${state.folderQueue[sorted.length - 1].shortLabel})! ចុច «បកប្រែជាខ្មែរ» ដើម្បីបកប្រែតៗគ្នា។`
-      : `📁 Loaded ${sorted.length} episodes! Click "Dub to Khmer" to dub eps1 → end.`
-  );
+  // Single video selected → load directly
+  if (sorted.length === 1) {
+    handleVideoFile(sorted[0]);
+    return;
+  }
+
+  // 2+ videos selected → open Photo 6 Multi-Video Confirm Modal before proceeding to dubbing!
+  FolderMergeModal.open(sorted, folderName);
 }
 
 // Persistent Video Frame Preview Keeper:
@@ -6811,8 +7584,12 @@ function bindEvents() {
     }
   });
 
-  // Keyboard shortcuts while Photo 1 Speaker Modal is open (1, 2, Space, Arrows, Escape)
+  // Keyboard shortcuts while modals are open (1, 2, Space, Arrows, Escape)
   document.addEventListener('keydown', (e) => {
+    if (FolderMergeModal.isOpen && e.key === 'Escape') {
+      FolderMergeModal.close();
+      return;
+    }
     if (ExportDubModal.isOpen && e.key === 'Escape') {
       ExportDubModal.close();
       return;
@@ -6842,7 +7619,32 @@ function bindEvents() {
     }
   });
 
-  // --- MODAL 2 (Photo 2): Export Dubbed Video Modal Events ---
+  // --- MODAL FOLDER (Photo 6 / photo-7.jpg): Multi-Video Confirm Events ---
+  els.closeFolderModalXBtn?.addEventListener('click', () => FolderMergeModal.close());
+  els.cancelFolderModalBtn?.addEventListener('click', () => FolderMergeModal.close());
+  els.confirmFolderMergeBtn?.addEventListener('click', () => FolderMergeModal.confirm());
+  els.folderMergeModal?.addEventListener('click', (e) => {
+    if (e.target === els.folderMergeModal) FolderMergeModal.close();
+  });
+  els.folderModalAddBtn?.addEventListener('click', () => {
+    if (els.folderAddMoreInput) {
+      els.folderAddMoreInput.value = '';
+      els.folderAddMoreInput.click();
+    }
+  });
+  els.folderAddMoreInput?.addEventListener('change', (e) => {
+    if (e.target.files && e.target.files.length > 0) {
+      FolderMergeModal.addMoreFiles(e.target.files);
+    }
+    e.target.value = '';
+  });
+  els.folderModalList?.addEventListener('click', (e) => {
+    const rmBtn = e.target.closest('button[data-fm-remove]');
+    if (!rmBtn) return;
+    FolderMergeModal.removeAt(Number(rmBtn.dataset.fmRemove));
+  });
+
+  // --- MODAL 2 (Photo 7 / photo-7_2.jpg): Export Dubbed Video Modal Events ---
   els.closeExportModalXBtn?.addEventListener('click', () => ExportDubModal.close());
   els.closeExportModalBtn?.addEventListener('click', () => ExportDubModal.close());
   els.exportDubModal?.addEventListener('click', (e) => {
@@ -6898,8 +7700,8 @@ function bindEvents() {
     state.exportOpts.recapAutoCut = e.target.checked;
   });
 
-  els.expModeSingleBtn?.addEventListener('click', () => ExportDubModal.setExportMode('single'));
-  els.expModeBatchBtn?.addEventListener('click', () => ExportDubModal.setExportMode('batch'));
+  els.expModeMergedBtn?.addEventListener('click', () => ExportDubModal.setExportMode('merged'));
+  els.expModeSplitBtn?.addEventListener('click', () => ExportDubModal.setExportMode('split'));
   els.expBatchResultsList?.addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-batch-save]');
     if (!btn) return;

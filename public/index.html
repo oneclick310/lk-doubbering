@@ -577,21 +577,6 @@
         </div>
       </div>
 
-      <!-- Compact Inline AI Progress Strip (only visible while AI is actively processing) -->
-      <div class="inline-ai-strip hidden" id="inlineAiStrip" aria-live="polite">
-        <div class="inline-ai-top">
-          <span class="inline-ai-badge">
-            <span class="dot-live"></span>
-            <span id="inlineAiStage">AI SPEECH RECOGNITION</span>
-          </span>
-          <span class="inline-ai-pct" id="inlineAiPct">0%</span>
-        </div>
-        <div class="inline-ai-headline" id="inlineAiHeadline">កំពុងដំណើរការ...</div>
-        <div class="inline-ai-bar">
-          <div class="inline-ai-fill" id="pipelineProgress" style="width: 0%"></div>
-        </div>
-      </div>
-
       <!-- Script Panel Body: Clean Empty State OR Scrollable 10-Line Dialogue Window -->
       <div class="script-panel-body" id="scriptPanelBody">
         <div class="script-empty" id="scriptEmpty">
@@ -606,6 +591,62 @@
       </div>
     </section>
   </main>
+
+  <!-- ====================================================================== -->
+  <!-- CENTERED LIVE AI STAGE PROGRESS POPUP (0% → 100% for Stages 1, 2 & 3)  -->
+  <!-- ====================================================================== -->
+  <div class="studio-modal-backdrop ai-progress-backdrop hidden" id="inlineAiStrip" role="status" aria-live="polite">
+    <div class="studio-modal ai-progress-modal">
+      <div class="inline-ai-top">
+        <span class="inline-ai-badge">
+          <span class="dot-live"></span>
+          <span id="inlineAiStage">AI SPEECH RECOGNITION</span>
+        </span>
+        <span class="inline-ai-pct" id="inlineAiPct">0%</span>
+      </div>
+      <div class="inline-ai-headline" id="inlineAiHeadline">កំពុងដំណើរការ...</div>
+      <div class="inline-ai-bar ai-progress-bar-lg">
+        <div class="inline-ai-fill" id="pipelineProgress" style="width: 0%"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- MODAL FOLDER (Photo 6 / photo-7.jpg): វីដេអូច្រើន — ជ្រើសរើសវិធីដំណើរការ -->
+  <!-- Pops up immediately after selecting 2+ videos via Upload Folder!        -->
+  <!-- ====================================================================== -->
+  <div class="studio-modal-backdrop hidden" id="folderMergeModal" role="dialog" aria-modal="true" aria-labelledby="folderModalHeading">
+    <div class="studio-modal folder-merge-modal">
+      <div class="studio-modal-header">
+        <div class="studio-modal-title-group">
+          <span class="modal-hdr-ico">🎞️</span>
+          <h3 id="folderModalHeading">វីដេអូច្រើន (2 ភាគ) — ជ្រើសរើសវិធីដំណើរការ</h3>
+        </div>
+        <button type="button" class="modal-x-btn" id="closeFolderModalXBtn" aria-label="Close">×</button>
+      </div>
+
+      <div class="fm-body">
+        <div class="fm-top-row">
+          <div class="fm-top-left">
+            <span class="fm-list-label">បញ្ជីវីដេអូតាមលំដាប់:</span>
+            <span class="fm-dur-pill" id="folderModalTotalDur">🕒 សរុប: 0 នាទី 00 វី</span>
+          </div>
+          <button type="button" class="fm-add-btn" id="folderModalAddBtn">+ បន្ថែមវីដេអូ</button>
+          <input type="file" id="folderAddMoreInput" accept="video/*" multiple hidden />
+        </div>
+
+        <div class="fm-video-list" id="folderModalList"></div>
+      </div>
+
+      <div class="fm-footer">
+        <span class="fm-footer-summary" id="folderModalFooterSummary">សរុប 0 ភាគ · 0 នាទី 00 វី</span>
+        <div class="fm-footer-actions">
+          <button type="button" class="exp-close-btn" id="cancelFolderModalBtn">បិទ</button>
+          <button type="button" class="fm-confirm-btn" id="confirmFolderMergeBtn">🔗 Temp Merge ជា ១ រឿង</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- ====================================================================== -->
   <!-- MODAL 0 (Photo 4): កំណត់តួអង្គ & Confirm ក្រោយ AI Speech Recognition 100% -->
@@ -911,18 +952,17 @@
           <input type="checkbox" id="expRecapAutoCutToggle" />
         </label>
 
-        <!-- Folder Export Mode Selector (shown when a Folder of 2+ episodes is loaded) -->
-        <div class="exp-box-card hidden" id="expBatchModeBox">
-          <div class="exp-folder-hdr" style="margin-bottom: 6px;">
-            <span>📦 របៀបទាញយកវីដេអូ (Folder Mode):</span>
-            <span class="exp-mode-hint" id="expBatchCountHint">0 ភាគរួចរាល់</span>
+        <!-- Folder Export Mode Selector (Photo 7 / photo-7_2.jpg: ចេញ ១ វីដេអូរួម vs បំបែកជា N ភាគវិញ) -->
+        <div class="exp-merge-card hidden" id="expBatchModeBox">
+          <div class="exp-merge-hdr">
+            <span>ទម្រង់ Export វីដេអូ (<span id="expBatchCountHint">2 ភាគដែលបាន Merge</span>)</span>
           </div>
           <div class="exp-mode-switch">
-            <button type="button" class="exp-mode-btn active" id="expModeSingleBtn" data-export-mode="single">
-              🎬 នាំចេញជាភាគ (<span id="expSingleEpTag">ភាគនេះ</span>)
+            <button type="button" class="exp-mode-btn is-merged active" id="expModeMergedBtn" data-export-mode="merged">
+              ចេញ ១ វីដេអូរួម
             </button>
-            <button type="button" class="exp-mode-btn" id="expModeBatchBtn" data-export-mode="batch">
-              📦 នាំចេញទាំងអស់ (Batch)
+            <button type="button" class="exp-mode-btn" id="expModeSplitBtn" data-export-mode="split">
+              បំបែកជា <span id="expSplitEpCount">2</span> ភាគវិញ
             </button>
           </div>
         </div>
