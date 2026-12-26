@@ -7,6 +7,7 @@ import android.content.ClipData;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.graphics.Bitmap;
@@ -18,6 +19,7 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
 import android.provider.OpenableColumns;
+import android.provider.Settings;
 import android.util.Base64;
 import android.view.Gravity;
 import android.view.View;
@@ -45,13 +47,19 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import androidx.core.content.FileProvider;
+
+import org.json.JSONObject;
 
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -62,6 +70,7 @@ public class MainActivity extends AppCompatActivity {
 
     private static final String APP_URL = "https://lk-doubbering-pv9n.vercel.app/";
     private static final String APP_HOST = "lk-doubbering-pv9n.vercel.app";
+    private static final String DEFAULT_APK_UPDATE_URL = "https://github.com/oneclick310/lk-doubbering/releases/download/v1.0.0-apk/LK-Doubbering.apk";
     private static final int REQ_MEDIA_PERMS = 2001;
 
     private WebView webView;
@@ -70,7 +79,22 @@ public class MainActivity extends AppCompatActivity {
     private ValueCallback<Uri[]> pendingFileCallback;
     private long lastBackPressMs = 0L;
     private final ExecutorService ioExecutor = Executors.newSingleThreadExecutor();
+    private final ExecutorService updateExecutor = Executors.newSingleThreadExecutor();
     private Bitmap transparentPoster;
+    private volatile boolean isUpdatingApk = false;
+    private File pendingUpdateApkFile = null;
+
+    private final ActivityResultLauncher<Intent> unknownSourcesLauncher =
+            registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+                File apk = pendingUpdateApkFile;
+                pendingUpdateApkFile = null;
+                if (apk == null || !apk.exists()) return;
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || getPackageManager().canRequestPackageInstalls()) {
+                    launchApkInstaller(apk);
+                } else {
+                    emitUpdateProgress("error", 0, "0.0", "0.0", "សូមអនុញ្ញាតសិទ្ធិដំឡើងកម្មវិធី (Allow from this source) រួចចុចម្តងទៀត។");
+                }
+            });
 
     private static class SaveSession {
         final String fileName;
@@ -617,7 +641,41 @@ public class MainActivity extends AppCompatActivity {
                     return name.startsWith("v") ? name : ("v" + name);
                 }
             } catch (Exception ignored) {}
-            return "v1.0.2";
+            return "v1.0.3";
+        }
+
+        @JavascriptInterface
+        public int getAppVersionCode() {
+            try {
+                PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    return (int) info.getLongVersionCode();
+                } else {
+                    @SuppressWarnings("deprecation")
+                    int code = info.versionCode;
+                    return code;
+                }
+            } catch (Exception ignored) {}
+            return 4;
+        }
+
+        @JavascriptInterface
+        public boolean startInAppApkUpdate(String apkUrl) {
+            if (isUpdatingApk) {
+                emitUpdateProgress("downloading", 1, "0.0", "0.0", "កំពុងទាញយក APK រួចហើយ សូមរង់ចាំបន្តិច...");
+                return true;
+            }
+            final String targetUrl = (apkUrl == null || apkUrl.trim().isEmpty())
+                    ? DEFAULT_APK_UPDATE_URL
+                    : apkUrl.trim();
+            if (!targetUrl.startsWith("https://")) {
+                emitUpdateProgress("error", 0, "0.0", "0.0", "URL ទាញយកមិនត្រឹមត្រូវ។");
+                return false;
+            }
+            isUpdatingApk = true;
+            emitUpdateProgress("downloading", 2, "0.0", "0.0", "កំពុងភ្ជាប់ដើម្បីទាញយក APK ជំនាន់ថ្មីក្នុងកម្មវិធី...");
+            updateExecutor.execute(() -> downloadAndInstallApk(targetUrl));
+            return true;
         }
 
         @JavascriptInterface
@@ -625,7 +683,7 @@ public class MainActivity extends AppCompatActivity {
             try {
                 long bytes = computeDirSizeBytes(getCacheDir());
                 double mb = bytes / (1024.0 * 1024.0);
-                return String.format(java.util.Locale.US, "%.1f", mb);
+                return String.format(Locale.US, "%.1f", mb);
             } catch (Exception e) {
                 return "0.0";
             }
@@ -637,6 +695,8 @@ public class MainActivity extends AppCompatActivity {
                 long before = computeDirSizeBytes(getCacheDir());
                 File pickedDir = new File(getCacheDir(), "lk_picked");
                 deleteDirContents(pickedDir);
+                File updatesDir = new File(getCacheDir(), "apk_updates");
+                deleteDirContents(updatesDir);
                 runOnUiThread(() -> {
                     try {
                         if (webView != null) webView.clearCache(true);
@@ -644,7 +704,7 @@ public class MainActivity extends AppCompatActivity {
                 });
                 long after = computeDirSizeBytes(getCacheDir());
                 double freedMb = Math.max(0L, before - after) / (1024.0 * 1024.0);
-                return String.format(java.util.Locale.US, "%.1f", freedMb);
+                return String.format(Locale.US, "%.1f", freedMb);
             } catch (Exception e) {
                 return "0.0";
             }
@@ -662,6 +722,165 @@ public class MainActivity extends AppCompatActivity {
                     startActivity(intent);
                 } catch (Exception ignored) {}
             });
+        }
+    }
+
+    private void emitUpdateProgress(String state, int percent, String downloadedMb, String totalMb, String message) {
+        runOnUiThread(() -> {
+            if (webView == null) return;
+            try {
+                JSONObject obj = new JSONObject();
+                obj.put("state", state);
+                obj.put("percent", Math.max(0, Math.min(100, percent)));
+                obj.put("downloadedMB", downloadedMb);
+                obj.put("totalMB", totalMb);
+                obj.put("message", message);
+                String js = "window.onApkUpdateProgress && window.onApkUpdateProgress(" + obj.toString() + ");";
+                webView.evaluateJavascript(js, null);
+            } catch (Exception ignored) {}
+        });
+    }
+
+    private void downloadAndInstallApk(String startUrl) {
+        HttpURLConnection conn = null;
+        try {
+            File updateDir = new File(getCacheDir(), "apk_updates");
+            if (!updateDir.exists()) updateDir.mkdirs();
+            File partFile = new File(updateDir, "LK-Doubbering-update.apk.part");
+            File finalFile = new File(updateDir, "LK-Doubbering-update.apk");
+            if (partFile.exists()) partFile.delete();
+
+            String currentUrl = startUrl;
+            int redirects = 0;
+            while (redirects < 8) {
+                URL u = new URL(currentUrl);
+                conn = (HttpURLConnection) u.openConnection();
+                conn.setInstanceFollowRedirects(false);
+                conn.setConnectTimeout(15000);
+                conn.setReadTimeout(30000);
+                conn.setRequestProperty("User-Agent", "LK-Doubbering-Android/1.0.3");
+                conn.setRequestProperty("Accept", "application/vnd.android.package-archive, application/octet-stream, */*");
+                int code = conn.getResponseCode();
+                if (code == HttpURLConnection.HTTP_MOVED_PERM
+                        || code == HttpURLConnection.HTTP_MOVED_TEMP
+                        || code == HttpURLConnection.HTTP_SEE_OTHER
+                        || code == 307 || code == 308) {
+                    String next = conn.getHeaderField("Location");
+                    conn.disconnect();
+                    conn = null;
+                    if (next == null || next.trim().isEmpty()) {
+                        throw new RuntimeException("Redirect missing Location header");
+                    }
+                    currentUrl = new URL(u, next).toString();
+                    redirects++;
+                    continue;
+                }
+                if (code < 200 || code >= 300) {
+                    throw new RuntimeException("HTTP " + code);
+                }
+                break;
+            }
+
+            if (conn == null) {
+                throw new RuntimeException("Too many redirects");
+            }
+
+            long totalBytes = conn.getContentLengthLong();
+            String totalStr = totalBytes > 0
+                    ? String.format(Locale.US, "%.1f", totalBytes / (1024.0 * 1024.0))
+                    : "?";
+
+            long downloaded = 0L;
+            int lastPct = 2;
+            long lastEmitMs = 0L;
+
+            try (InputStream in = conn.getInputStream();
+                 OutputStream out = new FileOutputStream(partFile)) {
+                byte[] buf = new byte[32 * 1024];
+                int len;
+                while ((len = in.read(buf)) != -1) {
+                    out.write(buf, 0, len);
+                    downloaded += len;
+                    long now = System.currentTimeMillis();
+                    int pct = totalBytes > 0
+                            ? (int) Math.min(99L, Math.max(3L, (downloaded * 100L) / totalBytes))
+                            : Math.min(95, lastPct + 1);
+                    if (pct != lastPct || (now - lastEmitMs) > 250) {
+                        lastPct = pct;
+                        lastEmitMs = now;
+                        String dlStr = String.format(Locale.US, "%.1f", downloaded / (1024.0 * 1024.0));
+                        emitUpdateProgress(
+                                "downloading",
+                                pct,
+                                dlStr,
+                                totalStr,
+                                "កំពុងទាញយក APK ក្នុងកម្មវិធី... " + pct + "% (" + dlStr + " / " + totalStr + " MB)"
+                        );
+                    }
+                }
+                out.flush();
+            }
+
+            if (partFile.length() < 100_000L) {
+                throw new RuntimeException("ឯកសារ APK មិនពេញលេញ (" + partFile.length() + " bytes)");
+            }
+
+            if (finalFile.exists()) finalFile.delete();
+            if (!partFile.renameTo(finalFile)) {
+                throw new RuntimeException("Cannot finalize downloaded APK file");
+            }
+
+            String doneMb = String.format(Locale.US, "%.1f", finalFile.length() / (1024.0 * 1024.0));
+            emitUpdateProgress("installing", 100, doneMb, doneMb, "ទាញយករួចរាល់ 100%! កំពុងបើកផ្ទាំងដំឡើង Update...");
+
+            runOnUiThread(() -> requestInstallApk(finalFile));
+        } catch (Exception e) {
+            emitUpdateProgress("error", 0, "0.0", "0.0", "ទាញយកបរាជ័យ៖ " + (e.getMessage() != null ? e.getMessage() : "សូមពិនិត្យអ៊ីនធឺណិត"));
+        } finally {
+            if (conn != null) {
+                try { conn.disconnect(); } catch (Exception ignored) {}
+            }
+            isUpdatingApk = false;
+        }
+    }
+
+    private void requestInstallApk(File apkFile) {
+        if (apkFile == null || !apkFile.exists()) {
+            emitUpdateProgress("error", 0, "0.0", "0.0", "រកមិនឃើញឯកសារ APK សម្រាប់ដំឡើង។");
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !getPackageManager().canRequestPackageInstalls()) {
+            pendingUpdateApkFile = apkFile;
+            emitUpdateProgress("permission", 100, "", "", "សូមបើកសិទ្ធិ «Allow from this source» រួចត្រឡប់មកវិញដើម្បីដំឡើង Update!");
+            try {
+                Intent permIntent = new Intent(
+                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + getPackageName())
+                );
+                unknownSourcesLauncher.launch(permIntent);
+            } catch (Exception ex) {
+                launchApkInstaller(apkFile);
+            }
+            return;
+        }
+        launchApkInstaller(apkFile);
+    }
+
+    private void launchApkInstaller(File apkFile) {
+        try {
+            Uri apkUri = FileProvider.getUriForFile(
+                    this,
+                    getPackageName() + ".fileprovider",
+                    apkFile
+            );
+            Intent installIntent = new Intent(Intent.ACTION_VIEW);
+            installIntent.setDataAndType(apkUri, "application/vnd.android.package-archive");
+            installIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            installIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(installIntent);
+            emitUpdateProgress("done", 100, "", "", "✅ បានបើកផ្ទាំងដំឡើង Update រួចរាល់! សូមចុច Update / Install។");
+        } catch (Exception e) {
+            emitUpdateProgress("error", 0, "0.0", "0.0", "មិនអាចបើកផ្ទាំងដំឡើងបាន៖ " + e.getMessage());
         }
     }
 
@@ -699,6 +918,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         ioExecutor.shutdownNow();
+        updateExecutor.shutdownNow();
         for (String id : new ArrayList<>(saveSessions.keySet())) {
             SaveSession s = saveSessions.remove(id);
             if (s != null) {

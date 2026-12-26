@@ -16,7 +16,7 @@
   <meta name="apple-mobile-web-app-title" content="LK Doubbering" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="./styles.css?v=20261226e" />
+  <link rel="stylesheet" href="./styles.css?v=20261226f" />
 </head>
 <body>
   <!-- Clean Top Bar: Logo + Brand (Left) | EN/ខ្មែរ + Night🌙/Light☀️ (Right) -->
@@ -1039,12 +1039,12 @@
             <span class="st-ico">🔄</span><span>Check Updates</span>
           </button>
           <button type="button" class="apk-st-nav-item" data-st-tab="about">
-            <span class="st-ico">ℹ️</span><span>About LK Doubbering</span>
+            <span class="st-ico">ℹ️</span><span>About App</span>
           </button>
 
           <div class="apk-st-sidebar-ver">
             <strong>LK Doubbering</strong>
-            <span id="apkStVersionTag">v1.0.2</span>
+            <span id="apkStVersionTag">v1.0.3</span>
           </div>
         </nav>
 
@@ -1171,16 +1171,28 @@
             </div>
           </div>
 
-          <!-- TAB 7: Check Updates -->
+          <!-- TAB 7: Check Updates (100% In-App Self-Updater, Zero Website Redirect!) -->
           <div class="apk-st-pane" data-st-pane="updates">
             <div class="st-section-title">CHECK FOR UPDATES</div>
             <div class="st-card">
-              <div class="st-kv-row"><span>Installed APK Version</span><strong id="stInstalledVerVal">v1.0.2</strong></div>
+              <div class="st-kv-row"><span>Installed APK Version</span><strong id="stInstalledVerVal">v1.0.3</strong></div>
+              <div class="st-kv-row"><span>Latest APK Version</span><strong id="stLatestVerVal" style="color:#38bdf8;">—</strong></div>
               <div class="st-kv-row"><span>Web Studio Sync</span><strong style="color:#34d399;">Auto Live Sync ✓</strong></div>
-              <p class="st-note-text" id="stUpdateStatusText">ចុចប៊ូតុងខាងក្រោមដើម្បីពិនិត្យ ឬទាញយក APK ជំនាន់ថ្មីបំផុត។</p>
+              <p class="st-note-text" id="stUpdateStatusText">ចុចប៊ូតុងខាងក្រោមដើម្បីពិនិត្យ និង Update ផ្ទាល់ក្នុងកម្មវិធី ដោយមិនចាំបាច់លោតទៅ Website ឡើយ។</p>
+
+              <div class="st-upd-progress-wrap hidden" id="stUpdateProgressWrap">
+                <div class="st-upd-progress-top">
+                  <span id="stUpdateProgressLabel">កំពុងទាញយកក្នុងកម្មវិធី...</span>
+                  <strong id="stUpdateProgressPct">0%</strong>
+                </div>
+                <div class="st-upd-bar">
+                  <div class="st-upd-fill" id="stUpdateProgressFill" style="width: 0%"></div>
+                </div>
+              </div>
             </div>
             <div class="st-btn-col">
-              <button type="button" class="st-primary-btn" id="stCheckUpdateBtn">🔄 ពិនិត្យ និងទាញយក APK ជំនាន់ថ្មី</button>
+              <button type="button" class="st-primary-btn" id="stCheckUpdateBtn">🔄 ពិនិត្យ និង Update ក្នុង App</button>
+              <button type="button" class="st-action-btn hidden" id="stForceUpdateBtn">⬇️ ទាញយក &amp; ដំឡើងឡើងវិញក្នុង App</button>
             </div>
           </div>
 
@@ -1190,7 +1202,7 @@
             <div class="st-about-card">
               <img src="./icons/icon-192.png" alt="LK Doubbering Logo" class="st-about-logo" />
               <h4>LK Doubbering</h4>
-              <span class="st-about-ver" id="stAboutVerVal">Android App · v1.0.2</span>
+              <span class="st-about-ver" id="stAboutVerVal">Android App · v1.0.3</span>
               <p>កម្មវិធីបញ្ចូលសំឡេងខ្មែរ AI (ពិសិដ្ឋ &amp; ស្រីមុំ) 100% ឥតគិតថ្លៃ សម្រាប់វីដេអូ 9:16 និងរឿងភាគ។</p>
             </div>
           </div>
@@ -1211,6 +1223,6 @@
   <!-- Toast Container -->
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
-  <script src="./lk-studio.js?v=20261226e" type="module"></script>
+  <script src="./lk-studio.js?v=20261226f" type="module"></script>
 </body>
 </html>

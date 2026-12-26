@@ -4131,6 +4131,8 @@ html.is-android-apk .apk-only {
     font-size: 11.5px;
     padding: 8px 8px;
     gap: 6px;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .apk-st-sidebar-ver {
     flex-direction: column;
@@ -4142,6 +4144,44 @@ html.is-android-apk .apk-only {
   .apk-st-content {
     padding: 10px;
   }
+}
+
+.st-upd-progress-wrap {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.st-upd-progress-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: #cbd5e1;
+}
+
+.st-upd-progress-top strong {
+  font-family: var(--font-mono);
+  color: #38bdf8;
+  white-space: nowrap;
+}
+
+.st-upd-bar {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  overflow: hidden;
+}
+
+.st-upd-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #06b6d4, #22d3ee, #34d399);
+  transition: width 0.2s ease;
 }
 
 

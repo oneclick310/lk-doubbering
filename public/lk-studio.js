@@ -8444,10 +8444,121 @@ const ApkSettingsModal = {
   getAppVersion() {
     try {
       if (window.AndroidBridge && typeof window.AndroidBridge.getAppVersion === 'function') {
-        return window.AndroidBridge.getAppVersion() || 'v1.0.2';
+        return window.AndroidBridge.getAppVersion() || 'v1.0.3';
       }
     } catch {}
-    return 'v1.0.2';
+    return 'v1.0.3';
+  },
+
+  getAppVersionCode() {
+    try {
+      if (window.AndroidBridge && typeof window.AndroidBridge.getAppVersionCode === 'function') {
+        return Number(window.AndroidBridge.getAppVersionCode()) || 4;
+      }
+    } catch {}
+    return 4;
+  },
+
+  latestApkUrl: 'https://github.com/oneclick310/lk-doubbering/releases/download/v1.0.0-apk/LK-Doubbering.apk',
+
+  handleUpdateProgress(info) {
+    if (!info) return;
+    const wrap = $('stUpdateProgressWrap');
+    const lbl = $('stUpdateProgressLabel');
+    const pctEl = $('stUpdateProgressPct');
+    const fill = $('stUpdateProgressFill');
+    const statusEl = $('stUpdateStatusText');
+    const checkBtn = $('stCheckUpdateBtn');
+    const forceBtn = $('stForceUpdateBtn');
+
+    const pct = Math.max(0, Math.min(100, Number(info.percent) || 0));
+    if (wrap) wrap.classList.remove('hidden');
+    if (pctEl) pctEl.textContent = `${pct}%`;
+    if (fill) fill.style.width = `${pct}%`;
+    if (statusEl && info.message) statusEl.textContent = info.message;
+
+    if (info.state === 'downloading') {
+      if (lbl) lbl.textContent = info.totalMB && info.totalMB !== '?' ? `${info.downloadedMB} / ${info.totalMB} MB` : 'កំពុងទាញយកក្នុងកម្មវិធី...';
+      if (checkBtn) checkBtn.disabled = true;
+      if (forceBtn) forceBtn.disabled = true;
+    } else if (info.state === 'installing' || info.state === 'permission' || info.state === 'done') {
+      if (lbl) lbl.textContent = info.state === 'permission' ? 'រង់ចាំការអនុញ្ញាតដំឡើង...' : 'ទាញយករួចរាល់ 100%';
+      if (checkBtn) checkBtn.disabled = false;
+      if (forceBtn) forceBtn.disabled = false;
+    } else if (info.state === 'error') {
+      if (lbl) lbl.textContent = 'បរាជ័យ';
+      if (checkBtn) checkBtn.disabled = false;
+      if (forceBtn) forceBtn.disabled = false;
+    }
+  },
+
+  startNativeApkInstall(apkUrl) {
+    const statusEl = $('stUpdateStatusText');
+    if (window.AndroidBridge && typeof window.AndroidBridge.startInAppApkUpdate === 'function') {
+      this.handleUpdateProgress({
+        state: 'downloading',
+        percent: 2,
+        downloadedMB: '0.0',
+        totalMB: '?',
+        message: 'កំពុងចាប់ផ្ដើមទាញយក APK ជំនាន់ថ្មីផ្ទាល់ក្នុងកម្មវិធី...',
+      });
+      window.AndroidBridge.startInAppApkUpdate(apkUrl || this.latestApkUrl);
+      return true;
+    }
+    if (statusEl) {
+      statusEl.textContent = 'ជំនាន់ APK ចាស់នេះមិនទាន់មានប្រព័ន្ធ In-App Updater ទេ។ សូមដំឡើង v1.0.3 ម្ដងសិន ដើម្បីឱ្យលើកក្រោយ Update ផ្ទាល់ក្នុង App តែម្តង!';
+    }
+    return false;
+  },
+
+  async checkForInAppUpdate(forceDownload = false) {
+    const statusEl = $('stUpdateStatusText');
+    const latestEl = $('stLatestVerVal');
+    const checkBtn = $('stCheckUpdateBtn');
+    const forceBtn = $('stForceUpdateBtn');
+    const wrap = $('stUpdateProgressWrap');
+
+    if (checkBtn) checkBtn.disabled = true;
+    if (forceBtn) forceBtn.disabled = true;
+    if (statusEl) statusEl.textContent = 'កំពុងពិនិត្យជំនាន់ថ្មីក្នុងកម្មវិធី...';
+
+    try {
+      const resp = await fetch(`./apk-version.json?t=${Date.now()}`, { cache: 'no-store' });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const meta = await resp.json();
+
+      const latestCode = Number(meta.versionCode) || 4;
+      const latestName = meta.versionName ? (String(meta.versionName).startsWith('v') ? meta.versionName : `v${meta.versionName}`) : 'v1.0.3';
+      const apkUrl = meta.apkUrl || this.latestApkUrl;
+      this.latestApkUrl = apkUrl;
+
+      if (latestEl) latestEl.textContent = latestName;
+
+      const hasNativeUpdater = Boolean(window.AndroidBridge && typeof window.AndroidBridge.startInAppApkUpdate === 'function');
+      const installedCode = hasNativeUpdater ? this.getAppVersionCode() : 3;
+
+      if (forceDownload || latestCode > installedCode) {
+        if (statusEl) {
+          statusEl.textContent = `រកឃើញជំនាន់ថ្មី ${latestName}! កំពុងទាញយក និងដំឡើងផ្ទាល់ក្នុងកម្មវិធី...`;
+        }
+        this.startNativeApkInstall(apkUrl);
+      } else {
+        if (wrap) wrap.classList.add('hidden');
+        if (statusEl) {
+          statusEl.textContent = `✅ កម្មវិធីរបស់អ្នកជាជំនាន់ថ្មីបំផុតរួចហើយ (${latestName})! ${meta.notes || ''}`;
+        }
+        if (forceBtn) forceBtn.classList.remove('hidden');
+        if (checkBtn) checkBtn.disabled = false;
+        if (forceBtn) forceBtn.disabled = false;
+        showToast(`✅ LK Doubbering ${latestName} គឺជាជំនាន់ថ្មីបំផុត!`);
+      }
+    } catch (err) {
+      if (statusEl) {
+        statusEl.textContent = `មិនអាចពិនិត្យជំនាន់ថ្មីបានទេ (${err.message || 'គ្មានអ៊ីនធឺណិត'})។ សូមព្យាយាមម្តងទៀត។`;
+      }
+      if (checkBtn) checkBtn.disabled = false;
+      if (forceBtn) forceBtn.disabled = false;
+    }
   },
 
   refreshCacheInfo() {
@@ -8539,6 +8650,8 @@ const ApkSettingsModal = {
     if (this.bound) return;
     this.bound = true;
 
+    window.onApkUpdateProgress = (info) => this.handleUpdateProgress(info);
+
     const modal = $('apkSettingsModal');
     modal?.addEventListener('click', (e) => {
       if (e.target === modal || e.target.closest('#closeApkSettingsBtn') || e.target.closest('#doneApkSettingsBtn')) {
@@ -8622,18 +8735,11 @@ const ApkSettingsModal = {
     });
 
     $('stCheckUpdateBtn')?.addEventListener('click', () => {
-      const apkUrl = 'https://github.com/oneclick310/lk-doubbering/releases/download/v1.0.0-apk/LK-Doubbering.apk';
-      const statusEl = $('stUpdateStatusText');
-      if (statusEl) {
-        statusEl.textContent = 'កំពុងបើកលីងទាញយក LK-Doubbering.apk ជំនាន់ថ្មីបំផុត...';
-      }
-      try {
-        if (window.AndroidBridge && typeof window.AndroidBridge.openExternalUrl === 'function') {
-          window.AndroidBridge.openExternalUrl(apkUrl);
-          return;
-        }
-      } catch {}
-      window.open(apkUrl, '_blank');
+      this.checkForInAppUpdate(false);
+    });
+
+    $('stForceUpdateBtn')?.addEventListener('click', () => {
+      this.checkForInAppUpdate(true);
     });
 
     document.addEventListener('keydown', (e) => {
