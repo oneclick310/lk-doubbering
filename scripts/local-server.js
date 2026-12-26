@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ttsHandler from '../api/tts.js';
+import translateHandler from '../api/translate.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.resolve(__dirname, '../public');
@@ -25,6 +26,11 @@ const server = http.createServer(async (req, res) => {
 
   if (url.pathname === '/api/tts') {
     await ttsHandler(req, res);
+    return;
+  }
+
+  if (url.pathname === '/api/translate') {
+    await translateHandler(req, res);
     return;
   }
 

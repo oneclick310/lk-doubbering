@@ -43,7 +43,7 @@ const I18N = {
     voiceListenBtn: 'Listen',
     voiceInUse: 'Active',
     voiceSelect: 'Select',
-    apiSettingsSummary: 'Google Gemini API Key & AI Settings',
+    apiSettingsSummary: 'Google Gemini API Key (Optional · Works Free Without Key)',
     kiriKeyLabel: 'Kiri TTS API Key (Optional · kiritts.com)',
     audioMixerTitle: '3-Channel Audio Mixer',
     exportSectionLabel: 'Export Video & Files',
@@ -122,7 +122,7 @@ const I18N = {
     voiceListenBtn: 'ស្តាប់',
     voiceInUse: 'កំពុងប្រើ',
     voiceSelect: 'ជ្រើសរើស',
-    apiSettingsSummary: 'Google Gemini API Key & ការកំណត់ AI',
+    apiSettingsSummary: 'Gemini API Key (ស្រេចចិត្ត)',
     kiriKeyLabel: 'Kiri TTS API Key (ជាជម្រើស · kiritts.com)',
     audioMixerTitle: 'កំណត់កម្រិតសំឡេង ៣ ឆានែល',
     exportSectionLabel: 'នាំចេញវីដេអូ និងឯកសារ',
@@ -1984,8 +1984,9 @@ function updateApiQuotaSummary() {
   els.apiQuotaSummaryBadge.classList.remove('is-ok', 'is-warn', 'is-low', 'is-empty');
 
   if (active.length === 0) {
-    els.apiQuotaSummaryBadge.classList.add('is-empty');
-    els.apiQuotaSummaryBadge.textContent = state.lang === 'km' ? 'មិនទាន់ដាក់ Key' : 'No Key';
+    els.apiQuotaSummaryBadge.classList.add('is-ok');
+    els.apiQuotaSummaryBadge.textContent =
+      state.lang === 'km' ? '✓ ប្រើហ្វ្រី (មិនបាច់ Key)' : '✓ Free Mode (No Key)';
     return;
   }
 
@@ -2592,9 +2593,376 @@ If there is NO spoken character dialogue or dialogue subtitle in this clip, retu
   return allSegments;
 }
 
+// =========================================================================
+// ZERO-API-KEY FREE ENGINE:
+// 1) FreeLocalWhisper: In-browser Whisper AI (no API key, cached locally, iPhone & Desktop safe)
+// 2) Acoustic Pitch (F0) Gender Classifier: Male (Piseth) vs Female (Sreymom) from 16kHz PCM
+// 3) Free Khmer Translation API (/api/translate): Unlimited zero-key Khmer translation
+// =========================================================================
+function classifySpeakerFromPcm(pcm16k, startSec, endSec) {
+  if (state.settings.defaultSpeaker === 'Piseth') return 'Piseth';
+  if (state.settings.defaultSpeaker === 'Sreymom') return 'Sreymom';
+  if (!pcm16k || !pcm16k.length) return 'Piseth';
+
+  const sr = 16000;
+  const iStart = Math.max(0, Math.floor(startSec * sr));
+  const iEnd = Math.min(pcm16k.length, Math.floor(Math.max(endSec, startSec + 0.4) * sr));
+  if (iEnd - iStart < 800) return 'Piseth';
+
+  const frameSize = 512; // ~32ms window
+  const hopSize = 256;
+  const minLag = Math.floor(sr / 340); // ~340 Hz max female pitch
+  const maxLag = Math.floor(sr / 80);  // ~80 Hz min male pitch
+  const f0Values = [];
+
+  for (let pos = iStart; pos + frameSize <= iEnd; pos += hopSize) {
+    let rmsSq = 0;
+    for (let j = 0; j < frameSize; j++) {
+      const v = pcm16k[pos + j];
+      rmsSq += v * v;
+    }
+    const rms = Math.sqrt(rmsSq / frameSize);
+    if (rms < 0.015) continue; // skip unvoiced/silent frames
+
+    let bestLag = -1;
+    let bestCorr = 0;
+    for (let lag = minLag; lag <= maxLag; lag++) {
+      let num = 0;
+      let denA = 0;
+      let denB = 0;
+      for (let j = 0; j < frameSize - lag; j++) {
+        const a = pcm16k[pos + j];
+        const b = pcm16k[pos + j + lag];
+        num += a * b;
+        denA += a * a;
+        denB += b * b;
+      }
+      const denom = Math.sqrt(denA * denB);
+      if (denom < 1e-6) continue;
+      const corr = num / denom;
+      if (corr > bestCorr) {
+        bestCorr = corr;
+        bestLag = lag;
+      }
+    }
+
+    if (bestLag > 0 && bestCorr >= 0.45) {
+      f0Values.push(sr / bestLag);
+    }
+  }
+
+  if (f0Values.length < 3) return 'Piseth';
+  f0Values.sort((a, b) => a - b);
+  const medianF0 = f0Values[Math.floor(f0Values.length / 2)];
+  return medianF0 >= 172 ? 'Sreymom' : 'Piseth';
+}
+
+function isWhisperHallucination(text) {
+  const clean = String(text || '').trim();
+  if (!clean || clean.length <= 1) return true;
+  if (/^[\s.,!?…\-_~♪🎵*[\]()]+$/.test(clean)) return true;
+  const lower = clean.toLowerCase();
+  const junkPatterns = [
+    /^thank you( for watching| very much)?\.?$/i,
+    /^thanks for watching\.?$/i,
+    /^please subscribe/i,
+    /^subtitles by/i,
+    /^mbc/i,
+    /^\[.*\]$/,
+    /^\(.*\)$/,
+    /^♪.*♪$/,
+    /^字幕/,
+    /^谢谢观看/,
+    /^请订阅/,
+    /^感谢收看/,
+  ];
+  return junkPatterns.some((re) => re.test(lower) || re.test(clean));
+}
+
+const FreeLocalWhisper = {
+  pipelineInstance: null,
+  loadingPromise: null,
+  modelId: 'Xenova/whisper-tiny',
+
+  async loadModel(onProgress) {
+    if (this.pipelineInstance) return this.pipelineInstance;
+    if (this.loadingPromise) return this.loadingPromise;
+
+    this.loadingPromise = (async () => {
+      let transformersMod = null;
+      const cdnUrls = [
+        'https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2',
+        'https://unpkg.com/@xenova/transformers@2.17.2',
+      ];
+      let lastErr = null;
+      for (const cdnUrl of cdnUrls) {
+        try {
+          transformersMod = await import(/* @vite-ignore */ cdnUrl);
+          if (transformersMod?.pipeline) break;
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+      if (!transformersMod?.pipeline) {
+        throw lastErr || new Error('Could not load Free AI Speech model from CDN.');
+      }
+
+      const { pipeline, env } = transformersMod;
+      env.allowLocalModels = false;
+      env.useBrowserCache = true;
+      if (env.backends?.onnx?.wasm) {
+        env.backends.onnx.wasm.numThreads = 1;
+      }
+
+      const inst = await pipeline('automatic-speech-recognition', this.modelId, {
+        quantized: true,
+        progress_callback: (info) => {
+          if (typeof onProgress === 'function' && info) {
+            onProgress(info);
+          }
+        },
+      });
+      this.pipelineInstance = inst;
+      return inst;
+    })();
+
+    try {
+      return await this.loadingPromise;
+    } catch (err) {
+      this.loadingPromise = null;
+      throw err;
+    }
+  },
+
+  async decodeVideoTo16kPcm(file, knownDuration = 0) {
+    const AudioCtxClass = window.AudioContext || window.webkitAudioContext;
+    const tempCtx = new AudioCtxClass();
+    try {
+      const arrayBuf = await file.arrayBuffer();
+      const decoded = await new Promise((resolve, reject) => {
+        try {
+          const p = tempCtx.decodeAudioData(arrayBuf.slice(0), resolve, reject);
+          if (p && typeof p.then === 'function') p.then(resolve, reject);
+        } catch (e) {
+          reject(e);
+        }
+      });
+      const duration = decoded.duration || knownDuration || 0;
+      const targetSr = 16000;
+      const targetLen = Math.max(1600, Math.ceil(duration * targetSr));
+      const offline = new OfflineAudioContext(1, targetLen, targetSr);
+      const src = offline.createBufferSource();
+      src.buffer = decoded;
+      src.connect(offline.destination);
+      src.start(0);
+      const rendered = await offline.startRendering();
+      const pcm = new Float32Array(rendered.getChannelData(0));
+      return { pcm, duration };
+    } finally {
+      try { await tempCtx.close(); } catch {}
+    }
+  },
+
+  async transcribeVideoFile(file, knownDuration = 0) {
+    AIVisualizer.start('transcribe');
+    setStepProgress(1, 'active', 4, 'Free AI');
+    AIVisualizer.setHeadline(
+      state.lang === 'km'
+        ? 'កំពុងត្រៀម AI ស្តាប់សំឡេងហ្វ្រី (មិនបាច់ដាក់ Gemini Key)...'
+        : 'Preparing Built-in Free Speech AI (No Gemini Key needed)...'
+    );
+
+    const { pcm, duration } = await this.decodeVideoTo16kPcm(file, knownDuration);
+    if (duration > 0) {
+      state.videoDuration = duration;
+      updateQualitySizeEstimates();
+    }
+
+    const transcriber = await this.loadModel((info) => {
+      if (info.status === 'progress' && Number.isFinite(info.progress)) {
+        const dlPct = Math.max(5, Math.min(35, Math.round(5 + info.progress * 0.3)));
+        setStepProgress(1, 'active', dlPct, `AI ${Math.round(info.progress)}%`);
+        AIVisualizer.setHeadline(
+          state.lang === 'km'
+            ? `កំពុងទាញយកម៉ូឌែល AI ហ្វ្រី (លើកដំបូងតែប៉ុណ្ណោះ)... ${Math.round(info.progress)}%`
+            : `Downloading Free Speech AI model (first time only)... ${Math.round(info.progress)}%`
+        );
+      }
+    });
+
+    const sr = 16000;
+    const windowSec = 28;
+    const totalWindows = Math.max(1, Math.ceil(duration / windowSec));
+    const allSegments = [];
+
+    for (let w = 0; w < totalWindows; w++) {
+      const winStart = w * windowSec;
+      const winEnd = Math.min(duration, winStart + windowSec);
+      const sIdx = Math.floor(winStart * sr);
+      const eIdx = Math.min(pcm.length, Math.floor(winEnd * sr));
+      if (eIdx - sIdx < 1600) continue;
+
+      const slice = pcm.subarray(sIdx, eIdx);
+      // Skip purely silent windows cleanly
+      let energy = 0;
+      for (let k = 0; k < slice.length; k += 8) energy += slice[k] * slice[k];
+      const rms = Math.sqrt(energy / Math.max(1, slice.length / 8));
+
+      const pct = Math.min(95, Math.round(35 + ((w + 0.5) / totalWindows) * 60));
+      setStepProgress(1, 'active', pct, `${formatMMSS(winStart)}–${formatMMSS(winEnd)}`);
+      AIVisualizer.setHeadline(
+        state.lang === 'km'
+          ? `កំពុងស្តាប់សំឡេងតួអង្គ (${formatMMSS(winStart)} → ${formatMMSS(winEnd)})...`
+          : `Listening to character speech (${formatMMSS(winStart)} → ${formatMMSS(winEnd)})...`
+      );
+
+      if (rms < 0.004) continue;
+
+      await sleep(15); // keep UI responsive on mobile Safari
+      const result = await transcriber(slice, {
+        return_timestamps: true,
+        chunk_length_s: 28,
+        stride_length_s: 4,
+        task: 'transcribe',
+      });
+
+      const chunks = Array.isArray(result?.chunks) && result.chunks.length > 0
+        ? result.chunks
+        : result?.text
+          ? [{ text: result.text, timestamp: [0, winEnd - winStart] }]
+          : [];
+
+      chunks.forEach((ch, idx) => {
+        const txt = String(ch.text || '').trim();
+        if (isWhisperHallucination(txt)) return;
+        const ts = Array.isArray(ch.timestamp) ? ch.timestamp : [0, 2.0];
+        const localStart = Math.max(0, Number(ts[0]) || 0);
+        const rawLocalEnd = Number(ts[1]);
+        const localEnd = Math.max(
+          localStart + 0.45,
+          Number.isFinite(rawLocalEnd) && rawLocalEnd > localStart
+            ? Math.min(winEnd - winStart, rawLocalEnd)
+            : Math.min(winEnd - winStart, localStart + Math.max(1.2, txt.length * 0.08))
+        );
+        const absStart = Number(Math.min(duration - 0.1, winStart + localStart).toFixed(2));
+        const absEnd = Number(Math.min(duration, winStart + localEnd).toFixed(2));
+        const speaker = classifySpeakerFromPcm(pcm, absStart, absEnd);
+
+        allSegments.push({
+          id: `free-${Date.now()}-${w}-${idx}`,
+          start: Math.max(0, absStart),
+          end: Math.max(absStart + 0.35, absEnd),
+          speaker,
+          original: txt,
+          khmer: txt,
+        });
+      });
+    }
+
+    allSegments.sort((a, b) => a.start - b.start);
+    if (allSegments.length === 0) {
+      throw new Error(
+        state.lang === 'km'
+          ? 'រកមិនឃើញសំឡេងនិយាយច្បាស់នៅក្នុងវីដេអូនេះទេ (អ្នកអាចបិទភ្ជាប់អក្សរ SRT ឬដាក់ Gemini Key បន្ថែម)។'
+          : 'No clear speech detected in this video (you can paste SRT or add an optional Gemini Key).'
+      );
+    }
+
+    const counts = countSpeakers(allSegments);
+    setStepProgress(1, 'done', 100, `${allSegments.length} lines`);
+    addLog(
+      'success',
+      'gemini',
+      `✓ Free Built-in AI Transcribe 100% (No Key): ${allSegments.length} lines · ♂ Piseth (${counts.piseth}), ♀ Sreymom (${counts.sreymom}).`
+    );
+    return allSegments;
+  },
+};
+
+async function callFreeTranslateApi(texts) {
+  let lastErr = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const resp = await fetch('/api/translate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          texts,
+          sourceLang: 'auto',
+          targetLang: 'km',
+        }),
+      });
+      if (!resp.ok) throw new Error(`Free Translate HTTP ${resp.status}`);
+      const data = await resp.json();
+      if (Array.isArray(data?.translations) && data.translations.length === texts.length) {
+        return data.translations;
+      }
+      throw new Error('Invalid translation payload');
+    } catch (err) {
+      lastErr = err;
+      await sleep(350 * (attempt + 1));
+    }
+  }
+  throw lastErr || new Error('Free translation endpoint failed');
+}
+
+async function runFreeTranslate(segments, opts = {}) {
+  AIVisualizer.start('translate');
+  setStepProgress(2, 'active', 2, `0/${segments.length}`);
+  AIVisualizer.setHeadline(
+    state.lang === 'km'
+      ? 'កំពុងបកប្រែជាភាសាខ្មែរហ្វ្រី (មិនបាច់ដាក់ API Key)...'
+      : 'Translating into Khmer (100% Free · No API Key)...'
+  );
+
+  const batchSize = 14;
+  let translatedCount = 0;
+
+  for (let startIdx = 0; startIdx < segments.length; startIdx += batchSize) {
+    const batch = segments.slice(startIdx, startIdx + batchSize);
+    const inputTexts = batch.map((s) => s.original);
+
+    let translatedBatch = inputTexts;
+    try {
+      translatedBatch = await callFreeTranslateApi(inputTexts);
+    } catch (err) {
+      addLog('warn', 'gemini', `Free translate batch retry warning: ${err.message}`);
+    }
+
+    for (let offset = 0; offset < batch.length; offset++) {
+      const seg = segments[startIdx + offset];
+      const kmText = String(translatedBatch[offset] || seg.original || '').trim();
+      seg.khmer = kmText || seg.original;
+      translatedCount++;
+      const pct = Math.round((translatedCount / segments.length) * 100);
+      setStepProgress(2, 'active', pct, `${translatedCount}/${segments.length}`);
+      const spkTag = seg.speaker === 'Sreymom' ? '♀ Sreymom (ស្រីមុំ)' : '♂ Piseth (ពិសិដ្ឋ)';
+      addLog('info', 'gemini', `[${formatMMSS(seg.start)}] ${spkTag}: ${seg.khmer}`);
+    }
+
+    if (!opts.silentRender) {
+      state.segments = segments;
+      renderScriptList();
+    }
+  }
+
+  const counts = countSpeakers(segments);
+  setStepProgress(2, 'done', 100, `${segments.length} lines`);
+  addLog(
+    'success',
+    'gemini',
+    `✓ Free Khmer Translate 100% (No Key): ${segments.length} lines ready (♂ Piseth: ${counts.piseth}, ♀ Sreymom: ${counts.sreymom}).`
+  );
+  return segments;
+}
+
 // ---------- STEP 2: Multi-Language → Natural Khmer Translation Per Character (0% → 100%) ----------
 async function runTranslate(segments, opts = {}) {
-  const keys = getActiveApiKeys();
+  const keys = state.settings.geminiEnabled ? getActiveApiKeys() : [];
+  if (keys.length === 0) {
+    return runFreeTranslate(segments, opts);
+  }
+
   addLog('warn', 'gemini', `Keys: ${keys.length} ready, 0 resting, 0 limited today, 0 invalid`);
 
   AIVisualizer.start('translate');
@@ -2610,18 +2978,19 @@ async function runTranslate(segments, opts = {}) {
   const batchSize = 12;
   let translatedCount = 0;
 
-  for (let startIdx = 0; startIdx < segments.length; startIdx += batchSize) {
-    const batch = segments.slice(startIdx, startIdx + batchSize);
-    const compactInput = batch.map((s, offset) => ({
-      i: startIdx + offset,
-      start: s.start,
-      end: s.end,
-      gender: s.speaker === 'Sreymom' ? 'female' : 'male',
-      characterVoice: s.speaker === 'Sreymom' ? 'Sreymom (ស្រីមុំ)' : 'Piseth (ពិសិដ្ឋ)',
-      text: s.original,
-    }));
+  try {
+    for (let startIdx = 0; startIdx < segments.length; startIdx += batchSize) {
+      const batch = segments.slice(startIdx, startIdx + batchSize);
+      const compactInput = batch.map((s, offset) => ({
+        i: startIdx + offset,
+        start: s.start,
+        end: s.end,
+        gender: s.speaker === 'Sreymom' ? 'female' : 'male',
+        characterVoice: s.speaker === 'Sreymom' ? 'Sreymom (ស្រីមុំ)' : 'Piseth (ពិសិដ្ឋ)',
+        text: s.original,
+      }));
 
-    const prompt = `Translate EVERY character dialogue line below from its original language (Chinese, English, Thai, Korean, Vietnamese, Japanese, etc.) into natural spoken Khmer (ភាសាខ្មែរ) for voice-over dubbing.
+      const prompt = `Translate EVERY character dialogue line below from its original language (Chinese, English, Thai, Korean, Vietnamese, Japanese, etc.) into natural spoken Khmer (ភាសាខ្មែរ) for voice-over dubbing.
 Style: ${toneGuide}
 Character Gender & Voice Verification:
 - "male" lines are spoken by ♂ Piseth (ពិសិដ្ឋ).
@@ -2637,49 +3006,62 @@ Return ONLY a valid JSON array matching the exact indices:
 Input dialogue:
 ${JSON.stringify(compactInput)}`;
 
-    const raw = await callGeminiWithRotation(() => ({
-      contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: {
-        temperature: 0.25,
-        responseMimeType: 'application/json',
-      },
-    }));
+      const raw = await callGeminiWithRotation(() => ({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: {
+          temperature: 0.25,
+          responseMimeType: 'application/json',
+        },
+      }));
 
-    const parsed = parseJsonFromGemini(raw);
-    const byIdx = new Map();
-    if (Array.isArray(parsed)) {
-      parsed.forEach((item) => {
-        if (item && typeof item.i === 'number' && item.khmer) {
-          byIdx.set(item.i, {
-            khmer: String(item.khmer).trim(),
-            gender: item.gender,
-          });
-        }
-      });
-    }
-
-    for (let offset = 0; offset < batch.length; offset++) {
-      const globalIdx = startIdx + offset;
-      const seg = segments[globalIdx];
-      if (byIdx.has(globalIdx)) {
-        const res = byIdx.get(globalIdx);
-        seg.khmer = res.khmer;
-        if (res.gender && state.settings.defaultSpeaker === 'auto') {
-          seg.speaker = normalizeSpeakerGender(res.gender);
-        }
+      const parsed = parseJsonFromGemini(raw);
+      const byIdx = new Map();
+      if (Array.isArray(parsed)) {
+        parsed.forEach((item) => {
+          if (item && typeof item.i === 'number' && item.khmer) {
+            byIdx.set(item.i, {
+              khmer: String(item.khmer).trim(),
+              gender: item.gender,
+            });
+          }
+        });
       }
-      translatedCount++;
-      const pct = Math.round((translatedCount / segments.length) * 100);
-      setStepProgress(2, 'active', pct, `${translatedCount}/${segments.length}`);
 
-      const spkTag = seg.speaker === 'Sreymom' ? '♀ Sreymom (ស្រីមុំ)' : '♂ Piseth (ពិសិដ្ឋ)';
-      addLog('info', 'gemini', `[${formatMMSS(seg.start)}] ${spkTag}: ${seg.khmer}`);
+      for (let offset = 0; offset < batch.length; offset++) {
+        const globalIdx = startIdx + offset;
+        const seg = segments[globalIdx];
+        if (byIdx.has(globalIdx)) {
+          const res = byIdx.get(globalIdx);
+          seg.khmer = res.khmer;
+          if (res.gender && state.settings.defaultSpeaker === 'auto') {
+            seg.speaker = normalizeSpeakerGender(res.gender);
+          }
+        }
+        translatedCount++;
+        const pct = Math.round((translatedCount / segments.length) * 100);
+        setStepProgress(2, 'active', pct, `${translatedCount}/${segments.length}`);
+
+        const spkTag = seg.speaker === 'Sreymom' ? '♀ Sreymom (ស្រីមុំ)' : '♂ Piseth (ពិសិដ្ឋ)';
+        addLog('info', 'gemini', `[${formatMMSS(seg.start)}] ${spkTag}: ${seg.khmer}`);
+      }
+
+      if (!opts.silentRender) {
+        state.segments = segments;
+        renderScriptList();
+      }
     }
-
+  } catch (geminiErr) {
+    // Seamless Zero-Hiccup Fallback: if Gemini hits quota/429/error, finish remaining lines via Free Khmer API!
+    addLog('warn', 'gemini', `Gemini paused (${geminiErr.message}) — switching smoothly to Free Khmer Translate (No Key).`);
+    const remaining = segments.slice(translatedCount);
+    if (remaining.length > 0) {
+      await runFreeTranslate(remaining, opts);
+    }
     if (!opts.silentRender) {
       state.segments = segments;
       renderScriptList();
     }
+    return segments;
   }
 
   const counts = countSpeakers(segments);
@@ -3249,24 +3631,40 @@ function parseCustomSrt(rawText) {
 
 // ---------- Main Dubbing Orchestrator (Single Video OR Folder Batch eps1 → epsN) ----------
 async function dubSingleVideoPipeline(file, knownDuration = 0, customSrtSegments = [], opts = {}) {
+  const hasGeminiKey = state.settings.geminiEnabled && getActiveApiKeys().length > 0;
   let transcribed;
+
   if (customSrtSegments.length > 0) {
     transcribed = customSrtSegments;
     setStepProgress(1, 'done', 100, `${transcribed.length} SRT lines`);
     addLog('success', 'gemini', `✓ Loaded ${transcribed.length} line(s) from Custom SRT subtitles — translating directly into Khmer.`);
-  } else {
-    addLog('audio', 'voice', `Analyzing video & character speech locally from "${file.name}"...`);
-    const { duration, chunks } = await extractVideoAudioChunks(file, knownDuration);
-    if (duration > 0) {
-      state.videoDuration = duration;
-      updateQualitySizeEstimates();
+  } else if (hasGeminiKey) {
+    try {
+      addLog('audio', 'voice', `Analyzing video & character speech locally from "${file.name}"...`);
+      const { duration, chunks } = await extractVideoAudioChunks(file, knownDuration);
+      if (duration > 0) {
+        state.videoDuration = duration;
+        updateQualitySizeEstimates();
+      }
+      addLog(
+        'success',
+        'voice',
+        `Media ready (00:00 → ${formatMMSS(duration)}, ${chunks.length} clip(s)). Video stayed 100% on your device.`
+      );
+      transcribed = await runTranscribe(chunks, duration);
+    } catch (geminiErr) {
+      // Seamless Zero-Hiccup Fallback: if Gemini quota runs out or fails, switch immediately to Built-in Free Whisper AI!
+      addLog(
+        'warn',
+        'gemini',
+        `Gemini transcribe paused (${geminiErr.message}) — switching seamlessly to Built-in Free Speech AI (No Key).`
+      );
+      transcribed = await FreeLocalWhisper.transcribeVideoFile(file, knownDuration);
     }
-    addLog(
-      'success',
-      'voice',
-      `Media ready (00:00 → ${formatMMSS(duration)}, ${chunks.length} clip(s)). Video stayed 100% on your device.`
-    );
-    transcribed = await runTranscribe(chunks, duration);
+  } else {
+    // 100% FREE ZERO-API-KEY MODE: Browser-local Whisper AI + Acoustic F0 Pitch Gender Detection
+    addLog('audio', 'voice', `Running 100% Free Built-in AI (No Gemini Key required) on "${file.name}"...`);
+    transcribed = await FreeLocalWhisper.transcribeVideoFile(file, knownDuration);
   }
 
   const translated = await runTranslate(transcribed, { silentRender: Boolean(opts.silentRender) });
@@ -3294,11 +3692,13 @@ async function handleDubAction() {
     return;
   }
 
-  if (getActiveApiKeys().length === 0) {
-    showToast(state.lang === 'km' ? 'សូមបញ្ចូល Google Gemini API Key នៅប្រអប់ខាងក្រោមជាមុនសិន!' : 'Add a free Google Gemini API key in the bottom panel first.');
-    if (els.apiConfigDetails) els.apiConfigDetails.open = true;
-    els.apiSettingsCard?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    return;
+  const usingFreeNoKey = !state.settings.geminiEnabled || getActiveApiKeys().length === 0;
+  if (usingFreeNoKey) {
+    showToast(
+      state.lang === 'km'
+        ? '✨ កំពុងប្រើមុខងារហ្វ្រី (មិនបាច់ដាក់ Gemini Key)...'
+        : '✨ Running Free No-Key Mode (Built-in AI + Free Khmer Translate)...'
+    );
   }
 
   state.isRunning = true;
