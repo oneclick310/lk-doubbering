@@ -69,7 +69,7 @@ function detectSourceLangHint(text) {
 }
 
 // Primary: Free Google Translate GTX via POST (no URL length limit on Chinese/UTF-8!)
-async function translateGoogleGtx(text, sourceLang = 'auto', targetLang = 'km') {
+async function translateGoogleGtx(text, sourceLang = 'auto', targetLang = 'km', opts = {}) {
   const query = new URLSearchParams({
     client: 'gtx',
     sl: sourceLang || 'auto',
@@ -94,9 +94,9 @@ async function translateGoogleGtx(text, sourceLang = 'auto', targetLang = 'km') 
   }
   const joined = data[0]
     .map((part) => (Array.isArray(part) && typeof part[0] === 'string' ? part[0] : ''))
-    .join('')
-    .trim();
-  if (!joined) throw new Error('Empty GTX translation');
+    .join('');
+  if (!joined.trim()) throw new Error('Empty GTX translation');
+  if (opts.preserveNewlines) return joined;
   return cleanRepeatedText(joined);
 }
 
@@ -157,8 +157,8 @@ async function translateSingleWithFallback(text, sourceLang = 'auto', targetLang
 
   const hintedSl = sourceLang && sourceLang !== 'auto' ? sourceLang : detectSourceLangHint(clean);
   const attempts = [
-    { name: 'google-gtx-post', fn: () => translateGoogleGtx(clean, 'auto', targetLang) },
     { name: 'google-gtx-hint', fn: () => translateGoogleGtx(clean, hintedSl, targetLang) },
+    { name: 'google-gtx-post', fn: () => translateGoogleGtx(clean, 'auto', targetLang) },
     { name: 'google-clients5', fn: () => translateGoogleClients5(clean, hintedSl, targetLang) },
     { name: 'mymemory', fn: () => translateMyMemory(clean, hintedSl, targetLang) },
   ];
@@ -182,13 +182,19 @@ async function translateSingleWithFallback(text, sourceLang = 'auto', targetLang
   throw lastErr || new Error('All free translation providers failed');
 }
 
-// Fast & 100%-Khmer-guaranteed batch translator (small safe POST batches + automatic per-line Khmer verification)
+// Fast & context-aware 100%-Khmer-guaranteed batch translator (preserves newlines for 1-to-1 drama context!)
 async function translateBatch(lines, sourceLang = 'auto', targetLang = 'km') {
   const cleaned = lines.map(cleanRepeatedText);
   const results = new Array(cleaned.length).fill('');
   let providerUsed = 'google-gtx-post';
 
-  const CHUNK_SIZE = 6;
+  // Use consistent batch-wide source language hint when caller passed 'auto'
+  const effectiveBatchSl =
+    sourceLang && sourceLang !== 'auto'
+      ? sourceLang
+      : detectSourceLangHint(cleaned.filter(Boolean).join(' '));
+
+  const CHUNK_SIZE = 10;
   for (let start = 0; start < cleaned.length; start += CHUNK_SIZE) {
     const slice = cleaned.slice(start, start + CHUNK_SIZE);
     const nonEmptyIndices = [];
@@ -206,12 +212,14 @@ async function translateBatch(lines, sourceLang = 'auto', targetLang = 'km') {
 
     if (nonEmptyTexts.length === 0) continue;
 
-    // Fast POST batch path (max 450 raw chars to keep Google GTX output 1-to-1 accurate)
+    // Context-preserving POST batch path (newlines preserved so 10 adjacent drama lines translate with context!)
     const joinedQuery = nonEmptyTexts.join('\n');
     let batchMatched = false;
-    if (nonEmptyTexts.length > 1 && joinedQuery.length <= 450) {
+    if (nonEmptyTexts.length > 1 && joinedQuery.length <= 950) {
       try {
-        const joinedOut = await translateGoogleGtx(joinedQuery, sourceLang, targetLang);
+        const joinedOut = await translateGoogleGtx(joinedQuery, effectiveBatchSl, targetLang, {
+          preserveNewlines: true,
+        });
         const splitOut = joinedOut
           .split(/\r?\n/)
           .map((s) => cleanRepeatedText(s))
@@ -220,7 +228,7 @@ async function translateBatch(lines, sourceLang = 'auto', targetLang = 'km') {
           splitOut.forEach((tr, k) => {
             results[nonEmptyIndices[k]] = tr;
           });
-          providerUsed = 'google-gtx-post-batch';
+          providerUsed = 'google-gtx-context-batch';
           batchMatched = true;
         }
       } catch {
@@ -235,7 +243,7 @@ async function translateBatch(lines, sourceLang = 'auto', targetLang = 'km') {
         const settled = await Promise.all(
           group.map(async (txt) => {
             try {
-              const r = await translateSingleWithFallback(txt, sourceLang, targetLang);
+              const r = await translateSingleWithFallback(txt, effectiveBatchSl, targetLang);
               providerUsed = r.provider;
               return r.text;
             } catch {
@@ -258,7 +266,7 @@ async function translateBatch(lines, sourceLang = 'auto', targetLang = 'km') {
         await Promise.all(
           missed.map(async (idx) => {
             try {
-              const r = await translateSingleWithFallback(cleaned[idx], sourceLang, targetLang);
+              const r = await translateSingleWithFallback(cleaned[idx], effectiveBatchSl, targetLang);
               if (r.text) results[idx] = r.text;
             } catch {}
           })

@@ -151,6 +151,21 @@
         </svg>
         <span id="dubMainBtnText" data-i18n="dubToKhmer">បកប្រែជាខ្មែរ</span>
       </button>
+
+      <!-- In-Place Live AI Stage Progress (Replaces Dub Button during Stages 1 → 2 → 3) -->
+      <div class="dub-inline-progress hidden" id="inlineAiStrip" role="status" aria-live="polite">
+        <div class="inline-ai-top">
+          <span class="inline-ai-badge">
+            <span class="dot-live"></span>
+            <span id="inlineAiStage">AI SPEECH RECOGNITION 🎧</span>
+          </span>
+          <span class="inline-ai-pct" id="inlineAiPct">0%</span>
+        </div>
+        <div class="inline-ai-headline" id="inlineAiHeadline">កំពុងដំណើរការ...</div>
+        <div class="inline-ai-bar ai-progress-bar-lg">
+          <div class="inline-ai-fill" id="pipelineProgress" style="width: 0%"></div>
+        </div>
+      </div>
     </div>
 
     <!-- ================================================================ -->
@@ -593,26 +608,7 @@
   </main>
 
   <!-- ====================================================================== -->
-  <!-- CENTERED LIVE AI STAGE PROGRESS POPUP (0% → 100% for Stages 1, 2 & 3)  -->
-  <!-- ====================================================================== -->
-  <div class="studio-modal-backdrop ai-progress-backdrop hidden" id="inlineAiStrip" role="status" aria-live="polite">
-    <div class="studio-modal ai-progress-modal">
-      <div class="inline-ai-top">
-        <span class="inline-ai-badge">
-          <span class="dot-live"></span>
-          <span id="inlineAiStage">AI SPEECH RECOGNITION</span>
-        </span>
-        <span class="inline-ai-pct" id="inlineAiPct">0%</span>
-      </div>
-      <div class="inline-ai-headline" id="inlineAiHeadline">កំពុងដំណើរការ...</div>
-      <div class="inline-ai-bar ai-progress-bar-lg">
-        <div class="inline-ai-fill" id="pipelineProgress" style="width: 0%"></div>
-      </div>
-    </div>
-  </div>
-
-  <!-- ====================================================================== -->
-  <!-- MODAL FOLDER (Photo 6 / photo-7.jpg): វីដេអូច្រើន — ជ្រើសរើសវិធីដំណើរការ -->
+  <!-- MODAL FOLDER: វីដេអូច្រើន — ជ្រើសរើសវិធីដំណើរការ                        -->
   <!-- Pops up immediately after selecting 2+ videos via Upload Folder!        -->
   <!-- ====================================================================== -->
   <div class="studio-modal-backdrop hidden" id="folderMergeModal" role="dialog" aria-modal="true" aria-labelledby="folderModalHeading">

@@ -1556,8 +1556,11 @@ const AIVisualizer = {
     this.phraseIdx = 0;
     this.customHeadline = null;
 
+    els.dubMainBtn?.classList.add('hidden');
     els.inlineAiStrip?.classList.remove('hidden');
-    if (els.inlineAiStage) els.inlineAiStage.textContent = cfg.title;
+    if (els.pipelineProgress) els.pipelineProgress.style.width = '0%';
+    if (els.inlineAiPct) els.inlineAiPct.textContent = '0%';
+    if (els.inlineAiStage) els.inlineAiStage.textContent = `${cfg.title} · 0:00`;
     this.renderPhrase();
 
     this.timerInterval = setInterval(() => this.renderTimer(), 1000);
@@ -1597,6 +1600,7 @@ const AIVisualizer = {
     this.customHeadline = null;
     if (hide) {
       els.inlineAiStrip?.classList.add('hidden');
+      els.dubMainBtn?.classList.remove('hidden');
       this.activeStage = null;
     }
   },
@@ -1823,13 +1827,12 @@ function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
 }
 
-// ---------- Compact Inline AI Progress Controller ----------
+// ---------- Compact Inline AI Progress Controller (0% → 100% per stage) ----------
 function setStepProgress(stepNum, status, pct, detail = '') {
   const clamped = Math.max(0, Math.min(100, Math.round(pct)));
-  const overall = Math.min(100, Math.round(((stepNum - 1) * 100 + clamped) / 3));
-  if (els.pipelineProgress) els.pipelineProgress.style.width = `${overall}%`;
+  if (els.pipelineProgress) els.pipelineProgress.style.width = `${clamped}%`;
   if (els.inlineAiPct) {
-    els.inlineAiPct.textContent = detail ? `${overall}% · ${detail}` : `${overall}%`;
+    els.inlineAiPct.textContent = detail ? `${clamped}% · ${detail}` : `${clamped}%`;
   }
 }
 
@@ -2619,20 +2622,18 @@ If there is NO spoken character dialogue or dialogue subtitle in this clip, retu
 // 2) Acoustic Pitch (F0) Gender Classifier: Male (Piseth) vs Female (Sreymom) from 16kHz PCM
 // 3) Free Khmer Translation API (/api/translate): Unlimited zero-key Khmer translation
 // =========================================================================
-function classifySpeakerFromPcm(pcm16k, startSec, endSec) {
-  if (state.settings.defaultSpeaker === 'Piseth') return 'Piseth';
-  if (state.settings.defaultSpeaker === 'Sreymom') return 'Sreymom';
-  if (!pcm16k || !pcm16k.length) return 'Piseth';
+function measureMedianF0FromPcm(pcm16k, startSec, endSec) {
+  if (!pcm16k || !pcm16k.length) return 0;
 
   const sr = 16000;
   const iStart = Math.max(0, Math.floor(startSec * sr));
   const iEnd = Math.min(pcm16k.length, Math.floor(Math.max(endSec, startSec + 0.4) * sr));
-  if (iEnd - iStart < 800) return 'Piseth';
+  if (iEnd - iStart < 800) return 0;
 
   const frameSize = 512; // ~32ms window
   const hopSize = 256;
   const minLag = Math.floor(sr / 340); // ~340 Hz max female pitch
-  const maxLag = Math.floor(sr / 80);  // ~80 Hz min male pitch
+  const maxLag = Math.floor(sr / 75);  // ~75 Hz min deep male pitch
   const f0Values = [];
 
   for (let pos = iStart; pos + frameSize <= iEnd; pos += hopSize) {
@@ -2642,7 +2643,7 @@ function classifySpeakerFromPcm(pcm16k, startSec, endSec) {
       rmsSq += v * v;
     }
     const rms = Math.sqrt(rmsSq / frameSize);
-    if (rms < 0.015) continue; // skip unvoiced/silent frames
+    if (rms < 0.015) continue;
 
     let bestLag = -1;
     let bestCorr = 0;
@@ -2671,10 +2672,46 @@ function classifySpeakerFromPcm(pcm16k, startSec, endSec) {
     }
   }
 
-  if (f0Values.length < 3) return 'Piseth';
+  if (f0Values.length < 3) return 0;
   f0Values.sort((a, b) => a - b);
-  const medianF0 = f0Values[Math.floor(f0Values.length / 2)];
-  return medianF0 >= 172 ? 'Sreymom' : 'Piseth';
+  return f0Values[Math.floor(f0Values.length / 2)];
+}
+
+function classifySpeakerFromPcm(pcm16k, startSec, endSec, thresholdHz = 172) {
+  if (state.settings.defaultSpeaker === 'Piseth') return 'Piseth';
+  if (state.settings.defaultSpeaker === 'Sreymom') return 'Sreymom';
+  const f0 = measureMedianF0FromPcm(pcm16k, startSec, endSec);
+  if (f0 <= 0) return 'Piseth';
+  return f0 >= thresholdHz ? 'Sreymom' : 'Piseth';
+}
+
+// Calibrate Male (Piseth) vs Female (Sreymom) split threshold across the whole video using full-band 75Hz+ F0 pitches
+function calibrateVideoSpeakers(segments, fullPcm) {
+  if (!segments.length || !fullPcm?.length) return;
+  if (state.settings.defaultSpeaker === 'Piseth' || state.settings.defaultSpeaker === 'Sreymom') {
+    segments.forEach((s) => { s.speaker = state.settings.defaultSpeaker; });
+    return;
+  }
+
+  const f0List = segments.map((s) => measureMedianF0FromPcm(fullPcm, s.start, s.end));
+  const valid = f0List.filter((v) => v >= 75 && v <= 340).sort((a, b) => a - b);
+
+  let splitHz = 174;
+  if (valid.length >= 4) {
+    const lowP25 = valid[Math.floor(valid.length * 0.25)];
+    const highP75 = valid[Math.floor(valid.length * 0.75)];
+    // If the video clearly has both lower-pitched male & higher-pitched female voices, split right between clusters
+    if (highP75 - lowP25 >= 42 && lowP25 < 168 && highP75 > 185) {
+      splitHz = Math.max(162, Math.min(190, (lowP25 + highP75) / 2));
+    }
+  }
+
+  segments.forEach((s, i) => {
+    const f0 = f0List[i];
+    if (f0 > 0) {
+      s.speaker = f0 >= splitHz ? 'Sreymom' : 'Piseth';
+    }
+  });
 }
 
 function isWhisperHallucination(text) {
@@ -2695,6 +2732,10 @@ function isWhisperHallucination(text) {
     /^谢谢观看/,
     /^请订阅/,
     /^感谢收看/,
+    /^请不吝点赞/,
+    /^欢迎订阅/,
+    /^优优独播剧场/,
+    /^中文字幕/,
   ];
   return junkPatterns.some((re) => re.test(lower) || re.test(clean));
 }
@@ -2723,13 +2764,42 @@ function cleanRepeatedSpeech(raw) {
   return s.trim();
 }
 
-// Adaptive Voice Activity Detection (VAD) on vocal-bandpass 16kHz PCM:
-// Isolates real spoken character utterances (1.0s–8.5s) with accurate timestamps instead of giant 28s music blobs.
-function detectSpeechRegions(pcm16k, duration) {
+// Detect dominant script/language from sample transcription text so Whisper NEVER randomly flips Chinese → Japanese
+function inferLanguageFromSampleText(sampleText) {
+  const s = String(sampleText || '');
+  const hanzi = (s.match(/[\u4e00-\u9fff]/g) || []).length;
+  const kana = (s.match(/[\u3040-\u30ff]/g) || []).length;
+  const hangul = (s.match(/[\uac00-\ud7af]/g) || []).length;
+  const thai = (s.match(/[\u0e00-\u0e7f]/g) || []).length;
+  const khmer = (s.match(/[\u1780-\u17FF]/g) || []).length;
+  const viet = (s.match(/[àáảãạăắằẳẵặâấầẩẫậđèéẻẽẹêếềểễệìíỉĩịòóỏõọôốồổỗộơớờởỡợùúủũụưứừửữựỳýỷỹỵ]/gi) || []).length;
+  const latin = (s.match(/[a-zA-Z]/g) || []).length;
+
+  if (khmer >= 4) return { whisperLang: 'khmer', translateSl: 'km', label: 'Khmer' };
+  if (thai >= 4) return { whisperLang: 'thai', translateSl: 'th', label: 'Thai' };
+  if (hangul >= 4) return { whisperLang: 'korean', translateSl: 'ko', label: 'Korean' };
+  // CRITICAL: Chinese dramas often produce 1-2 stray Whisper hiragana tokens; if Hanzi dominates, strictly lock Chinese!
+  if (hanzi >= 3 && hanzi >= kana * 1.4) {
+    return { whisperLang: 'chinese', translateSl: 'zh-CN', label: 'Chinese' };
+  }
+  if (kana >= 4 && kana > hanzi) {
+    return { whisperLang: 'japanese', translateSl: 'ja', label: 'Japanese' };
+  }
+  if (viet >= 4 && latin >= 8) {
+    return { whisperLang: 'vietnamese', translateSl: 'vi', label: 'Vietnamese' };
+  }
+  if (latin >= 10) {
+    return { whisperLang: 'english', translateSl: 'en', label: 'English' };
+  }
+  return { whisperLang: null, translateSl: 'auto', label: 'Auto' };
+}
+
+// Adaptive Voice Activity Detection (VAD) on vocal-bandpass 16kHz PCM
+function detectSpeechRegions(vadPcm16k, duration) {
   const sr = 16000;
   const frameSec = 0.04; // 40ms frames
   const frameSize = Math.floor(sr * frameSec);
-  const numFrames = Math.floor(pcm16k.length / frameSize);
+  const numFrames = Math.floor(vadPcm16k.length / frameSize);
   if (numFrames < 5) {
     return duration > 0 ? [{ start: 0, end: duration }] : [];
   }
@@ -2739,25 +2809,23 @@ function detectSpeechRegions(pcm16k, duration) {
     let sumSq = 0;
     const base = f * frameSize;
     for (let j = 0; j < frameSize; j += 2) {
-      const v = pcm16k[base + j];
+      const v = vadPcm16k[base + j];
       sumSq += v * v;
     }
     energies[f] = Math.sqrt(sumSq / (frameSize / 2));
   }
 
-  // Estimate adaptive noise/music floor from 25th percentile energy
   const sortedE = Array.from(energies).sort((a, b) => a - b);
-  const p25 = sortedE[Math.floor(sortedE.length * 0.25)] || 0.004;
+  const p20 = sortedE[Math.floor(sortedE.length * 0.2)] || 0.004;
   const p85 = sortedE[Math.floor(sortedE.length * 0.85)] || 0.04;
-  const thresh = Math.max(0.011, Math.min(p85 * 0.55, p25 * 2.1 + 0.006));
+  const thresh = Math.max(0.009, Math.min(p85 * 0.48, p20 * 1.9 + 0.005));
 
-  // Smooth frame activity (3-frame moving average)
   const rawRegions = [];
   let inSpeech = false;
   let startF = 0;
   let silentCount = 0;
-  const maxBridgeFrames = Math.round(0.45 / frameSec); // bridge pauses <= 0.45s inside one sentence
-  const minSpeechFrames = Math.round(0.32 / frameSec);
+  const maxBridgeFrames = Math.round(0.45 / frameSec);
+  const minSpeechFrames = Math.round(0.24 / frameSec);
 
   for (let f = 0; f < numFrames; f++) {
     const eAvg =
@@ -2774,8 +2842,8 @@ function detectSpeechRegions(pcm16k, duration) {
         const endF = f - silentCount + 1;
         if (endF - startF >= minSpeechFrames) {
           rawRegions.push({
-            start: Math.max(0, startF * frameSec - 0.14),
-            end: Math.min(duration, endF * frameSec + 0.16),
+            start: Math.max(0, startF * frameSec - 0.12),
+            end: Math.min(duration, endF * frameSec + 0.14),
           });
         }
         inSpeech = false;
@@ -2787,54 +2855,116 @@ function detectSpeechRegions(pcm16k, duration) {
     const endF = numFrames - silentCount;
     if (endF - startF >= minSpeechFrames) {
       rawRegions.push({
-        start: Math.max(0, startF * frameSec - 0.14),
-        end: Math.min(duration, endF * frameSec + 0.16),
+        start: Math.max(0, startF * frameSec - 0.12),
+        end: Math.min(duration, endF * frameSec + 0.14),
       });
     }
   }
 
-  // Merge overlapping padded regions, then split any overly long continuous monologue (> 8.5s) at lowest-energy dip
-  const merged = [];
-  for (const r of rawRegions) {
-    const prev = merged[merged.length - 1];
-    if (prev && r.start <= prev.end + 0.12 && r.end - prev.start <= 7.5) {
-      prev.end = Math.max(prev.end, r.end);
+  if (rawRegions.length === 0 && duration > 0) {
+    for (let t = 0; t < duration; t += 18) {
+      rawRegions.push({ start: t, end: Math.min(duration, t + 18) });
+    }
+  }
+  return rawRegions;
+}
+
+// Group consecutive speech regions into natural 16s-24s pause-aligned context windows so Whisper hears full sentences!
+function buildWhisperContextWindows(regions, duration) {
+  if (!regions.length) {
+    const fallback = [];
+    for (let t = 0; t < duration; t += 22) {
+      fallback.push({ start: t, end: Math.min(duration, t + 22) });
+    }
+    return fallback;
+  }
+
+  const windows = [];
+  let curStart = regions[0].start;
+  let curEnd = regions[0].end;
+
+  for (let i = 1; i < regions.length; i++) {
+    const r = regions[i];
+    const gap = r.start - curEnd;
+    const spanIfMerged = r.end - curStart;
+    if (spanIfMerged <= 23.5 && gap <= 3.2) {
+      curEnd = Math.max(curEnd, r.end);
     } else {
-      merged.push({ start: r.start, end: r.end });
+      windows.push({ start: Math.max(0, curStart - 0.15), end: Math.min(duration, curEnd + 0.18) });
+      curStart = r.start;
+      curEnd = r.end;
     }
   }
+  windows.push({ start: Math.max(0, curStart - 0.15), end: Math.min(duration, curEnd + 0.18) });
 
-  const finalRegions = [];
-  for (const r of merged) {
-    let curStart = r.start;
-    while (r.end - curStart > 8.5) {
-      // Find quietest dip between curStart + 3.5s and curStart + 8.0s
-      const searchStartF = Math.floor((curStart + 3.5) / frameSec);
-      const searchEndF = Math.min(numFrames - 1, Math.floor((curStart + 8.0) / frameSec));
-      let minE = Infinity;
-      let splitF = Math.floor((curStart + 6.5) / frameSec);
-      for (let f = searchStartF; f <= searchEndF; f++) {
-        if (energies[f] < minE) {
-          minE = energies[f];
-          splitF = f;
-        }
+  // Sub-split any continuous monologue > 26s into clean 22s overlapping windows
+  const finalWins = [];
+  for (const w of windows) {
+    if (w.end - w.start <= 26) {
+      finalWins.push(w);
+    } else {
+      let t = w.start;
+      while (t < w.end) {
+        const segEnd = Math.min(w.end, t + 22);
+        finalWins.push({ start: t, end: segEnd });
+        if (segEnd >= w.end) break;
+        t = segEnd - 0.5;
       }
-      const splitSec = Math.min(r.end - 0.8, Math.max(curStart + 2.5, splitF * frameSec));
-      finalRegions.push({ start: curStart, end: splitSec });
-      curStart = splitSec;
     }
-    if (r.end - curStart >= 0.35) {
-      finalRegions.push({ start: curStart, end: r.end });
+  }
+  return finalWins;
+}
+
+// Trim leading/trailing silence inside a Whisper timestamp cue using vocal-band energy so voice starts right on the character's lips
+function snapCueToSpeechOnset(vadPcm16k, startSec, endSec, duration) {
+  if (!vadPcm16k?.length || endSec - startSec < 0.45) {
+    return { start: startSec, end: endSec };
+  }
+  const sr = 16000;
+  const stepSec = 0.03; // 30ms precision
+  const stepSamples = Math.floor(sr * stepSec);
+  const sIdx = Math.max(0, Math.floor(startSec * sr));
+  const eIdx = Math.min(vadPcm16k.length, Math.floor(endSec * sr));
+  const nSteps = Math.floor((eIdx - sIdx) / stepSamples);
+  if (nSteps < 4) return { start: startSec, end: endSec };
+
+  const rmsArr = new Float32Array(nSteps);
+  let maxRms = 0;
+  for (let k = 0; k < nSteps; k++) {
+    let sumSq = 0;
+    const base = sIdx + k * stepSamples;
+    for (let j = 0; j < stepSamples; j += 2) {
+      const v = vadPcm16k[base + j];
+      sumSq += v * v;
+    }
+    const r = Math.sqrt(sumSq / (stepSamples / 2));
+    rmsArr[k] = r;
+    if (r > maxRms) maxRms = r;
+  }
+
+  if (maxRms < 0.01) return { start: startSec, end: endSec };
+  const onsetThresh = Math.max(0.01, maxRms * 0.16);
+
+  let firstK = 0;
+  for (let k = 0; k < nSteps; k++) {
+    if (rmsArr[k] >= onsetThresh) {
+      firstK = k;
+      break;
+    }
+  }
+  let lastK = nSteps - 1;
+  for (let k = nSteps - 1; k > firstK; k--) {
+    if (rmsArr[k] >= onsetThresh) {
+      lastK = k;
+      break;
     }
   }
 
-  // Fallback if audio is unusually quiet/constant: clean 8-second slices
-  if (finalRegions.length === 0 && duration > 0) {
-    for (let t = 0; t < duration; t += 8) {
-      finalRegions.push({ start: t, end: Math.min(duration, t + 8) });
-    }
-  }
-  return finalRegions;
+  // Only adjust start up to +0.85s forward to avoid clipping quiet consonant starts
+  const trimHeadSec = Math.min(0.85, Math.max(0, firstK * stepSec - 0.05));
+  const newStart = Math.max(0, startSec + trimHeadSec);
+  const newEnd = Math.min(duration, Math.max(newStart + 0.35, startSec + (lastK + 2) * stepSec));
+  return { start: newStart, end: newEnd };
 }
 
 // Split a multi-sentence chunk proportionally by character length so every subtitle cue is tight & synced
@@ -2862,6 +2992,160 @@ function splitSentenceCues(text, startSec, endSec) {
   });
   return cues;
 }
+
+// =========================================================================
+// ON-SCREEN SUBTITLE VISUAL OCR ASSIST (Reads burned-in video subtitles!)
+// Automatically runs when a video has silent/music gaps with burned-in text.
+// =========================================================================
+const OnScreenSubtitleOCR = {
+  tesseractMod: null,
+
+  async loadTesseract() {
+    if (this.tesseractMod) return this.tesseractMod;
+    const cdns = [
+      'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.esm.min.js',
+      'https://unpkg.com/tesseract.js@5.1.1/dist/tesseract.esm.min.js',
+    ];
+    for (const url of cdns) {
+      try {
+        const mod = await import(/* @vite-ignore */ url);
+        if (mod?.createWorker || mod?.default?.createWorker) {
+          this.tesseractMod = mod.createWorker ? mod : mod.default;
+          return this.tesseractMod;
+        }
+      } catch {}
+    }
+    return null;
+  },
+
+  async scanEmptyGaps(file, duration, existingSegments, langHint = 'zh-CN') {
+    if (!file || duration < 1.5 || duration > 360) return [];
+
+    // Find uncovered gaps >= 5.0s where on-screen subtitles may exist without audio speech
+    const sorted = [...existingSegments].sort((a, b) => a.start - b.start);
+    const gaps = [];
+    let cursor = 0;
+    for (const s of sorted) {
+      if (s.start - cursor >= 5.0) {
+        gaps.push({ start: cursor, end: s.start });
+      }
+      cursor = Math.max(cursor, s.end);
+    }
+    if (duration - cursor >= 5.0) {
+      gaps.push({ start: cursor, end: duration });
+    }
+    if (!gaps.length) return [];
+
+    const tesseract = await this.loadTesseract();
+    if (!tesseract?.createWorker) return [];
+
+    const tmpUrl = URL.createObjectURL(file);
+    const v = document.createElement('video');
+    v.muted = true;
+    v.defaultMuted = true;
+    v.playsInline = true;
+    v.preload = 'auto';
+    v.src = tmpUrl;
+
+    let worker = null;
+    const foundCues = [];
+
+    try {
+      await new Promise((res, rej) => {
+        const to = setTimeout(() => rej(new Error('ocr video timeout')), 6000);
+        v.onloadeddata = () => { clearTimeout(to); res(); };
+        v.onerror = () => { clearTimeout(to); rej(new Error('ocr video error')); };
+        v.load();
+      });
+
+      const vw = v.videoWidth || 360;
+      const vh = v.videoHeight || 640;
+      // Crop the subtitle band (bottom 34% of frame, excluding extreme 5% edge watermark)
+      const cropY = Math.floor(vh * 0.62);
+      const cropH = Math.max(40, Math.floor(vh * 0.33));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.min(540, vw);
+      canvas.height = Math.round((cropH / vw) * canvas.width);
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+      const ocrLang = langHint === 'zh-CN' ? 'chi_sim+eng' : 'eng';
+      worker = await tesseract.createWorker(ocrLang);
+
+      // Sample timestamps every 2.0s inside uncovered gaps (capped at 20 samples so it stays super fast!)
+      const sampleTimes = [];
+      for (const g of gaps) {
+        for (let t = g.start + 0.8; t < g.end - 0.5 && sampleTimes.length < 20; t += 2.0) {
+          sampleTimes.push({ t, gapEnd: g.end });
+        }
+      }
+
+      let prevSig = null;
+      for (const { t, gapEnd } of sampleTimes) {
+        await new Promise((res) => {
+          const to = setTimeout(res, 900);
+          v.onseeked = () => { clearTimeout(to); res(); };
+          try { v.currentTime = t; } catch { clearTimeout(to); res(); }
+        });
+
+        ctx.drawImage(v, 0, cropY, vw, cropH, 0, 0, canvas.width, canvas.height);
+        const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const d = img.data;
+
+        // Extract crisp high-contrast bright subtitle text (white/yellow on dark outline)
+        let brightPixels = 0;
+        let sig = 0;
+        for (let i = 0; i < d.length; i += 4) {
+          const lum = d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114;
+          const isText = lum > 195;
+          const vBin = isText ? 0 : 255; // black text on white background for optimal OCR
+          d[i] = d[i + 1] = d[i + 2] = vBin;
+          if (isText) {
+            brightPixels++;
+            sig = (sig + (i % 997)) % 100000;
+          }
+        }
+        const brightRatio = brightPixels / (canvas.width * canvas.height);
+        // Skip empty frames or full-white scene flashes
+        if (brightRatio < 0.008 || brightRatio > 0.42) continue;
+        if (prevSig !== null && Math.abs(sig - prevSig) < 120) continue;
+        prevSig = sig;
+
+        ctx.putImageData(img, 0, 0);
+        const { data: ocrRes } = await worker.recognize(canvas);
+        const rawText = cleanRepeatedSpeech(
+          String(ocrRes?.text || '')
+            .replace(/[|_~`^*<>\\[\]{}]/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim()
+        );
+        if (!rawText || rawText.length < 2 || isWhisperHallucination(rawText)) continue;
+        if ((ocrRes?.confidence || 0) < 42) continue;
+
+        const prevCue = foundCues[foundCues.length - 1];
+        if (prevCue && prevCue.original === rawText && t - prevCue.end <= 2.4) {
+          prevCue.end = Number(Math.min(gapEnd, t + 1.8).toFixed(2));
+        } else {
+          foundCues.push({
+            id: `ocr-${Date.now()}-${foundCues.length}`,
+            start: Number(Math.max(0, t - 0.3).toFixed(2)),
+            end: Number(Math.min(gapEnd, t + 1.8).toFixed(2)),
+            speaker: state.settings.defaultSpeaker === 'Sreymom' ? 'Sreymom' : 'Piseth',
+            original: rawText,
+            khmer: rawText,
+          });
+        }
+      }
+    } catch {
+      // Visual OCR is a zero-risk enhancer; audio transcription remains primary
+    } finally {
+      if (worker) { try { await worker.terminate(); } catch {} }
+      try { v.removeAttribute('src'); v.load(); } catch {}
+      try { URL.revokeObjectURL(tmpUrl); } catch {}
+    }
+
+    return foundCues;
+  },
+};
 
 const FreeLocalWhisper = {
   pipelineInstance: null,
@@ -2898,8 +3182,15 @@ const FreeLocalWhisper = {
         env.backends.onnx.wasm.numThreads = 1;
       }
 
-      // Prefer Xenova/whisper-base (much cleaner Chinese/English drama accuracy), fallback to whisper-tiny if low RAM
-      const modelCandidates = ['Xenova/whisper-base', 'Xenova/whisper-tiny'];
+      // Use Xenova/whisper-small on capable desktop browsers for highest Chinese/English accuracy,
+      // and Xenova/whisper-base on mobile/iPhone so it loads fast without memory pressure.
+      const isMobile = /iP(hone|ad|od)|Android/i.test(navigator.userAgent);
+      const memGb = Number(navigator.deviceMemory) || 4;
+      const modelCandidates =
+        !isMobile && memGb >= 6
+          ? ['Xenova/whisper-small', 'Xenova/whisper-base', 'Xenova/whisper-tiny']
+          : ['Xenova/whisper-base', 'Xenova/whisper-tiny'];
+
       let modelErr = null;
       for (const modelId of modelCandidates) {
         try {
@@ -2929,7 +3220,9 @@ const FreeLocalWhisper = {
     }
   },
 
-  // Decode video audio to vocal-focused 16kHz mono PCM (center-channel vocal bandpass strips bass/cymbal music!)
+  // Decode video into BOTH:
+  // 1) fullPcm: Clean full-band 16kHz (75Hz–8000Hz) for crisp Whisper consonants & accurate Male/Female F0 pitch!
+  // 2) vadPcm:  Vocal-bandpass 16kHz (180Hz–3800Hz) used strictly for VAD & speech-onset timestamp snapping!
   async decodeVideoTo16kPcm(file, knownDuration = 0) {
     const AudioCtxClass = window.AudioContext || window.webkitAudioContext;
     const tempCtx = new AudioCtxClass();
@@ -2946,39 +3239,75 @@ const FreeLocalWhisper = {
       const duration = decoded.duration || knownDuration || 0;
       const targetSr = 16000;
       const targetLen = Math.max(1600, Math.ceil(duration * targetSr));
-      const offline = new OfflineAudioContext(1, targetLen, targetSr);
-      const src = offline.createBufferSource();
-      src.buffer = decoded;
 
-      // Focus strictly on human speech frequencies (160Hz – 4200Hz) so background music does not trigger Whisper loops
-      const hp = offline.createBiquadFilter();
-      hp.type = 'highpass';
-      hp.frequency.value = 160;
-      const lp = offline.createBiquadFilter();
-      lp.type = 'lowpass';
-      lp.frequency.value = 4200;
+      // Render 1: Clean Full-Band 16kHz (only 75Hz rumble filter; keeps full 75Hz-8kHz speech clarity!)
+      const offlineFull = new OfflineAudioContext(1, targetLen, targetSr);
+      const srcFull = offlineFull.createBufferSource();
+      srcFull.buffer = decoded;
+      const rumbleHp = offlineFull.createBiquadFilter();
+      rumbleHp.type = 'highpass';
+      rumbleHp.frequency.value = 75;
+      srcFull.connect(rumbleHp);
+      rumbleHp.connect(offlineFull.destination);
+      srcFull.start(0);
+      const renderedFull = await offlineFull.startRendering();
+      const fullPcm = new Float32Array(renderedFull.getChannelData(0));
 
-      src.connect(hp);
-      hp.connect(lp);
-      lp.connect(offline.destination);
-      src.start(0);
-      const rendered = await offline.startRendering();
-      const pcm = new Float32Array(rendered.getChannelData(0));
-
-      // Gentle peak normalization so soft dialogue is always clearly heard by Whisper & pitch classifier
+      // Normalize fullPcm peak gently so soft dialogue is always crystal clear
       let peak = 0;
-      for (let i = 0; i < pcm.length; i += 4) {
-        const a = Math.abs(pcm[i]);
+      for (let i = 0; i < fullPcm.length; i += 4) {
+        const a = Math.abs(fullPcm[i]);
         if (a > peak) peak = a;
       }
-      if (peak > 0.005 && peak < 0.7) {
-        const g = Math.min(3.5, 0.85 / peak);
-        for (let i = 0; i < pcm.length; i++) pcm[i] = Math.max(-1, Math.min(1, pcm[i] * g));
+      if (peak > 0.004 && peak < 0.78) {
+        const g = Math.min(4.0, 0.88 / peak);
+        for (let i = 0; i < fullPcm.length; i++) fullPcm[i] = Math.max(-1, Math.min(1, fullPcm[i] * g));
       }
 
-      return { pcm, duration };
+      // Render 2: Vocal-bandpass 16kHz (180Hz-3800Hz) exclusively for VAD & onset snapping
+      const offlineVad = new OfflineAudioContext(1, targetLen, targetSr);
+      const srcVad = offlineVad.createBufferSource();
+      srcVad.buffer = decoded;
+      const hp = offlineVad.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 180;
+      const lp = offlineVad.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 3800;
+      srcVad.connect(hp);
+      hp.connect(lp);
+      lp.connect(offlineVad.destination);
+      srcVad.start(0);
+      const renderedVad = await offlineVad.startRendering();
+      const vadPcm = new Float32Array(renderedVad.getChannelData(0));
+
+      return { fullPcm, vadPcm, duration };
     } finally {
       try { await tempCtx.close(); } catch {}
+    }
+  },
+
+  async detectDominantVideoLanguage(transcriber, fullPcm, windows) {
+    if (!windows.length) return { whisperLang: null, translateSl: 'auto', label: 'Auto' };
+    const sr = 16000;
+    // Pick up to 2 longest speech windows (capped at 18s total) to lock video-wide language cleanly
+    const sortedByLen = [...windows].sort((a, b) => (b.end - b.start) - (a.end - a.start));
+    const probeWin = sortedByLen[0];
+    const pStart = Math.max(0, Math.floor(probeWin.start * sr));
+    const pEnd = Math.min(fullPcm.length, Math.floor(Math.min(probeWin.end, probeWin.start + 18) * sr));
+    if (pEnd - pStart < sr * 1.2) return { whisperLang: null, translateSl: 'auto', label: 'Auto' };
+
+    try {
+      const sampleRes = await transcriber(fullPcm.subarray(pStart, pEnd), {
+        task: 'transcribe',
+        return_timestamps: false,
+        no_repeat_ngram_size: 3,
+        repetition_penalty: 1.2,
+      });
+      const sampleTxt = String(sampleRes?.text || '').trim();
+      return inferLanguageFromSampleText(sampleTxt);
+    } catch {
+      return { whisperLang: null, translateSl: 'auto', label: 'Auto' };
     }
   },
 
@@ -2987,22 +3316,27 @@ const FreeLocalWhisper = {
     setStepProgress(1, 'active', 4, 'Free AI');
     AIVisualizer.setHeadline(
       state.lang === 'km'
-        ? 'កំពុងញែកសំឡេងនិយាយតួអង្គចេញពីភ្លេង...'
-        : 'Isolating character dialogue from background music...'
+        ? 'កំពុងវិភាគសំឡេងតួអង្គ និងម៉ោងនិយាយច្បាស់...'
+        : 'Analyzing full-band character speech and timing...'
     );
 
-    const { pcm, duration } = await this.decodeVideoTo16kPcm(file, knownDuration);
+    const { fullPcm, vadPcm, duration } = await this.decodeVideoTo16kPcm(file, knownDuration);
     if (duration > 0) {
       state.videoDuration = duration;
       updateQualitySizeEstimates();
     }
 
-    const regions = detectSpeechRegions(pcm, duration);
-    addLog('audio', 'voice', `Detected ${regions.length} spoken character utterance(s) across 00:00–${formatMMSS(duration)}.`);
+    const regions = detectSpeechRegions(vadPcm, duration);
+    const windows = buildWhisperContextWindows(regions, duration);
+    addLog(
+      'audio',
+      'voice',
+      `Detected ${regions.length} speech segment(s) grouped into ${windows.length} context window(s) across 00:00–${formatMMSS(duration)}.`
+    );
 
     const transcriber = await this.loadModel((info) => {
       if (info.status === 'progress' && Number.isFinite(info.progress)) {
-        const dlPct = Math.max(5, Math.min(32, Math.round(5 + info.progress * 0.27)));
+        const dlPct = Math.max(5, Math.min(28, Math.round(5 + info.progress * 0.23)));
         setStepProgress(1, 'active', dlPct, `AI ${Math.round(info.progress)}%`);
         AIVisualizer.setHeadline(
           state.lang === 'km'
@@ -3012,78 +3346,93 @@ const FreeLocalWhisper = {
       }
     });
 
+    // Lock dominant language across the entire video so Whisper never drifts Chinese → Japanese mid-clip!
+    setStepProgress(1, 'active', 30, 'Detecting language');
+    AIVisualizer.setHeadline(
+      state.lang === 'km'
+        ? 'កំពុងចាប់ភាសាដើមរបស់តួអង្គដើម្បីបកប្រែឱ្យត្រូវ 100%...'
+        : 'Locking primary spoken language for accurate transcription...'
+    );
+    const langInfo = await this.detectDominantVideoLanguage(transcriber, fullPcm, windows);
+    state.lastDetectedSourceLang = langInfo.translateSl || 'auto';
+    addLog('info', 'voice', `Locked video speech language: ${langInfo.label} (${langInfo.whisperLang || 'auto'}).`);
+
     const sr = 16000;
     const allSegments = [];
 
-    for (let rIdx = 0; rIdx < regions.length; rIdx++) {
-      const reg = regions[rIdx];
-      const sIdx = Math.max(0, Math.floor(reg.start * sr));
-      const eIdx = Math.min(pcm.length, Math.floor(reg.end * sr));
+    for (let wIdx = 0; wIdx < windows.length; wIdx++) {
+      const win = windows[wIdx];
+      const sIdx = Math.max(0, Math.floor(win.start * sr));
+      const eIdx = Math.min(fullPcm.length, Math.floor(win.end * sr));
       if (eIdx - sIdx < 1600) continue;
 
-      const slice = pcm.subarray(sIdx, eIdx);
-      const pct = Math.min(95, Math.round(32 + ((rIdx + 0.5) / Math.max(1, regions.length)) * 63));
-      setStepProgress(1, 'active', pct, `${rIdx + 1}/${regions.length}`);
+      const slice = fullPcm.subarray(sIdx, eIdx);
+      const pct = Math.min(90, Math.round(32 + ((wIdx + 0.5) / Math.max(1, windows.length)) * 58));
+      setStepProgress(1, 'active', pct, `${wIdx + 1}/${windows.length}`);
       AIVisualizer.setHeadline(
         state.lang === 'km'
-          ? `កំពុងស្តាប់សំឡេងតួអង្គ (${formatMMSS(reg.start)} → ${formatMMSS(reg.end)})...`
-          : `Listening to character speech (${formatMMSS(reg.start)} → ${formatMMSS(reg.end)})...`
+          ? `កំពុងស្តាប់សំឡេងតួអង្គ (${formatMMSS(win.start)} → ${formatMMSS(win.end)})...`
+          : `Listening to character speech (${formatMMSS(win.start)} → ${formatMMSS(win.end)})...`
       );
 
-      await sleep(12); // keep mobile UI silky smooth
-      const result = await transcriber(slice, {
+      await sleep(12);
+      const whisperOpts = {
         return_timestamps: true,
-        chunk_length_s: 15,
-        stride_length_s: 2,
+        chunk_length_s: 25,
+        stride_length_s: 3,
         task: 'transcribe',
         no_repeat_ngram_size: 3,
-        repetition_penalty: 1.25,
+        repetition_penalty: 1.2,
         condition_on_prev_tokens: false,
-      });
+      };
+      if (langInfo.whisperLang) {
+        whisperOpts.language = langInfo.whisperLang;
+      }
 
+      const result = await transcriber(slice, whisperOpts);
+      const winDur = Math.max(0.4, win.end - win.start);
       const rawChunks =
         Array.isArray(result?.chunks) && result.chunks.length > 0
           ? result.chunks
           : result?.text
-            ? [{ text: result.text, timestamp: [0, reg.end - reg.start] }]
+            ? [{ text: result.text, timestamp: [0, winDur] }]
             : [];
 
-      const regDur = Math.max(0.4, reg.end - reg.start);
       rawChunks.forEach((ch, idx) => {
         const cleanedTxt = cleanRepeatedSpeech(ch.text);
         if (!cleanedTxt || isWhisperHallucination(cleanedTxt)) return;
 
-        const ts = Array.isArray(ch.timestamp) ? ch.timestamp : [0, regDur];
-        const localStart = Math.max(0, Math.min(regDur - 0.1, Number(ts[0]) || 0));
+        const ts = Array.isArray(ch.timestamp) ? ch.timestamp : [0, winDur];
+        const localStart = Math.max(0, Math.min(winDur - 0.1, Number(ts[0]) || 0));
         const rawLocalEnd = Number(ts[1]);
         const localEnd = Math.max(
           localStart + 0.4,
           Number.isFinite(rawLocalEnd) && rawLocalEnd > localStart
-            ? Math.min(regDur, rawLocalEnd)
-            : Math.min(regDur, localStart + Math.max(1.0, cleanedTxt.length * 0.08))
+            ? Math.min(winDur, rawLocalEnd)
+            : Math.min(winDur, localStart + Math.max(1.0, cleanedTxt.length * 0.09))
         );
 
-        const baseStart = Math.min(duration - 0.1, reg.start + localStart);
-        const baseEnd = Math.min(duration, reg.start + localEnd);
+        const baseStart = Math.min(duration - 0.1, win.start + localStart);
+        const baseEnd = Math.min(duration, win.start + localEnd);
         const subCues = splitSentenceCues(cleanedTxt, baseStart, baseEnd);
 
         subCues.forEach((cue, sSubIdx) => {
-          const absStart = Number(Math.max(0, cue.start).toFixed(2));
-          const absEnd = Number(Math.max(absStart + 0.35, cue.end).toFixed(2));
-          const speaker = classifySpeakerFromPcm(pcm, absStart, absEnd);
+          const snapped = snapCueToSpeechOnset(vadPcm, cue.start, cue.end, duration);
+          const absStart = Number(Math.max(0, snapped.start).toFixed(2));
+          const absEnd = Number(Math.max(absStart + 0.35, snapped.end).toFixed(2));
 
-          // Skip exact duplicate line immediately following the same line within 0.6s
+          // Deduplicate overlapping window boundaries
           const prevSeg = allSegments[allSegments.length - 1];
-          if (prevSeg && prevSeg.original === cue.text && absStart - prevSeg.end < 0.6) {
+          if (prevSeg && prevSeg.original === cue.text && absStart - prevSeg.end < 1.2) {
             prevSeg.end = Math.max(prevSeg.end, absEnd);
             return;
           }
 
           allSegments.push({
-            id: `free-${Date.now()}-${rIdx}-${idx}-${sSubIdx}`,
+            id: `free-${Date.now()}-${wIdx}-${idx}-${sSubIdx}`,
             start: absStart,
             end: absEnd,
-            speaker,
+            speaker: 'Piseth',
             original: cue.text,
             khmer: cue.text,
           });
@@ -3091,12 +3440,36 @@ const FreeLocalWhisper = {
       });
     }
 
+    // Calibrate Male (Piseth) vs Female (Sreymom) speakers on clean full-band 75Hz+ audio!
+    calibrateVideoSpeakers(allSegments, fullPcm);
+
+    // Visual On-Screen Subtitle OCR Assist: if video has uncovered gaps >= 5s or very few audio lines, scan burned-in subtitles!
+    const coverageDensity = duration > 0 ? allSegments.length / duration : 1;
+    if (file && (file.type || '').startsWith('video/') && (allSegments.length < 3 || coverageDensity < 0.12)) {
+      setStepProgress(1, 'active', 93, 'Scanning subtitles');
+      AIVisualizer.setHeadline(
+        state.lang === 'km'
+          ? 'កំពុងពិនិត្យអក្សរលោតលើវីដេអូតាមវិនាទី (OCR)...'
+          : 'Scanning burned-in on-screen video subtitles (OCR)...'
+      );
+      const ocrCues = await OnScreenSubtitleOCR.scanEmptyGaps(
+        file,
+        duration,
+        allSegments,
+        state.lastDetectedSourceLang || 'zh-CN'
+      );
+      if (ocrCues.length > 0) {
+        allSegments.push(...ocrCues);
+        addLog('success', 'voice', `✓ Captured ${ocrCues.length} additional burned-in on-screen subtitle line(s) via visual OCR.`);
+      }
+    }
+
     allSegments.sort((a, b) => a.start - b.start);
     if (allSegments.length === 0) {
       throw new Error(
         state.lang === 'km'
-          ? 'រកមិនឃើញសំឡេងនិយាយច្បាស់នៅក្នុងវីដេអូនេះទេ (អ្នកអាចបិទភ្ជាប់អក្សរ SRT ក្នុងថេប ប្តូរអក្សរ → SRT)។'
-          : 'No clear speech detected in this video (you can also paste SRT in Subtitles → SRT).'
+          ? 'រកមិនឃើញសំឡេងនិយាយច្បាស់ ឬអក្សរលើវីដេអូទេ (អ្នកអាចបិទភ្ជាប់អក្សរ SRT ក្នុងថេប ប្តូរអក្សរ → SRT)។'
+          : 'No clear speech or on-screen subtitles detected (you can paste SRT in Subtitles → SRT).'
       );
     }
 
@@ -3105,13 +3478,13 @@ const FreeLocalWhisper = {
     addLog(
       'success',
       'gemini',
-      `✓ Free AI Transcribe 100% (${this.loadedModelId || 'whisper'}): ${allSegments.length} lines · ♂ Piseth (${counts.piseth}), ♀ Sreymom (${counts.sreymom}).`
+      `✓ Free AI Transcribe 100% (${this.loadedModelId || 'whisper'} · ${langInfo.label}): ${allSegments.length} lines · ♂ Piseth (${counts.piseth}), ♀ Sreymom (${counts.sreymom}).`
     );
     return allSegments;
   },
 };
 
-async function callFreeTranslateApi(texts) {
+async function callFreeTranslateApi(texts, sourceLang = 'auto') {
   let lastErr = null;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
@@ -3120,7 +3493,7 @@ async function callFreeTranslateApi(texts) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           texts,
-          sourceLang: 'auto',
+          sourceLang: sourceLang || 'auto',
           targetLang: 'km',
         }),
       });
@@ -3147,7 +3520,15 @@ async function runFreeTranslate(segments, opts = {}) {
       : 'Translating into Khmer (100% Free · No API Key)...'
   );
 
-  const batchSize = 8;
+  // Infer consistent video-wide source language across all lines so short 2-char phrases translate accurately!
+  const combinedSample = segments.slice(0, 25).map((s) => s.original || '').join(' ');
+  const inferredLang = inferLanguageFromSampleText(combinedSample);
+  const sourceLangHint =
+    inferredLang.translateSl && inferredLang.translateSl !== 'auto'
+      ? inferredLang.translateSl
+      : state.lastDetectedSourceLang || 'auto';
+
+  const batchSize = 10;
   let translatedCount = 0;
 
   for (let startIdx = 0; startIdx < segments.length; startIdx += batchSize) {
@@ -3156,7 +3537,7 @@ async function runFreeTranslate(segments, opts = {}) {
 
     let translatedBatch = inputTexts.slice();
     try {
-      translatedBatch = await callFreeTranslateApi(inputTexts);
+      translatedBatch = await callFreeTranslateApi(inputTexts, sourceLangHint);
     } catch (err) {
       addLog('warn', 'gemini', `Free translate batch retry warning: ${err.message}`);
     }
@@ -3166,10 +3547,10 @@ async function runFreeTranslate(segments, opts = {}) {
       let kmText = cleanRepeatedSpeech(translatedBatch[offset] || '');
       const srcClean = inputTexts[offset] || '';
 
-      // If any single line accidentally came back untranslated (still Chinese/English), retry that line individually!
+      // If any single line came back untranslated (still foreign script), retry that line individually with explicit sourceLangHint!
       if (srcClean && (!kmText || (!/[\u1780-\u17FF]/.test(kmText) && /[\p{L}]/u.test(srcClean)))) {
         try {
-          const singleRes = await callFreeTranslateApi([srcClean]);
+          const singleRes = await callFreeTranslateApi([srcClean], sourceLangHint);
           const retried = cleanRepeatedSpeech(singleRes?.[0] || '');
           if (retried) kmText = retried;
         } catch {}
@@ -3195,7 +3576,7 @@ async function runFreeTranslate(segments, opts = {}) {
   addLog(
     'success',
     'gemini',
-    `✓ Free Khmer Translate 100% (No Key): ${segments.length} lines ready (♂ Piseth: ${counts.piseth}, ♀ Sreymom: ${counts.sreymom}).`
+    `✓ Free Khmer Translate 100% (${sourceLangHint}): ${segments.length} lines ready (♂ Piseth: ${counts.piseth}, ♀ Sreymom: ${counts.sreymom}).`
   );
   return segments;
 }
@@ -3693,12 +4074,14 @@ async function runVoiceSynthesis(segments) {
   const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
   const engine = state.settings.voiceEngine;
   const clipBuffers = [];
+  let consecutiveEdgeFailures = 0;
   let edgeFailed = false;
   let usedEngine = 'Edge Neural';
 
   for (let i = 0; i < segments.length; i++) {
     const seg = segments[i];
-    const lineText = seg.khmer.trim();
+    const rawLineText = String(seg.khmer || seg.original || '').trim();
+    const speakableText = rawLineText.replace(/[\[\]()<>_*~`]/g, ' ').replace(/\s+/g, ' ').trim();
     const pct = Math.max(4, Math.round(((i + 1) / segments.length) * 94));
     setStepProgress(3, 'active', pct, `${i + 1}/${segments.length}`);
     AIVisualizer.setHeadline(
@@ -3707,23 +4090,37 @@ async function runVoiceSynthesis(segments) {
         : `Synthesizing natural Khmer voiceover 🎙️ (${i + 1}/${segments.length})...`
     );
 
+    if (!speakableText || !/[\p{L}\p{N}]/u.test(speakableText)) {
+      clipBuffers.push(null);
+      continue;
+    }
+
     let buf = null;
 
     if ((engine === 'auto' || engine === 'edge' || engine === 'kiri') && !edgeFailed) {
-      try {
-        const res = await synthViaEdgeApi(lineText, seg.speaker, engine);
-        buf = await audioCtx.decodeAudioData(res.arrayBuffer.slice(0));
-        buf = trimAudioBufferSilence(audioCtx, buf);
-        usedEngine = res.provider === 'kiri-tts' ? 'Kiri TTS (kiritts.com)' : 'Edge Neural (Piseth / Sreymom)';
-      } catch {
-        edgeFailed = true;
+      for (let attempt = 0; attempt < 2 && !buf; attempt++) {
+        try {
+          const res = await synthViaEdgeApi(speakableText, seg.speaker, engine);
+          buf = await audioCtx.decodeAudioData(res.arrayBuffer.slice(0));
+          buf = trimAudioBufferSilence(audioCtx, buf);
+          usedEngine = res.provider === 'kiri-tts' ? 'Kiri TTS (kiritts.com)' : 'Edge Neural (Piseth / Sreymom)';
+          consecutiveEdgeFailures = 0;
+        } catch {
+          if (attempt === 0) await sleep(260);
+        }
+      }
+      if (!buf) {
+        consecutiveEdgeFailures++;
+        if (consecutiveEdgeFailures >= 4) {
+          edgeFailed = true;
+        }
       }
     }
 
     if (!buf && (engine === 'auto' || engine === 'gemini')) {
       try {
         addLog('audio', 'voice', `Generating Khmer voice with Gemini... ${i + 1}/${segments.length} (${seg.speaker})`);
-        buf = await synthViaGeminiTTS(lineText, seg.speaker, audioCtx);
+        buf = await synthViaGeminiTTS(speakableText, seg.speaker, audioCtx);
         buf = trimAudioBufferSilence(audioCtx, buf);
         usedEngine = 'Gemini Native TTS';
       } catch (err) {
@@ -3738,7 +4135,7 @@ async function runVoiceSynthesis(segments) {
       if (edgeFailed) {
         addLog('audio', 'voice', `Generating Khmer timeline clip... ${i + 1}/${segments.length} (${seg.speaker})`);
       }
-      const approxDur = Math.max(1.0, Math.min(4.0, lineText.length * 0.065));
+      const approxDur = Math.max(1.0, Math.min(4.0, speakableText.length * 0.065));
       buf = createSoftSynthPlaceholder(audioCtx, approxDur, seg.speaker === 'Sreymom');
     }
 
@@ -3810,8 +4207,7 @@ async function runVoiceSynthesis(segments) {
   setDubbedAudioBlob(wavBlob);
 
   setStepProgress(3, 'done', 100, `${segments.length} clips`);
-  els.pipelineProgress.style.width = '100%';
-  AIVisualizer.stop(true);
+  if (els.pipelineProgress) els.pipelineProgress.style.width = '100%';
 
   addLog(
     'success',
@@ -4025,9 +4421,9 @@ async function handleDubAction() {
       setStepProgress(1, 'done', 100, `${allTranscribed.length} lines`);
       els.pipelineProgress.style.width = '100%';
       if (els.inlineAiPct) els.inlineAiPct.textContent = '100%';
-      if (els.inlineAiStage) els.inlineAiStage.textContent = 'AI SPEECH RECOGNITION · 100%';
-      await sleep(180);
-      AIVisualizer.stop(true);
+      if (els.inlineAiStage) els.inlineAiStage.textContent = 'AI SPEECH RECOGNITION 🎧 · 100%';
+      AIVisualizer.stop(false);
+      await sleep(160);
 
       // Pause & pop up Photo 4 Modal to confirm before Stage 2!
       const confirmedStage1 = await TranscribeSetupModal.waitForConfirm({
@@ -4035,12 +4431,13 @@ async function handleDubAction() {
         epCount: total,
       });
       if (!confirmedStage1) {
+        AIVisualizer.stop(true);
         showToast(state.lang === 'km' ? 'បានផ្អាកនៅដំណាក់កាលទី ១។' : 'Paused after Stage 1.');
         return;
       }
 
       // =========================================================================
-      // STAGE 2: AI KHMER TRANSLATION (0% → 100% popup) → CONFIRM (Photo 5)
+      // STAGE 2: AI KHMER TRANSLATION (0% → 100% in Dub box) → CONFIRM (Photo 5)
       // =========================================================================
       els.dubMainBtnText.textContent = state.lang === 'km' ? 'AI Khmer Translation...' : 'AI Khmer Translation...';
       const allTranslated = [];
@@ -4064,19 +4461,20 @@ async function handleDubAction() {
       setStepProgress(2, 'done', 100, `${allTranslated.length} lines`);
       els.pipelineProgress.style.width = '100%';
       if (els.inlineAiPct) els.inlineAiPct.textContent = '100%';
-      if (els.inlineAiStage) els.inlineAiStage.textContent = 'AI KHMER TRANSLATION · 100%';
-      await sleep(180);
-      AIVisualizer.stop(true);
+      if (els.inlineAiStage) els.inlineAiStage.textContent = 'AI KHMER TRANSLATION 🇰🇭 · 100%';
+      AIVisualizer.stop(false);
+      await sleep(160);
 
       // Pause & pop up Photo 5 Modal to review/assign Male & Female speakers and Confirm!
       const confirmedStage2 = await SpeakerAssignModal.waitForStageConfirm('translate');
       if (!confirmedStage2) {
+        AIVisualizer.stop(true);
         showToast(state.lang === 'km' ? 'បានរក្សាទុកអត្ថបទបកប្រែខ្មែររួចរាល់។' : 'Saved Khmer translation (Voice step cancelled).');
         return;
       }
 
       // =========================================================================
-      // STAGE 3: AI KHMER VOICE SYNTHESIS (0% → 100% popup) → PHOTO 7 EXPORT MODAL
+      // STAGE 3: AI KHMER VOICE SYNTHESIS (0% → 100% in Dub box) → PHOTO 7 EXPORT
       // =========================================================================
       els.dubMainBtnText.textContent = state.lang === 'km' ? 'AI Khmer Voice Synthesis...' : 'AI Khmer Voice Synthesis...';
       let doneEps = 0;
@@ -4104,9 +4502,10 @@ async function handleDubAction() {
       setStepProgress(3, 'done', 100, `${doneEps}/${total} eps`);
       els.pipelineProgress.style.width = '100%';
       if (els.inlineAiPct) els.inlineAiPct.textContent = '100%';
-      if (els.inlineAiStage) els.inlineAiStage.textContent = 'AI KHMER VOICE SYNTHESIS · 100%';
-      await sleep(180);
+      if (els.inlineAiStage) els.inlineAiStage.textContent = 'AI KHMER VOICE SYNTHESIS 🎙️ · 100%';
+      await sleep(220);
       AIVisualizer.stop(true);
+      switchInspectorTab('export');
 
       showToast(
         state.lang === 'km'
@@ -4125,9 +4524,9 @@ async function handleDubAction() {
     setStepProgress(1, 'done', 100, `${transcribed.length} lines`);
     els.pipelineProgress.style.width = '100%';
     if (els.inlineAiPct) els.inlineAiPct.textContent = '100%';
-    if (els.inlineAiStage) els.inlineAiStage.textContent = 'AI SPEECH RECOGNITION · 100%';
-    await sleep(180);
-    AIVisualizer.stop(true);
+    if (els.inlineAiStage) els.inlineAiStage.textContent = 'AI SPEECH RECOGNITION 🎧 · 100%';
+    AIVisualizer.stop(false);
+    await sleep(160);
 
     // STAGE 1 CONFIRM (Photo 4 Modal)
     const confirmedStage1 = await TranscribeSetupModal.waitForConfirm({
@@ -4135,11 +4534,12 @@ async function handleDubAction() {
       epCount: 1,
     });
     if (!confirmedStage1) {
+      AIVisualizer.stop(true);
       showToast(state.lang === 'km' ? 'បានផ្អាកនៅដំណាក់កាល AI Speech Recognition។' : 'Paused after AI Speech Recognition.');
       return;
     }
 
-    // STAGE 2: AI KHMER TRANSLATION (0% → 100% popup)
+    // STAGE 2: AI KHMER TRANSLATION (0% → 100% in Dub box)
     els.dubMainBtnText.textContent = state.lang === 'km' ? 'AI Khmer Translation...' : 'AI Khmer Translation...';
     const translated = await runTranslate(state.segments, { silentRender: false });
     state.segments = translated;
@@ -4148,18 +4548,19 @@ async function handleDubAction() {
     setStepProgress(2, 'done', 100, `${translated.length} lines`);
     els.pipelineProgress.style.width = '100%';
     if (els.inlineAiPct) els.inlineAiPct.textContent = '100%';
-    if (els.inlineAiStage) els.inlineAiStage.textContent = 'AI KHMER TRANSLATION · 100%';
-    await sleep(180);
-    AIVisualizer.stop(true);
+    if (els.inlineAiStage) els.inlineAiStage.textContent = 'AI KHMER TRANSLATION 🇰🇭 · 100%';
+    AIVisualizer.stop(false);
+    await sleep(160);
 
     // STAGE 2 CONFIRM (Photo 5 Modal — review/edit Male & Female characters before Voice Synthesis!)
     const confirmedStage2 = await SpeakerAssignModal.waitForStageConfirm('translate');
     if (!confirmedStage2) {
+      AIVisualizer.stop(true);
       showToast(state.lang === 'km' ? 'បានរក្សាទុកអត្ថបទបកប្រែខ្មែររួចរាល់។' : 'Saved Khmer translation.');
       return;
     }
 
-    // STAGE 3: AI KHMER VOICE SYNTHESIS (0% → 100% popup)
+    // STAGE 3: AI KHMER VOICE SYNTHESIS (0% → 100% in Dub box)
     els.dubMainBtnText.textContent = state.lang === 'km' ? 'AI Khmer Voice Synthesis...' : 'AI Khmer Voice Synthesis...';
     await runVoiceSynthesis(state.segments);
     updateAudioModeUI();
@@ -4167,9 +4568,10 @@ async function handleDubAction() {
     setStepProgress(3, 'done', 100, `${state.segments.length} clips`);
     els.pipelineProgress.style.width = '100%';
     if (els.inlineAiPct) els.inlineAiPct.textContent = '100%';
-    if (els.inlineAiStage) els.inlineAiStage.textContent = 'AI KHMER VOICE SYNTHESIS · 100%';
-    await sleep(180);
+    if (els.inlineAiStage) els.inlineAiStage.textContent = 'AI KHMER VOICE SYNTHESIS 🎙️ · 100%';
+    await sleep(220);
     AIVisualizer.stop(true);
+    switchInspectorTab('export');
 
     addLog('success', 'voice', '✓ AI Khmer Voice Synthesis 100% complete! Opening Export Dubbed Video modal.');
     showToast(
@@ -4178,7 +4580,7 @@ async function handleDubAction() {
         : '✅ AI Khmer Voice Synthesis 100%! Ready to Export MP4.'
     );
 
-    // STAGE 3 COMPLETE → Auto-open Photo 7 Export Dubbed Video modal!
+    // STAGE 3 COMPLETE → Auto-open Photo 6 (single) or Photo 7 (multi) Export Modal!
     ExportDubModal.open();
   } catch (err) {
     AIVisualizer.stop(true);

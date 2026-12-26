@@ -3412,21 +3412,38 @@ textarea {
   }
 }
 
-/* ---------- Centered Live AI Progress Popup (Replaces old inline strip) ---------- */
-.ai-progress-backdrop {
-  z-index: 320;
+/* ---------- In-Place Live AI Progress inside #dubActionBar (Photos 1 → 2 → 3) ---------- */
+.dub-inline-progress {
+  width: 100%;
+  padding: 13px 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.14), rgba(99, 102, 241, 0.12));
+  box-shadow: 0 8px 26px rgba(14, 165, 233, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  animation: fadeSlideIn 0.2s ease-out;
 }
 
-.ai-progress-modal {
-  max-width: 480px;
-  padding: 20px 22px;
-  gap: 12px;
-  border-color: rgba(56, 189, 248, 0.42);
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(56, 189, 248, 0.2);
+.dub-inline-progress.hidden,
+.dub-main-single.hidden {
+  display: none !important;
+}
+
+body.light-mode .dub-inline-progress {
+  background: linear-gradient(135deg, #f0f9ff, #eef2ff);
+  border-color: rgba(56, 189, 248, 0.7);
+  box-shadow: 0 6px 20px rgba(14, 165, 233, 0.14);
 }
 
 .ai-progress-bar-lg {
-  height: 9px;
+  height: 8px;
+}
+
+@keyframes fadeSlideIn {
+  from { opacity: 0.45; transform: translateY(2px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 /* ---------- PHOTO 6 (photo-7.jpg): Folder Multi-Video Confirm Modal ---------- */
