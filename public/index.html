@@ -16,7 +16,7 @@
   <meta name="apple-mobile-web-app-title" content="LK Doubbering" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="./styles.css?v=20261229b" />
+  <link rel="stylesheet" href="./styles.css?v=20261229c" />
 </head>
 <body class="lk-auth-locked">
   <!-- ====================================================================== -->
@@ -71,6 +71,11 @@
         <button type="submit" class="lk-auth-submit-btn" id="lkLoginSubmitBtn">
           <span>🔐</span>
           <span id="lkLoginSubmitText">ចូលប្រើប្រាស់ (Login)</span>
+        </button>
+
+        <button type="button" class="lk-auth-demo-btn" id="lkDemoLoginBtn">
+          <span>⚡</span>
+          <span id="lkDemoLoginText">ការប្រើប្រាស់ Demo រយៈពេលខ្លី (១ ថ្ងៃ)</span>
         </button>
       </form>
 
@@ -1067,11 +1072,11 @@
           </div>
         </div>
 
-        <!-- TAB: Gemini API Key (Single Key, Auto Model Rotation + Unlimited Seamless Fallback) -->
+        <!-- TAB: Gemini API Key (Single Key · ការប្រើប្រាស់ឥតដែនកំណត់) -->
         <div class="apk-st-pane" data-st-pane="gemini">
-          <div class="st-section-title">GEMINI API KEY (ប្រើ ១ KEY · ឥតដែនកំណត់)</div>
+          <div class="st-section-title">GEMINI API KEY (ការប្រើប្រាស់ឥតដែនកំណត់)</div>
           <div class="st-card">
-            <p class="st-note-text">ដាក់ Gemini API Key តែ ១ Key ប៉ុណ្ណោះ។ ប្រព័ន្ធនឹងបង្វិល Model ដោយស្វ័យប្រវត្តិ និងប្រើប្រព័ន្ធបកប្រែបម្រុងបន្តភ្លាមៗ ដោយមិនលោតផ្ទាំងអស់ចំនួនទិន្នន័យឡើយ។</p>
+            <p class="st-note-text">ដាក់ Gemini API Key ដើម្បីឲ្យការបកប្រែស្តាប់សំឡេងតួអង្គ និងអានអក្សរលើអេក្រង់តាមវិនាទីបានល្អឥតខ្ចោះ។ ប្រើតែ ១ Key (ការប្រើប្រាស់ឥតដែនកំណត់)។</p>
             <div class="st-key-list">
               <div class="lk-auth-pass-wrap">
                 <input type="password" id="stGeminiKey1" class="st-key-input" placeholder="បិទភ្ជាប់ Gemini API Key របស់អ្នក..." autocomplete="off" spellcheck="false" />
@@ -1107,37 +1112,38 @@
             <div class="adm-form-grid">
               <div class="adm-field">
                 <label for="admNewUser">Username (a-z, 0-9, _, -)</label>
-                <input type="text" id="admNewUser" class="st-key-input" placeholder="ឧ. user01 ឬ sokha" autocapitalize="none" spellcheck="false" />
+                <input type="text" id="admNewUser" class="st-key-input" placeholder="ឧ. LK ឬ sokha" autocapitalize="none" spellcheck="false" />
               </div>
               <div class="adm-field">
-                <label for="admNewPass">Password</label>
+                <label for="admNewPass">Password (ចុច Auto → ឈ្មោះ@2026)</label>
                 <div class="adm-pass-row">
-                  <input type="text" id="admNewPass" class="st-key-input" placeholder="បញ្ចូល Password..." autocomplete="off" spellcheck="false" />
-                  <button type="button" class="st-mini-btn" id="admGenPassBtn" title="បង្កើត Password ស្វ័យប្រវត្តិ">🎲 Auto</button>
+                  <input type="text" id="admNewPass" class="st-key-input" placeholder="ឧ. LK@2026" autocomplete="off" spellcheck="false" />
+                  <button type="button" class="st-mini-btn" id="admGenPassBtn" title="បង្កើត Password តាមទម្រង់ ឈ្មោះ@2026">🎲 Auto</button>
                 </div>
               </div>
             </div>
 
             <div class="adm-field">
-              <label>រយៈពេលប្រើប្រាស់ (Deadline — កំណត់ជា ម៉ោង / ថ្ងៃ / ខែ)</label>
+              <label>រយៈពេលប្រើប្រាស់ (Deadline)</label>
               <div class="adm-preset-row" id="admDurationPresets">
-                <button type="button" class="adm-preset-btn" data-val="1" data-unit="hours">1 ម៉ោង</button>
-                <button type="button" class="adm-preset-btn" data-val="24" data-unit="hours">24 ម៉ោង</button>
                 <button type="button" class="adm-preset-btn" data-val="7" data-unit="days">7 ថ្ងៃ</button>
-                <button type="button" class="adm-preset-btn active" data-val="1" data-unit="months">1 ខែ</button>
-                <button type="button" class="adm-preset-btn" data-val="3" data-unit="months">3 ខែ</button>
+                <button type="button" class="adm-preset-btn active" data-val="30" data-unit="days">30 ថ្ងៃ</button>
+                <button type="button" class="adm-preset-btn" data-val="90" data-unit="days">90 ថ្ងៃ</button>
+                <button type="button" class="adm-preset-btn" data-val="1" data-unit="years">1 ឆ្នាំ</button>
                 <button type="button" class="adm-preset-btn" data-val="lifetime" data-unit="lifetime">គ្មានកំណត់</button>
               </div>
-              <div class="adm-custom-dur-row" id="admCustomDurRow">
-                <input type="number" id="admDurValue" class="st-key-input adm-dur-num" min="1" max="9999" value="1" placeholder="ចំនួន" />
-                <div class="adm-unit-group" id="admDurUnitGroup" role="group" aria-label="Duration unit">
-                  <button type="button" class="adm-unit-btn" data-unit="hours">ម៉ោង</button>
-                  <button type="button" class="adm-unit-btn" data-unit="days">ថ្ងៃ</button>
-                  <button type="button" class="adm-unit-btn active" data-unit="months">ខែ</button>
-                </div>
-                <button type="button" class="st-mini-btn adm-apply-dur-btn" id="admApplyDurBtn">✓ កំណត់</button>
+              <input type="datetime-local" id="admNewExpiryDate" step="1" class="st-key-input adm-dt-input" />
+              <!-- ប្រអប់ទី ១៖ បញ្ចូលចំនួនជាលេខ (1, 2, 3...) -->
+              <input type="number" id="admDurValue" class="st-key-input" min="1" max="99999" placeholder="បញ្ចូលចំនួនជាលេខ (1, 2, 3...)" inputmode="numeric" />
+              <!-- ប្រអប់ទី ២៖ ប៊ូតុងជ្រើសរើសឯកតា (វិនាទី, នាទី, ម៉ោង, ថ្ងៃ, ខែ, ឆ្នាំ) -->
+              <div class="adm-unit-box" id="admDurUnitGroup" role="group" aria-label="Duration unit">
+                <button type="button" class="adm-unit-btn" data-unit="seconds">វិនាទី</button>
+                <button type="button" class="adm-unit-btn" data-unit="minutes">នាទី</button>
+                <button type="button" class="adm-unit-btn" data-unit="hours">ម៉ោង</button>
+                <button type="button" class="adm-unit-btn active" data-unit="days">ថ្ងៃ</button>
+                <button type="button" class="adm-unit-btn" data-unit="months">ខែ</button>
+                <button type="button" class="adm-unit-btn" data-unit="years">ឆ្នាំ</button>
               </div>
-              <input type="datetime-local" id="admNewExpiryDate" class="st-key-input" />
             </div>
 
             <div class="adm-field">
@@ -1175,19 +1181,19 @@
                 <input type="text" id="admEditPass" class="st-key-input" placeholder="Password ថ្មី..." autocomplete="off" />
               </div>
               <div class="adm-field">
-                <label for="admEditExpiry">កំណត់រយៈពេលថ្មី (ម៉ោង / ថ្ងៃ / ខែ ឬថ្ងៃម៉ោងផ្ទាល់)</label>
-                <div class="adm-custom-dur-row" id="admEditDurRow">
-                  <input type="number" id="admEditDurValue" class="st-key-input adm-dur-num" min="1" max="9999" placeholder="ចំនួន" />
-                  <div class="adm-unit-group" id="admEditDurUnitGroup" role="group" aria-label="Edit duration unit">
-                    <button type="button" class="adm-unit-btn" data-unit="hours">ម៉ោង</button>
-                    <button type="button" class="adm-unit-btn active" data-unit="days">ថ្ងៃ</button>
-                    <button type="button" class="adm-unit-btn" data-unit="months">ខែ</button>
-                  </div>
-                  <button type="button" class="st-mini-btn adm-apply-dur-btn" id="admApplyEditDurBtn">✓ កំណត់</button>
-                </div>
+                <label for="admEditExpiry">កំណត់រយៈពេលថ្មី (វិនាទី / នាទី / ម៉ោង / ថ្ងៃ / ខែ / ឆ្នាំ)</label>
                 <div class="adm-pass-row">
-                  <input type="datetime-local" id="admEditExpiry" class="st-key-input" />
+                  <input type="datetime-local" id="admEditExpiry" step="1" class="st-key-input adm-dt-input" />
                   <button type="button" class="st-mini-btn" id="admEditLifetimeBtn">∞ គ្មានកំណត់</button>
+                </div>
+                <input type="number" id="admEditDurValue" class="st-key-input" min="1" max="99999" placeholder="បញ្ចូលចំនួនជាលេខ (1, 2, 3...)" inputmode="numeric" />
+                <div class="adm-unit-box" id="admEditDurUnitGroup" role="group" aria-label="Edit duration unit">
+                  <button type="button" class="adm-unit-btn" data-unit="seconds">វិនាទី</button>
+                  <button type="button" class="adm-unit-btn" data-unit="minutes">នាទី</button>
+                  <button type="button" class="adm-unit-btn" data-unit="hours">ម៉ោង</button>
+                  <button type="button" class="adm-unit-btn active" data-unit="days">ថ្ងៃ</button>
+                  <button type="button" class="adm-unit-btn" data-unit="months">ខែ</button>
+                  <button type="button" class="adm-unit-btn" data-unit="years">ឆ្នាំ</button>
                 </div>
               </div>
               <div class="adm-field">
@@ -1240,7 +1246,7 @@
   <!-- Toast Container -->
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
-  <script src="./lk-auth.js?v=20261229b" type="module"></script>
-  <script src="./lk-studio.js?v=20261229b" type="module"></script>
+  <script src="./lk-auth.js?v=20261229c" type="module"></script>
+  <script src="./lk-studio.js?v=20261229c" type="module"></script>
 </body>
 </html>

@@ -4529,18 +4529,21 @@ function parseMultiVideoSrt(rawText) {
 
   // Match:
   // =========================================
-  // VIDEO 1 (video_X.mp4)
+  // VIDEO X (video_X.mp4)  /  VIDEO 1 (video_1.mp4)
   // =========================================
-  // (also accepts single-line === VIDEO 1 (video_X.mp4) === or optional filename)
-  const headerRe = /(?:^|\n)[ \t]*={5,}[ \t]*\n[ \t]*VIDEO[ \t]+(\d+)(?:[ \t]*\(([^)\n]*)\))?[ \t]*\n[ \t]*={5,}[ \t]*(?=\n|$)|(?:^|\n)[ \t]*={3,}[ \t]*VIDEO[ \t]+(\d+)(?:[ \t]*\(([^)\n]*)\))?[ \t]*={3,}[ \t]*(?=\n|$)/gi;
+  // (also accepts single-line === VIDEO 1 (video_1.mp4) === or optional filename)
+  const headerRe = /(?:^|\n)[ \t]*={5,}[ \t]*\n[ \t]*VIDEO[ \t]+([A-Za-z0-9_-]+)(?:[ \t]*\(([^)\n]*)\))?[ \t]*\n[ \t]*={5,}[ \t]*(?=\n|$)|(?:^|\n)[ \t]*={3,}[ \t]*VIDEO[ \t]+([A-Za-z0-9_-]+)(?:[ \t]*\(([^)\n]*)\))?[ \t]*={3,}[ \t]*(?=\n|$)/gi;
 
   const matches = [];
   let m;
   while ((m = headerRe.exec(normalized)) !== null) {
-    const videoNum = Number(m[1] || m[3] || 0);
+    const rawLabel = String(m[1] || m[3] || '').trim();
+    const numParsed = Number(rawLabel);
+    const videoNum = Number.isFinite(numParsed) && numParsed > 0 ? numParsed : matches.length + 1;
     const fileName = String(m[2] || m[4] || '').trim();
     matches.push({
       videoNum,
+      rawLabel,
       fileName,
       startIdx: m.index,
       bodyStart: m.index + m[0].length,
@@ -9135,7 +9138,7 @@ const ApkSettingsModal = {
     const el = $('stGeminiStatus');
     if (el) {
       el.textContent = hasKey
-        ? '✓ Gemini API Key រួចរាល់ — ប្រើបានឥតដែនកំណត់ (Auto-Model & Seamless Fallback)'
+        ? '✓ Gemini API Key រួចរាល់ — ការប្រើប្រាស់ឥតដែនកំណត់'
         : 'មិនទាន់មាន Key — កំពុងប្រើប្រព័ន្ធបកប្រែឥតគិតថ្លៃដោយស្វ័យប្រវត្តិ';
       el.style.color = hasKey ? '#34d399' : '';
     }

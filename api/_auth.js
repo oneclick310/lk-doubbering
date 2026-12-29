@@ -76,9 +76,10 @@ function base64UrlDecode(str) {
 
 export function signSessionToken({ username, role, passwordVersion = '' }) {
   const nowSec = Math.floor(Date.now() / 1000);
+  const safeRole = role === 'admin' ? 'admin' : role === 'demo' ? 'demo' : 'user';
   const payload = {
     u: normalizeUsername(username),
-    r: role === 'admin' ? 'admin' : 'user',
+    r: safeRole,
     pv: String(passwordVersion || '').slice(0, 12),
     iat: nowSec,
     exp: nowSec + TOKEN_TTL_SECONDS,
@@ -136,6 +137,7 @@ export function computeDeadlineInfo(expiresAt, nowMs = Date.now()) {
       daysLeft: null,
       hoursLeft: null,
       minutesLeft: null,
+      secondsLeft: null,
     };
   }
 
@@ -149,11 +151,13 @@ export function computeDeadlineInfo(expiresAt, nowMs = Date.now()) {
       daysLeft: null,
       hoursLeft: null,
       minutesLeft: null,
+      secondsLeft: null,
     };
   }
 
   const msLeft = expMs - nowMs;
   const expired = msLeft <= 0;
+  const secondsLeft = expired ? 0 : Math.ceil(msLeft / 1000);
   const minutesLeft = expired ? 0 : Math.ceil(msLeft / (1000 * 60));
   const hoursLeft = expired ? 0 : Math.ceil(msLeft / (1000 * 60 * 60));
   const daysLeft = expired ? 0 : Math.ceil(msLeft / (1000 * 60 * 60 * 24));
@@ -166,6 +170,7 @@ export function computeDeadlineInfo(expiresAt, nowMs = Date.now()) {
     daysLeft,
     hoursLeft,
     minutesLeft,
+    secondsLeft,
   };
 }
 
@@ -173,15 +178,29 @@ export function addDurationToMs(baseMs, value, unit) {
   const v = Number(value);
   if (!Number.isFinite(v) || v <= 0) return null;
   const u = String(unit || 'days').trim().toLowerCase();
+  if (u === 'second' || u === 'seconds' || u === 'sec' || u === 's') {
+    return baseMs + v * 1000;
+  }
+  if (u === 'minute' || u === 'minutes' || u === 'min') {
+    return baseMs + v * 60 * 1000;
+  }
   if (u === 'hour' || u === 'hours' || u === 'h') {
     return baseMs + v * 60 * 60 * 1000;
   }
-  if (u === 'month' || u === 'months' || u === 'm') {
+  if (u === 'month' || u === 'months' || u === 'mo') {
     const d = new Date(baseMs);
     const whole = Math.floor(v);
     const frac = v - whole;
     d.setMonth(d.getMonth() + whole);
     if (frac > 0) d.setTime(d.getTime() + frac * 30 * 24 * 60 * 60 * 1000);
+    return d.getTime();
+  }
+  if (u === 'year' || u === 'years' || u === 'y') {
+    const d = new Date(baseMs);
+    const whole = Math.floor(v);
+    const frac = v - whole;
+    d.setFullYear(d.getFullYear() + whole);
+    if (frac > 0) d.setTime(d.getTime() + frac * 365 * 24 * 60 * 60 * 1000);
     return d.getTime();
   }
   // default: days
@@ -190,8 +209,8 @@ export function addDurationToMs(baseMs, value, unit) {
 
 /**
  * Parse admin-supplied deadline input:
- * - durationValue + durationUnit ("hours" | "days" | "months") -> now + duration
- * - "YYYY-MM-DDTHH:mm" -> exact Cambodia time (+07:00)
+ * - durationValue + durationUnit ("seconds" | "minutes" | "hours" | "days" | "months" | "years") -> now + duration
+ * - "YYYY-MM-DDTHH:mm(:ss)" -> exact Cambodia time (+07:00)
  * - "YYYY-MM-DD" -> end of that day in Cambodia time (UTC+7: 23:59:59+07:00)
  * - Full ISO string -> validated ISO string
  * - durationDays (number > 0) -> now + N days
@@ -295,6 +314,15 @@ export async function saveAppConfig(patch) {
   return next;
 }
 
+export async function getDemosMap() {
+  const map = await storeGetJson(STORE_KEYS.DEMOS, {});
+  return map && typeof map === 'object' && !Array.isArray(map) ? map : {};
+}
+
+export async function saveDemosMap(demosMap) {
+  await storeSetJson(STORE_KEYS.DEMOS, demosMap);
+}
+
 export function sanitizeUserForClient(userObj, nowMs = Date.now()) {
   const dl = computeDeadlineInfo(userObj.expiresAt, nowMs);
   return {
@@ -311,6 +339,7 @@ export function sanitizeUserForClient(userObj, nowMs = Date.now()) {
     daysLeft: dl.daysLeft,
     hoursLeft: dl.hoursLeft,
     minutesLeft: dl.minutesLeft,
+    secondsLeft: dl.secondsLeft,
     msLeft: dl.msLeft,
   };
 }
@@ -400,9 +429,43 @@ export async function authenticateRequest(req) {
         lifetime: true,
         daysLeft: null,
         hoursLeft: null,
+        minutesLeft: null,
+        secondsLeft: null,
         msLeft: null,
       },
     };
+  }
+
+  if (payload.r === 'demo') {
+    const demos = await getDemosMap();
+    const demoRec = demos[payload.u];
+    if (!demoRec) {
+      return {
+        ok: false,
+        status: 401,
+        code: 'EXPIRED',
+        error: 'ការប្រើប្រាស់ Demo រយៈពេល ១ ថ្ងៃបានផុតកំណត់ហើយ។ សូមឆាតទៅ Admin ដើម្បីទទួលបានគណនី។',
+      };
+    }
+    const sanitized = sanitizeUserForClient(
+      {
+        ...demoRec,
+        username: 'Demo (១ ថ្ងៃ)',
+        role: 'demo',
+        active: true,
+      },
+      nowMs
+    );
+    if (sanitized.expired) {
+      return {
+        ok: false,
+        status: 403,
+        code: 'EXPIRED',
+        error: 'ការប្រើប្រាស់ Demo រយៈពេល ១ ថ្ងៃរបស់អ្នកបានផុតកំណត់ហើយ! សូមឆាតទៅ Admin ដើម្បីទទួលបាន Username & Password។',
+        user: sanitized,
+      };
+    }
+    return { ok: true, role: 'demo', user: sanitized };
   }
 
   const users = await getUsersMap();

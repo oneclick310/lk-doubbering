@@ -1,11 +1,14 @@
+import crypto from 'node:crypto';
 import {
   authenticateRequest,
   getAdminRecord,
   getAppConfig,
+  getDemosMap,
   getUsersMap,
   normalizeUsername,
   readJsonBody,
   sanitizeUserForClient,
+  saveDemosMap,
   saveUsersMap,
   sendJson,
   setApiHeaders,
@@ -13,6 +16,23 @@ import {
   verifyPassword,
 } from './_auth.js';
 import { getStorageMode, isPersistentStorageConfigured } from './_store.js';
+
+const DEMO_DURATION_MS = 24 * 60 * 60 * 1000; // Strictly 1 day (24 hours)
+
+function buildDemoDeviceKey(req, rawDeviceId) {
+  const cleaned = String(rawDeviceId || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]/g, '')
+    .slice(0, 48);
+  if (cleaned.length >= 8) return `demo_${cleaned}`;
+  const fwd = String(req.headers?.['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown')
+    .split(',')[0]
+    .trim();
+  const ua = String(req.headers?.['user-agent'] || '').slice(0, 120);
+  const digest = crypto.createHash('sha256').update(`${fwd}|${ua}`).digest('hex').slice(0, 20);
+  return `demo_${digest}`;
+}
 
 export default async function handler(req, res) {
   setApiHeaders(res);
@@ -69,6 +89,71 @@ export default async function handler(req, res) {
     if (req.method === 'POST') {
       const body = await readJsonBody(req);
       const action = String(body.action || queryAction || 'login').trim().toLowerCase();
+
+      if (action === 'demo_login') {
+        const config = await getAppConfig();
+        const meta = {
+          telegramUrl: config.adminTelegramUrl,
+          contactLabel: config.adminContactLabel,
+          storageMode: getStorageMode(),
+          storageConfigured: isPersistentStorageConfigured(),
+          serverNow: new Date().toISOString(),
+        };
+
+        const demoKey = buildDemoDeviceKey(req, body.deviceId);
+        const nowMs = Date.now();
+        const demos = await getDemosMap();
+        let demoRec = demos[demoKey];
+
+        if (!demoRec) {
+          demoRec = {
+            username: 'Demo (១ ថ្ងៃ)',
+            role: 'demo',
+            active: true,
+            note: 'គណនី Demo សាកល្បងរយៈពេល ១ ថ្ងៃ',
+            createdAt: new Date(nowMs).toISOString(),
+            expiresAt: new Date(nowMs + DEMO_DURATION_MS).toISOString(),
+            lastLoginAt: new Date(nowMs).toISOString(),
+          };
+          demos[demoKey] = demoRec;
+          await saveDemosMap(demos);
+        }
+
+        const sanitized = sanitizeUserForClient(
+          {
+            ...demoRec,
+            username: 'Demo (១ ថ្ងៃ)',
+            role: 'demo',
+            active: true,
+          },
+          nowMs
+        );
+
+        if (sanitized.expired) {
+          sendJson(res, 403, {
+            ok: false,
+            code: 'EXPIRED',
+            error: 'ការប្រើប្រាស់ Demo រយៈពេល ១ ថ្ងៃរបស់អ្នកបានផុតកំណត់ហើយ! សូមឆាតទៅ Admin ដើម្បីទទួលបាន Username & Password។',
+            user: sanitized,
+            ...meta,
+          });
+          return;
+        }
+
+        const token = signSessionToken({
+          username: demoKey,
+          role: 'demo',
+          passwordVersion: 'demo1d',
+        });
+
+        sendJson(res, 200, {
+          ok: true,
+          token,
+          user: sanitized,
+          ...meta,
+        });
+        return;
+      }
 
       if (action !== 'login') {
         sendJson(res, 400, { ok: false, error: 'Unsupported action' });

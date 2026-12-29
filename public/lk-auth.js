@@ -1,11 +1,12 @@
 /**
- * LK Doubbering — Authentication Gate, Usage Deadline & Admin Panel Controller
+ * LK Doubbering — Authentication Gate, 1-Day Demo, Usage Deadline & Admin Panel Controller
  * Works seamlessly on Website (Vercel) and Android APK WebView.
  */
 
 const TOKEN_STORAGE_KEY = 'lk_doubbering_auth_token_v1';
 const USER_CACHE_KEY = 'lk_doubbering_auth_user_v1';
-const CHECK_INTERVAL_MS = 5 * 60 * 1000; // Re-verify live deadline every 5 min
+const DEVICE_ID_KEY = 'lk_doubbering_device_id_v1';
+const CHECK_INTERVAL_MS = 3 * 60 * 1000; // Re-verify live deadline with server every 3 min
 
 const $ = (id) => document.getElementById(id);
 
@@ -19,7 +20,23 @@ function showAuthToast(message, isError = false) {
   setTimeout(() => {
     toast.classList.add('toast-out');
     setTimeout(() => toast.remove(), 260);
-  }, 3200);
+  }, 3400);
+}
+
+function getOrCreateDeviceId() {
+  try {
+    let id = localStorage.getItem(DEVICE_ID_KEY);
+    if (id && id.length >= 12) return id;
+    if (window.crypto?.randomUUID) {
+      id = window.crypto.randomUUID().replace(/-/g, '');
+    } else {
+      id = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 14)}`;
+    }
+    localStorage.setItem(DEVICE_ID_KEY, id);
+    return id;
+  } catch {
+    return `dev_${Date.now().toString(36)}`;
+  }
 }
 
 function openExternalLink(url) {
@@ -50,11 +67,11 @@ function formatDateKh(isoStr, includeTime = true) {
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
-      ...(includeTime ? { hour: '2-digit', minute: '2-digit', hour12: false } : {}),
+      ...(includeTime ? { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false } : {}),
     };
     return new Intl.DateTimeFormat('en-GB', opts).format(d).replace(',', ' ·');
   } catch {
-    return d.toISOString().slice(0, includeTime ? 16 : 10).replace('T', ' ');
+    return d.toISOString().slice(0, includeTime ? 19 : 10).replace('T', ' ');
   }
 }
 
@@ -67,18 +84,20 @@ function toCambodiaDateTimeLocalValue(dateObj) {
       day: '2-digit',
       hour: '2-digit',
       minute: '2-digit',
+      second: '2-digit',
       hour12: false,
     }).formatToParts(dateObj);
     const get = (type) => parts.find((p) => p.type === type)?.value || '00';
     const hh = get('hour') === '24' ? '00' : get('hour');
-    return `${get('year')}-${get('month')}-${get('day')}T${hh}:${get('minute')}`;
+    return `${get('year')}-${get('month')}-${get('day')}T${hh}:${get('minute')}:${get('second')}`;
   } catch {
     const y = dateObj.getFullYear();
     const m = String(dateObj.getMonth() + 1).padStart(2, '0');
     const d = String(dateObj.getDate()).padStart(2, '0');
     const hh = String(dateObj.getHours()).padStart(2, '0');
     const mm = String(dateObj.getMinutes()).padStart(2, '0');
-    return `${y}-${m}-${d}T${hh}:${mm}`;
+    const ss = String(dateObj.getSeconds()).padStart(2, '0');
+    return `${y}-${m}-${d}T${hh}:${mm}:${ss}`;
   }
 }
 
@@ -86,15 +105,23 @@ function addDurationToDate(value, unit, baseMs = Date.now()) {
   const v = Number(value);
   if (!Number.isFinite(v) || v <= 0) return null;
   const u = String(unit || 'days').toLowerCase();
-  if (u === 'hours') {
-    return new Date(baseMs + v * 60 * 60 * 1000);
-  }
+  if (u === 'seconds') return new Date(baseMs + v * 1000);
+  if (u === 'minutes') return new Date(baseMs + v * 60 * 1000);
+  if (u === 'hours') return new Date(baseMs + v * 60 * 60 * 1000);
   if (u === 'months') {
     const d = new Date(baseMs);
     const whole = Math.floor(v);
     const frac = v - whole;
     d.setMonth(d.getMonth() + whole);
     if (frac > 0) d.setTime(d.getTime() + frac * 30 * 24 * 60 * 60 * 1000);
+    return d;
+  }
+  if (u === 'years') {
+    const d = new Date(baseMs);
+    const whole = Math.floor(v);
+    const frac = v - whole;
+    d.setFullYear(d.getFullYear() + whole);
+    if (frac > 0) d.setTime(d.getTime() + frac * 365 * 24 * 60 * 60 * 1000);
     return d;
   }
   return new Date(baseMs + v * 24 * 60 * 60 * 1000);
@@ -107,13 +134,20 @@ function isoToDateTimeLocalValue(isoStr) {
   return toCambodiaDateTimeLocalValue(d);
 }
 
-function formatRemainingKh(userObj) {
+function formatRemainingKh(userObj, nowMs = Date.now()) {
   if (!userObj || userObj.lifetime || !userObj.expiresAt) return '∞ គ្មានកំណត់';
-  if (userObj.expired) return 'ផុតកំណត់ហើយ';
-  const msLeft = Number(userObj.msLeft ?? Math.max(0, Date.parse(userObj.expiresAt) - Date.now()));
-  const totalMins = Math.max(1, Math.ceil(msLeft / (1000 * 60)));
+  const expMs = Date.parse(userObj.expiresAt);
+  const msLeft = Number.isFinite(expMs) ? expMs - nowMs : Number(userObj.msLeft || 0);
+  if (userObj.expired || msLeft <= 0) return 'ផុតកំណត់ហើយ';
+
+  const totalSec = Math.max(1, Math.ceil(msLeft / 1000));
+  if (totalSec < 60) {
+    return `នៅសល់ ${totalSec} វិនាទី`;
+  }
+  const totalMins = Math.floor(totalSec / 60);
+  const remSec = totalSec % 60;
   if (totalMins < 60) {
-    return `នៅសល់ ${totalMins} នាទី`;
+    return remSec > 0 ? `នៅសល់ ${totalMins} នាទី ${remSec} វិនាទី` : `នៅសល់ ${totalMins} នាទី`;
   }
   const totalHours = Math.floor(totalMins / 60);
   const remMins = totalMins % 60;
@@ -128,17 +162,25 @@ function formatRemainingKh(userObj) {
   return `នៅសល់ ${Math.ceil(msLeft / (1000 * 60 * 60 * 24))} ថ្ងៃ`;
 }
 
-function generateRandomPassword(len = 8) {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
-  let out = '';
-  const arr = new Uint32Array(len);
-  if (window.crypto?.getRandomValues) {
-    window.crypto.getRandomValues(arr);
-    for (let i = 0; i < len; i++) out += chars[arr[i] % chars.length];
-  } else {
-    for (let i = 0; i < len; i++) out += chars[Math.floor(Math.random() * chars.length)];
-  }
-  return out;
+function buildAutoPasswordFromUsername(rawUsername) {
+  const clean = String(rawUsername || '')
+    .trim()
+    .replace(/\s+/g, '');
+  const base = clean || 'LK';
+  const year = new Date().getFullYear() || 2026;
+  return `${base}@${year}`;
+}
+
+function unitLabelKh(unit) {
+  const map = {
+    seconds: 'វិនាទី',
+    minutes: 'នាទី',
+    hours: 'ម៉ោង',
+    days: 'ថ្ងៃ',
+    months: 'ខែ',
+    years: 'ឆ្នាំ',
+  };
+  return map[unit] || 'ថ្ងៃ';
 }
 
 function escapeHtml(str) {
@@ -161,8 +203,11 @@ const LKAuth = {
   editingUsername: null,
   lastCreatedText: '',
   pollTimer: null,
-  createDurUnit: 'months',
+  countdownTimer: null,
+  createDurUnit: 'days',
+  createUseCustomDur: false,
   editDurUnit: 'days',
+  editUseCustomDur: false,
 
   getToken() {
     if (this.token) return this.token;
@@ -227,7 +272,46 @@ const LKAuth = {
     $('lkLoginForm')?.classList.toggle('hidden', checking);
   },
 
+  stopCountdownTimer() {
+    if (this.countdownTimer) {
+      clearInterval(this.countdownTimer);
+      this.countdownTimer = null;
+    }
+  },
+
+  startCountdownTimer() {
+    this.stopCountdownTimer();
+    const u = this.user;
+    if (!u || u.role === 'admin' || u.lifetime || !u.expiresAt) return;
+
+    const expMs = Date.parse(u.expiresAt);
+    if (!Number.isFinite(expMs)) return;
+
+    // Tick every 1 second so short deadlines (seconds/minutes/hours) & Demo 1-day auto-logout precisely on time!
+    this.countdownTimer = setInterval(() => {
+      const nowMs = Date.now();
+      if (nowMs >= expMs) {
+        this.stopCountdownTimer();
+        const isDemo = this.user?.role === 'demo';
+        this.setToken('', null);
+        this.lockApp(
+          isDemo
+            ? '⏰ ការប្រើប្រាស់ Demo រយៈពេល ១ ថ្ងៃរបស់អ្នកបានផុតកំណត់ហើយ! សូមឆាតទៅ Admin ដើម្បីទទួលបាន Username & Password។'
+            : '⏰ រយៈពេលប្រើប្រាស់គណនីរបស់អ្នកបានផុតកំណត់ហើយ! សូមឆាតទៅ Admin ដើម្បីបន្តសុពលភាព។'
+        );
+        showAuthToast('⏰ ផុតកំណត់ប្រើប្រាស់ — ប្រព័ន្ធបាន Logout ដោយស្វ័យប្រវត្តិ!', true);
+        return;
+      }
+      // Update Deadline UI live when Settings modal is open
+      const modalOpen = !$('apkSettingsModal')?.classList.contains('hidden');
+      if (modalOpen) {
+        this.renderDeadlineTab();
+      }
+    }, 1000);
+  },
+
   lockApp(reasonMessage = '') {
+    this.stopCountdownTimer();
     document.body.classList.add('lk-auth-locked');
     $('lkAuthGate')?.classList.remove('hidden');
     $('apkSettingsModal')?.classList.add('hidden');
@@ -245,6 +329,7 @@ const LKAuth = {
     const isAdmin = this.user?.role === 'admin';
     $('stNavAdminBtn')?.classList.toggle('hidden', !isAdmin);
     this.renderDeadlineTab();
+    this.startCountdownTimer();
   },
 
   applyPublicConfig(meta = {}) {
@@ -278,18 +363,21 @@ const LKAuth = {
     const u = this.user;
     if (!u) return;
 
+    const nowMs = Date.now();
     const isAdmin = u.role === 'admin';
+    const isDemo = u.role === 'demo';
     const isLifetime = isAdmin || u.lifetime || !u.expiresAt;
-    const expired = !isLifetime && Boolean(u.expired);
-    const daysLeft = u.daysLeft;
-    const expiringSoon = !isLifetime && !expired && Number(daysLeft) <= 3;
+    const expMs = u.expiresAt ? Date.parse(u.expiresAt) : NaN;
+    const msLeft = Number.isFinite(expMs) ? Math.max(0, expMs - nowMs) : 0;
+    const expired = !isLifetime && (Boolean(u.expired) || msLeft <= 0);
+    const expiringSoon = !isLifetime && !expired && msLeft <= 3 * 24 * 60 * 60 * 1000;
 
     if ($('stDlUsername')) $('stDlUsername').textContent = u.username || '—';
     if ($('stDlKvUser')) $('stDlKvUser').textContent = u.username || '—';
 
     const roleEl = $('stDlRoleBadge');
     if (roleEl) {
-      roleEl.textContent = isAdmin ? '👑 ADMIN' : '👤 USER';
+      roleEl.textContent = isAdmin ? '👑 ADMIN' : isDemo ? '⚡ DEMO (១ ថ្ងៃ)' : '👤 USER';
       roleEl.classList.toggle('is-admin', isAdmin);
     }
 
@@ -300,7 +388,7 @@ const LKAuth = {
         statusEl.textContent = '● ផុតកំណត់ហើយ';
         statusEl.classList.add('is-expired');
       } else if (expiringSoon) {
-        statusEl.textContent = '● ជិតផុតកំណត់';
+        statusEl.textContent = isDemo ? '● Demo (១ ថ្ងៃ)' : '● ជិតផុតកំណត់';
         statusEl.classList.add('is-soon');
       } else {
         statusEl.textContent = '● សកម្ម';
@@ -316,7 +404,7 @@ const LKAuth = {
     const barFill = $('stDlBarFill');
 
     if (kvCreated) {
-      kvCreated.textContent = u.createdAt ? formatDateKh(u.createdAt, false) : isAdmin ? 'System Admin' : '—';
+      kvCreated.textContent = u.createdAt ? formatDateKh(u.createdAt, true) : isAdmin ? 'System Admin' : '—';
     }
 
     if (isLifetime) {
@@ -333,10 +421,14 @@ const LKAuth = {
       }
     } else {
       const deadlineStr = formatDateKh(u.expiresAt, true);
-      const remainLabel = formatRemainingKh(u);
+      const remainLabel = formatRemainingKh(u, nowMs);
 
       if (mainEl) mainEl.textContent = remainLabel;
-      if (exactEl) exactEl.textContent = `ថ្ងៃផុតកំណត់៖ ${deadlineStr}`;
+      if (exactEl) {
+        exactEl.textContent = isDemo
+          ? `Demo រយៈពេល ១ ថ្ងៃ · ផុតកំណត់៖ ${deadlineStr} (Logout ស្វ័យប្រវត្តិ)`
+          : `ថ្ងៃផុតកំណត់៖ ${deadlineStr}`;
+      }
       if (kvDeadline) kvDeadline.textContent = deadlineStr;
       if (kvLeft) {
         kvLeft.textContent = remainLabel;
@@ -348,11 +440,9 @@ const LKAuth = {
         if (expired) {
           pct = 0;
         } else {
-          const expMs = Date.parse(u.expiresAt);
-          const createdMs = Date.parse(u.createdAt || '') || expMs - 30 * 24 * 60 * 60 * 1000;
-          const totalMs = Math.max(60 * 60 * 1000, expMs - createdMs);
-          const leftMs = Math.max(0, u.msLeft ?? expMs - Date.now());
-          pct = Math.max(4, Math.min(100, Math.round((leftMs / totalMs) * 100)));
+          const createdMs = Date.parse(u.createdAt || '') || expMs - 24 * 60 * 60 * 1000;
+          const totalMs = Math.max(1000, expMs - createdMs);
+          pct = Math.max(2, Math.min(100, Math.round((msLeft / totalMs) * 100)));
         }
         barFill.style.width = `${pct}%`;
         barFill.classList.toggle('is-soon', expiringSoon);
@@ -455,6 +545,38 @@ const LKAuth = {
     }
   },
 
+  async submitDemoLogin() {
+    this.setLoginError('');
+    const btn = $('lkDemoLoginBtn');
+    const txt = $('lkDemoLoginText');
+    if (btn) btn.disabled = true;
+    if (txt) txt.textContent = 'កំពុងបើក Demo រយៈពេល ១ ថ្ងៃ...';
+
+    try {
+      const deviceId = getOrCreateDeviceId();
+      const res = await this.apiFetch('/api/auth', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'demo_login', deviceId }),
+      });
+
+      if (res.data) this.applyPublicConfig(res.data);
+
+      if (!res.ok || !res.data.token || !res.data.user) {
+        this.setLoginError(res.data?.error || 'មិនអាចបើកការប្រើប្រាស់ Demo បានទេ។');
+        return;
+      }
+
+      this.setToken(res.data.token, res.data.user);
+      this.unlockApp();
+      showAuthToast('⚡ ចូលប្រើប្រាស់ Demo ជោគជ័យ (សុពលភាព ១ ថ្ងៃ — ផុតកំណត់ Logout ស្វ័យប្រវត្តិ)!');
+    } catch {
+      this.setLoginError('មិនអាចភ្ជាប់ទៅ Server បានទេ សូមពិនិត្យអ៊ីនធឺណិត។');
+    } finally {
+      if (btn) btn.disabled = false;
+      if (txt) txt.textContent = 'ការប្រើប្រាស់ Demo រយៈពេលខ្លី (១ ថ្ងៃ)';
+    }
+  },
+
   logout() {
     this.setToken('', null);
     this.adminUsers = [];
@@ -499,37 +621,37 @@ const LKAuth = {
     el.classList.add(isError ? 'is-err' : 'is-ok');
   },
 
-  applyCreateCustomDuration(showToastMsg = false) {
+  syncCreateCustomDuration(showToastMsg = false) {
     const val = Number($('admDurValue')?.value || 0);
     const expiryInput = $('admNewExpiryDate');
     if (!Number.isFinite(val) || val <= 0) {
-      if (showToastMsg) showAuthToast('សូមបញ្ចូលចំនួនធំជាង 0', true);
+      this.createUseCustomDur = false;
       return;
     }
+    this.createUseCustomDur = true;
     const target = addDurationToDate(val, this.createDurUnit);
     if (target && expiryInput) {
       expiryInput.value = toCambodiaDateTimeLocalValue(target);
       document.querySelectorAll('#admDurationPresets .adm-preset-btn').forEach((b) => b.classList.remove('active'));
       if (showToastMsg) {
-        const unitKh = this.createDurUnit === 'hours' ? 'ម៉ោង' : this.createDurUnit === 'months' ? 'ខែ' : 'ថ្ងៃ';
-        showAuthToast(`⏳ កំណត់រយៈពេល៖ ${val} ${unitKh}`);
+        showAuthToast(`⏳ កំណត់រយៈពេល៖ ${val} ${unitLabelKh(this.createDurUnit)}`);
       }
     }
   },
 
-  applyEditCustomDuration(showToastMsg = false) {
+  syncEditCustomDuration(showToastMsg = false) {
     const val = Number($('admEditDurValue')?.value || 0);
     const expiryInput = $('admEditExpiry');
     if (!Number.isFinite(val) || val <= 0) {
-      if (showToastMsg) showAuthToast('សូមបញ្ចូលចំនួនធំជាង 0', true);
+      this.editUseCustomDur = false;
       return;
     }
+    this.editUseCustomDur = true;
     const target = addDurationToDate(val, this.editDurUnit);
     if (target && expiryInput) {
       expiryInput.value = toCambodiaDateTimeLocalValue(target);
       if (showToastMsg) {
-        const unitKh = this.editDurUnit === 'hours' ? 'ម៉ោង' : this.editDurUnit === 'months' ? 'ខែ' : 'ថ្ងៃ';
-        showAuthToast(`⏳ កំណត់រយៈពេលថ្មី៖ ${val} ${unitKh}`);
+        showAuthToast(`⏳ កំណត់រយៈពេលថ្មី៖ ${val} ${unitLabelKh(this.editDurUnit)}`);
       }
     }
   },
@@ -636,6 +758,7 @@ const LKAuth = {
     const username = ($('admNewUser')?.value || '').trim();
     const password = ($('admNewPass')?.value || '').trim();
     const expiryDate = ($('admNewExpiryDate')?.value || '').trim();
+    const durVal = Number($('admDurValue')?.value || 0);
     const note = ($('admNewNote')?.value || '').trim();
 
     if (!username || !password) {
@@ -644,7 +767,24 @@ const LKAuth = {
     }
 
     const activePresetUnit = document.querySelector('#admDurationPresets .adm-preset-btn.active')?.dataset?.unit;
-    const expiresAt = activePresetUnit === 'lifetime' || !expiryDate ? 'lifetime' : expiryDate;
+    const payload = {
+      action: 'create_user',
+      username,
+      password,
+      note,
+    };
+
+    if (activePresetUnit === 'lifetime') {
+      payload.expiresAt = 'lifetime';
+    } else if (this.createUseCustomDur && Number.isFinite(durVal) && durVal > 0) {
+      // Send exact durationValue + durationUnit so short durations (seconds/minutes/hours) are computed cleanly on server!
+      payload.durationValue = durVal;
+      payload.durationUnit = this.createDurUnit;
+    } else if (expiryDate) {
+      payload.expiresAt = expiryDate;
+    } else {
+      payload.expiresAt = 'lifetime';
+    }
 
     const btn = $('admCreateUserBtn');
     if (btn) btn.disabled = true;
@@ -653,13 +793,7 @@ const LKAuth = {
     try {
       const res = await this.apiFetch('/api/admin', {
         method: 'POST',
-        body: JSON.stringify({
-          action: 'create_user',
-          username,
-          password,
-          expiresAt,
-          note,
-        }),
+        body: JSON.stringify(payload),
       });
 
       if (!res.ok) {
@@ -698,6 +832,7 @@ const LKAuth = {
     const u = this.adminUsers.find((item) => item.username === username);
     if (!u) return;
     this.editingUsername = u.username;
+    this.editUseCustomDur = false;
     if ($('admEditTargetName')) $('admEditTargetName').textContent = u.username;
     if ($('admEditPass')) $('admEditPass').value = '';
     if ($('admEditDurValue')) $('admEditDurValue').value = '';
@@ -711,7 +846,22 @@ const LKAuth = {
     if (!this.editingUsername) return;
     const password = ($('admEditPass')?.value || '').trim();
     const expiryVal = ($('admEditExpiry')?.value || '').trim();
+    const durVal = Number($('admEditDurValue')?.value || 0);
     const note = ($('admEditNote')?.value || '').trim();
+
+    const payload = {
+      action: 'update_user',
+      username: this.editingUsername,
+      password: password || undefined,
+      note,
+    };
+
+    if (this.editUseCustomDur && Number.isFinite(durVal) && durVal > 0) {
+      payload.durationValue = durVal;
+      payload.durationUnit = this.editDurUnit;
+    } else {
+      payload.expiresAt = expiryVal || 'lifetime';
+    }
 
     const btn = $('admSaveEditBtn');
     if (btn) btn.disabled = true;
@@ -719,13 +869,7 @@ const LKAuth = {
     try {
       const res = await this.apiFetch('/api/admin', {
         method: 'POST',
-        body: JSON.stringify({
-          action: 'update_user',
-          username: this.editingUsername,
-          password: password || undefined,
-          expiresAt: expiryVal || 'lifetime',
-          note,
-        }),
+        body: JSON.stringify(payload),
       });
       if (!res.ok) {
         showAuthToast(res.data?.error || 'មិនអាចរក្សាទុកបានទេ', true);
@@ -880,6 +1024,7 @@ const LKAuth = {
 
   bindUI() {
     $('lkLoginForm')?.addEventListener('submit', (e) => this.submitLogin(e));
+    $('lkDemoLoginBtn')?.addEventListener('click', () => this.submitDemoLogin());
 
     $('lkLoginPassToggle')?.addEventListener('click', () => {
       const inp = $('lkLoginPassword');
@@ -903,14 +1048,14 @@ const LKAuth = {
 
     $('stLogoutBtn')?.addEventListener('click', () => this.logout());
 
-    // Default create expiry = 1 month from now
+    // Default create expiry = 30 days from now
     const expiryInput = $('admNewExpiryDate');
     if (expiryInput && !expiryInput.value) {
-      const defDate = addDurationToDate(1, 'months');
+      const defDate = addDurationToDate(30, 'days');
       if (defDate) expiryInput.value = toCambodiaDateTimeLocalValue(defDate);
     }
 
-    // Preset duration buttons (hours / days / months / lifetime)
+    // Preset duration buttons
     $('admDurationPresets')?.addEventListener('click', (e) => {
       const btn = e.target.closest('.adm-preset-btn[data-unit]');
       if (!btn) return;
@@ -920,10 +1065,13 @@ const LKAuth = {
       const unit = btn.dataset.unit;
       const val = btn.dataset.val;
       if (unit === 'lifetime') {
+        this.createUseCustomDur = false;
+        if ($('admDurValue')) $('admDurValue').value = '';
         if (expiryInput) expiryInput.value = '';
         return;
       }
       this.createDurUnit = unit;
+      this.createUseCustomDur = true;
       if ($('admDurValue')) $('admDurValue').value = val;
       document.querySelectorAll('#admDurUnitGroup .adm-unit-btn').forEach((b) => {
         b.classList.toggle('active', b.dataset.unit === unit);
@@ -932,7 +1080,7 @@ const LKAuth = {
       if (target && expiryInput) expiryInput.value = toCambodiaDateTimeLocalValue(target);
     });
 
-    // Custom duration unit toggle (Hours / Days / Months) for Create User
+    // Stacked 2-box duration controls (Box 1: number, Box 2: វិនាទី/នាទី/ម៉ោង/ថ្ងៃ/ខែ/ឆ្នាំ) for Create User
     $('admDurUnitGroup')?.addEventListener('click', (e) => {
       const btn = e.target.closest('.adm-unit-btn[data-unit]');
       if (!btn) return;
@@ -940,24 +1088,24 @@ const LKAuth = {
       document.querySelectorAll('#admDurUnitGroup .adm-unit-btn').forEach((b) => {
         b.classList.toggle('active', b === btn);
       });
-      this.applyCreateCustomDuration(false);
+      if (!Number($('admDurValue')?.value || 0)) {
+        if ($('admDurValue')) $('admDurValue').value = '1';
+      }
+      this.syncCreateCustomDuration(true);
     });
 
     $('admDurValue')?.addEventListener('input', () => {
-      if (Number($('admDurValue')?.value || 0) > 0) {
-        this.applyCreateCustomDuration(false);
-      }
+      this.syncCreateCustomDuration(false);
     });
 
-    $('admApplyDurBtn')?.addEventListener('click', () => this.applyCreateCustomDuration(true));
-
     expiryInput?.addEventListener('change', () => {
+      this.createUseCustomDur = false;
       document.querySelectorAll('#admDurationPresets .adm-preset-btn').forEach((b) => {
         b.classList.remove('active');
       });
     });
 
-    // Custom duration unit toggle (Hours / Days / Months) for Edit User
+    // Stacked 2-box duration controls for Edit User
     $('admEditDurUnitGroup')?.addEventListener('click', (e) => {
       const btn = e.target.closest('.adm-unit-btn[data-unit]');
       if (!btn) return;
@@ -965,22 +1113,25 @@ const LKAuth = {
       document.querySelectorAll('#admEditDurUnitGroup .adm-unit-btn').forEach((b) => {
         b.classList.toggle('active', b === btn);
       });
-      if (Number($('admEditDurValue')?.value || 0) > 0) {
-        this.applyEditCustomDuration(false);
+      if (!Number($('admEditDurValue')?.value || 0)) {
+        if ($('admEditDurValue')) $('admEditDurValue').value = '1';
       }
+      this.syncEditCustomDuration(true);
     });
 
     $('admEditDurValue')?.addEventListener('input', () => {
-      if (Number($('admEditDurValue')?.value || 0) > 0) {
-        this.applyEditCustomDuration(false);
-      }
+      this.syncEditCustomDuration(false);
     });
 
-    $('admApplyEditDurBtn')?.addEventListener('click', () => this.applyEditCustomDuration(true));
+    $('admEditExpiry')?.addEventListener('change', () => {
+      this.editUseCustomDur = false;
+    });
 
+    // Auto Password button -> (ឈ្មោះ User@2026) e.g. LK@2026
     $('admGenPassBtn')?.addEventListener('click', () => {
       const inp = $('admNewPass');
-      if (inp) inp.value = generateRandomPassword(8);
+      const userVal = $('admNewUser')?.value || '';
+      if (inp) inp.value = buildAutoPasswordFromUsername(userVal);
     });
 
     $('admCreateUserBtn')?.addEventListener('click', () => this.createUser());
@@ -1014,10 +1165,12 @@ const LKAuth = {
 
     $('admCancelEditBtn')?.addEventListener('click', () => {
       this.editingUsername = null;
+      this.editUseCustomDur = false;
       $('admEditBox')?.classList.add('hidden');
     });
 
     $('admEditLifetimeBtn')?.addEventListener('click', () => {
+      this.editUseCustomDur = false;
       if ($('admEditExpiry')) $('admEditExpiry').value = '';
       if ($('admEditDurValue')) $('admEditDurValue').value = '';
     });
