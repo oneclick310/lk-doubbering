@@ -119,6 +119,16 @@ export default async function handler(req, res) {
           await saveDemosMap(demos);
         }
 
+        if (demoRec.active === false) {
+          sendJson(res, 403, {
+            ok: false,
+            code: 'DISABLED',
+            error: 'គណនី Demo នេះត្រូវបានផ្អាកដោយ Admin។ សូមឆាតទៅ Admin ដើម្បីទទួលបានគណនី Pro។',
+            ...meta,
+          });
+          return;
+        }
+
         const sanitized = sanitizeUserForClient(
           {
             ...demoRec,

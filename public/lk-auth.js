@@ -396,7 +396,7 @@ const LKAuth = {
 
     const roleEl = $('stDlRoleBadge');
     if (roleEl) {
-      roleEl.textContent = isAdmin ? '👑 ADMIN' : isDemo ? '⚡ DEMO (១ ថ្ងៃ)' : '👤 USER';
+      roleEl.textContent = isAdmin ? '👑 Admin · Pro' : isDemo ? '⚡ (Demo) · ១ ថ្ងៃ' : '⭐ Pro';
       roleEl.classList.toggle('is-admin', isAdmin);
     }
 
@@ -723,6 +723,8 @@ const LKAuth = {
       if (!query) return true;
       return (
         String(u.username || '').toLowerCase().includes(query) ||
+        String(u.displayName || '').toLowerCase().includes(query) ||
+        String(u.plan || '').toLowerCase().includes(query) ||
         String(u.note || '').toLowerCase().includes(query)
       );
     });
@@ -738,8 +740,10 @@ const LKAuth = {
 
     listEl.innerHTML = filtered
       .map((u) => {
-        const disabled = u.active === false;
-        const expired = !disabled && !u.lifetime && Boolean(u.expired);
+        const isAdminRow = u.role === 'admin' || Boolean(u.isAdmin);
+        const isDemoRow = u.role === 'demo' || Boolean(u.isDemo);
+        const disabled = !isAdminRow && u.active === false;
+        const expired = !isAdminRow && !disabled && !u.lifetime && Boolean(u.expired);
         const badgeCls = disabled ? 'is-disabled' : expired ? 'is-expired' : 'is-active';
         const badgeText = disabled ? 'បានបិទ' : expired ? 'ផុតកំណត់' : 'សកម្ម';
 
@@ -751,22 +755,43 @@ const LKAuth = {
         }
 
         const safeUser = escapeHtml(u.username);
+        const safeLabel = escapeHtml(u.displayName || u.username);
+        const icon = isAdminRow ? '👑' : '👤';
+        const planTagHtml = isDemoRow
+          ? '<span class="adm-plan-tag is-demo">(Demo)</span>'
+          : '<span class="adm-plan-tag is-pro">Pro</span>';
         const safeNote = u.note ? `<div class="adm-u-note">📝 ${escapeHtml(u.note)}</div>` : '';
+
+        let actionsHtml = '';
+        if (!isAdminRow) {
+          if (isDemoRow) {
+            actionsHtml = `
+              <div class="adm-u-actions">
+                <button type="button" class="adm-act-btn ${disabled ? 'is-enable' : 'is-disable'}" data-adm-act="toggle" data-user="${safeUser}">${disabled ? '🔓 បើក' : '🔒 បិទ'}</button>
+                <button type="button" class="adm-act-btn is-del" data-adm-act="delete" data-user="${safeUser}">🗑️</button>
+              </div>
+            `;
+          } else {
+            actionsHtml = `
+              <div class="adm-u-actions">
+                <button type="button" class="adm-act-btn is-extend" data-adm-act="extend30" data-user="${safeUser}">+1 ខែ</button>
+                <button type="button" class="adm-act-btn" data-adm-act="edit" data-user="${safeUser}">✏️ កែ</button>
+                <button type="button" class="adm-act-btn ${disabled ? 'is-enable' : 'is-disable'}" data-adm-act="toggle" data-user="${safeUser}">${disabled ? '🔓 បើក' : '🔒 បិទ'}</button>
+                <button type="button" class="adm-act-btn is-del" data-adm-act="delete" data-user="${safeUser}">🗑️</button>
+              </div>
+            `;
+          }
+        }
 
         return `
           <div class="adm-user-item" data-username="${safeUser}">
             <div class="adm-u-top">
-              <strong class="adm-u-name">👤 ${safeUser}</strong>
+              <strong class="adm-u-name">${icon} ${safeLabel} ${planTagHtml}</strong>
               <span class="adm-u-badge ${badgeCls}">${badgeText}</span>
             </div>
             <div class="adm-u-meta">${escapeHtml(dlLine)}</div>
             ${safeNote}
-            <div class="adm-u-actions">
-              <button type="button" class="adm-act-btn is-extend" data-adm-act="extend30" data-user="${safeUser}">+1 ខែ</button>
-              <button type="button" class="adm-act-btn" data-adm-act="edit" data-user="${safeUser}">✏️ កែ</button>
-              <button type="button" class="adm-act-btn ${disabled ? 'is-enable' : 'is-disable'}" data-adm-act="toggle" data-user="${safeUser}">${disabled ? '🔓 បើក' : '🔒 បិទ'}</button>
-              <button type="button" class="adm-act-btn is-del" data-adm-act="delete" data-user="${safeUser}">🗑️</button>
-            </div>
+            ${actionsHtml}
           </div>
         `;
       })

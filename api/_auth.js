@@ -447,6 +447,14 @@ export async function authenticateRequest(req) {
         error: 'ការប្រើប្រាស់ Demo រយៈពេល ១ ថ្ងៃបានផុតកំណត់ហើយ។ សូមឆាតទៅ Admin ដើម្បីទទួលបានគណនី។',
       };
     }
+    if (demoRec.active === false) {
+      return {
+        ok: false,
+        status: 403,
+        code: 'DISABLED',
+        error: 'គណនី Demo នេះត្រូវបានផ្អាកដោយ Admin។ សូមឆាតទៅ Admin ដើម្បីទទួលបានគណនី Pro។',
+      };
+    }
     const sanitized = sanitizeUserForClient(
       {
         ...demoRec,
