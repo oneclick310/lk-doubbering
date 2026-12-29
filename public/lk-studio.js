@@ -681,7 +681,7 @@ function applyLanguage(lang) {
   if (typeof renderApiKeys === 'function' && els.apiKeysList) {
     renderApiKeys();
   }
-  const hdr = els.scriptList?.querySelector('.script-table-header');
+  const hdr = document.getElementById('scriptTableHeader');
   if (hdr) {
     const isKm = state.lang === 'km';
     const setCol = (sel, txt) => { const el = hdr.querySelector(sel); if (el) el.textContent = txt; };
@@ -1370,29 +1370,29 @@ const KhmerAudioPlayer = {
     if (!el || !this.isPlaying || el.paused) return;
     const baseRate = Math.max(0.5, Math.min(3.0, Number(playbackRate) || 1.0));
     const desired = this.getTargetAudioTime(videoSec);
-    if (Number.isFinite(el.duration) && desired >= el.duration - 0.05) return;
+    if (Number.isFinite(el.duration) && desired >= el.duration - 0.04) return;
 
     const signedDrift = (el.currentTime || 0) - desired;
     const absDrift = Math.abs(signedDrift);
     const now = performance.now();
 
-    // Tight, smooth video-to-voice sync:
-    // - Immediate hard-seek on explicit seek or drift > 150ms (550ms cooldown)
-    // - Gentle +/-4% playbackRate nudge for tiny drift (45ms..150ms) so speech stays locked to subtitles!
-    if (force || (absDrift > 0.15 && now - this.lastDriftFixMs > 550)) {
+    // Ultra-tight video-to-voice lock (prevents voice speaking before subtitle appears!):
+    // - Immediate hard-seek on force or drift > 65ms (260ms cooldown)
+    // - Smooth +/-6% playbackRate nudge for tiny drift (22ms..65ms)
+    if (force || (absDrift > 0.065 && now - this.lastDriftFixMs > 260)) {
       this.lastDriftFixMs = now;
       try { el.playbackRate = baseRate; } catch {}
-      if (absDrift > 0.04) {
+      if (absDrift > 0.025) {
         try { el.currentTime = desired; } catch {}
       }
       return;
     }
 
     let targetRate = baseRate;
-    if (absDrift > 0.045) {
-      targetRate = signedDrift > 0 ? baseRate * 0.96 : baseRate * 1.04;
+    if (absDrift > 0.022) {
+      targetRate = signedDrift > 0 ? baseRate * 0.94 : baseRate * 1.06;
     }
-    if (Math.abs((el.playbackRate || 1) - targetRate) > 0.006) {
+    if (Math.abs((el.playbackRate || 1) - targetRate) > 0.005) {
       try { el.playbackRate = targetRate; } catch {}
     }
   },
@@ -1401,14 +1401,14 @@ const KhmerAudioPlayer = {
     this.stopSyncLoop();
     if (!videoEl) return;
     this.syncTargetVideo = videoEl;
-    // 120ms sync loop keeps Khmer voice tightly locked to video & subtitles with minimal CPU
+    // 60ms sync loop locks Khmer voice strictly to video frames & on-screen subtitles
     this.syncTimerId = setInterval(() => {
       if (!this.isPlaying || !this.syncTargetVideo || this.syncTargetVideo.paused) {
         this.stopSyncLoop();
         return;
       }
       this.syncTo(this.syncTargetVideo.currentTime || 0, this.syncTargetVideo.playbackRate || 1.0, false);
-    }, 120);
+    }, 60);
   },
 
   stopSyncLoop() {
@@ -2059,6 +2059,27 @@ function bgYield() {
   return BackgroundKeepAlive.sleep(4);
 }
 
+// ---------- Full-UI Lock While Dubbing (Blocks ALL Clicks Until All 3 Stages Hit 100%) ----------
+function setDubbingUiLock(locked) {
+  const isLocked = Boolean(locked);
+  document.body.classList.toggle('lk-dubbing-locked', isLocked);
+  if (els.dubFinishBtn) els.dubFinishBtn.disabled = isLocked;
+  if (els.dubMainBtn) els.dubMainBtn.disabled = isLocked;
+}
+
+['click', 'mousedown', 'pointerdown', 'keydown', 'submit', 'change'].forEach((evtName) => {
+  window.addEventListener(
+    evtName,
+    (e) => {
+      if (!state.isRunning) return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+    },
+    true
+  );
+});
+
 // ---------- Compact Inline AI Progress Controller (0% → 100% per stage) ----------
 function setStepProgress(stepNum, status, pct, detail = '') {
   const clamped = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
@@ -2069,11 +2090,24 @@ function setStepProgress(stepNum, status, pct, detail = '') {
       : '';
     els.inlineAiPct.textContent = `${clamped}%${cleanDetail}`;
   }
+  const chip = document.getElementById(`stageChip${stepNum}`);
+  const chipPct = document.getElementById(`stageChipPct${stepNum}`);
+  if (chipPct) chipPct.textContent = `${clamped}%`;
+  if (chip) {
+    chip.classList.toggle('is-active', status === 'active');
+    chip.classList.toggle('is-done', status === 'done' || clamped >= 100);
+  }
 }
 
 function resetPipelineUI() {
   if (els.pipelineProgress) els.pipelineProgress.style.width = '0%';
   if (els.inlineAiPct) els.inlineAiPct.textContent = '0%';
+  for (let s = 1; s <= 3; s++) {
+    const chip = document.getElementById(`stageChip${s}`);
+    const chipPct = document.getElementById(`stageChipPct${s}`);
+    if (chipPct) chipPct.textContent = '0%';
+    if (chip) chip.classList.remove('is-active', 'is-done');
+  }
 }
 
 // ---------- Center Panel Script Table Visibility & Rendering ----------
@@ -2089,24 +2123,11 @@ function renderScriptList() {
   updateSegmentCounterText();
   if (state.segments.length === 0) {
     els.scriptEmpty?.classList.remove('hidden');
-    els.openSpeakerModalBtn?.classList.add('hidden');
     els.scriptList.innerHTML = '';
     return;
   }
 
   els.scriptEmpty?.classList.add('hidden');
-  els.openSpeakerModalBtn?.classList.remove('hidden');
-
-  const isKm = state.lang === 'km';
-  const headerHtml = `
-    <div class="script-table-header" role="row">
-      <span class="sth-col sth-time">${isKm ? 'ម៉ោង' : 'Time'}</span>
-      <span class="sth-col sth-speaker">${isKm ? 'តួអង្គ' : 'Voice'}</span>
-      <span class="sth-col sth-orig">${isKm ? 'អត្ថបទដើម' : 'Original'}</span>
-      <span class="sth-col sth-trans">${isKm ? 'អត្ថបទបកប្រែ' : 'Translated'}</span>
-      <span class="sth-col sth-act" aria-hidden="true"></span>
-    </div>
-  `;
 
   const rowsHtml = state.segments
     .map((seg, idx) => {
@@ -2128,7 +2149,7 @@ function renderScriptList() {
     })
     .join('');
 
-  els.scriptList.innerHTML = headerHtml + rowsHtml;
+  els.scriptList.innerHTML = rowsHtml;
   els.scriptList.querySelectorAll('.khmer-input').forEach(autoResizeTextarea);
 }
 
@@ -3239,14 +3260,19 @@ function splitSentenceCues(text, startSec, endSec) {
 }
 
 // =========================================================================
-// ON-SCREEN SUBTITLE VISUAL OCR ASSIST (Reads burned-in video subtitles!)
-// Automatically runs when a video has silent/music gaps with burned-in text.
+// PRIMARY ON-SCREEN VIDEO SUBTITLE EXTRACTOR (Exact Video Timestamp OCR)
+// Captures ONLY the text appearing on the video screen, locked to exact
+// video seconds/minutes (supports Gemini Vision batch + Free Tesseract OCR)
 // =========================================================================
 const OnScreenSubtitleOCR = {
   tesseractMod: null,
 
   async loadTesseract() {
     if (this.tesseractMod) return this.tesseractMod;
+    if (window.Tesseract?.createWorker) {
+      this.tesseractMod = window.Tesseract;
+      return this.tesseractMod;
+    }
     const cdns = [
       'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.esm.min.js',
       'https://unpkg.com/tesseract.js@5.1.1/dist/tesseract.esm.min.js',
@@ -3260,29 +3286,256 @@ const OnScreenSubtitleOCR = {
         }
       } catch {}
     }
+    // Fallback script tag loader for Android WebView / older browsers
+    const scriptUrls = [
+      'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js',
+      'https://unpkg.com/tesseract.js@5.1.1/dist/tesseract.min.js',
+    ];
+    for (const src of scriptUrls) {
+      try {
+        await new Promise((resolve, reject) => {
+          const s = document.createElement('script');
+          s.src = src;
+          s.async = true;
+          s.onload = resolve;
+          s.onerror = reject;
+          document.head.appendChild(s);
+        });
+        if (window.Tesseract?.createWorker) {
+          this.tesseractMod = window.Tesseract;
+          return this.tesseractMod;
+        }
+      } catch {}
+    }
     return null;
   },
 
-  async scanEmptyGaps(file, duration, existingSegments, langHint = 'zh-CN') {
-    if (!file || duration < 1.5 || duration > 360) return [];
+  getSubtitleCropRect(vw, vh) {
+    // If user explicitly positioned the Blur Box over the video's hardcoded subtitles, scan that exact area (+3% margin)
+    const B = state.blur;
+    if (B?.enabled) {
+      const topPct = Math.max(0, Math.min(85, Number(B.top) || 70) - 3);
+      const bottomPct = Math.max(0, Math.min(85, Number(B.bottom) || 6) - 3);
+      const leftPct = Math.max(0, Math.min(40, Number(B.left) || 4) - 2);
+      const rightPct = Math.max(0, Math.min(40, Number(B.right) || 4) - 2);
+      const hPct = Math.max(12, 100 - topPct - bottomPct);
+      const wPct = Math.max(25, 100 - leftPct - rightPct);
+      return {
+        x: Math.floor((leftPct / 100) * vw),
+        y: Math.floor((topPct / 100) * vh),
+        w: Math.max(40, Math.floor((wPct / 100) * vw)),
+        h: Math.max(30, Math.floor((hPct / 100) * vh)),
+      };
+    }
+    // Standard subtitle band (lower 42% of frame — avoids top building signs & channel logos)
+    return {
+      x: Math.floor(vw * 0.03),
+      y: Math.floor(vh * 0.55),
+      w: Math.max(40, Math.floor(vw * 0.94)),
+      h: Math.max(40, Math.floor(vh * 0.40)),
+    };
+  },
 
-    // Find uncovered gaps >= 5.0s where on-screen subtitles may exist without audio speech
-    const sorted = [...existingSegments].sort((a, b) => a.start - b.start);
-    const gaps = [];
-    let cursor = 0;
-    for (const s of sorted) {
-      if (s.start - cursor >= 5.0) {
-        gaps.push({ start: cursor, end: s.start });
+  cleanOcrText(raw) {
+    let s = String(raw || '')
+      .replace(/[\r\n]+/g, ' ')
+      .replace(/[|_~`^*<>\\[\]{}«»=]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    // Remove spurious spaces inserted by OCR between CJK characters (e.g. "你 好 吗" -> "你好吗")
+    s = s.replace(/([\u4E00-\u9FFF\u3040-\u30FF\uAC00-\uD7AF])\s+(?=[\u4E00-\u9FFF\u3040-\u30FF\uAC00-\uD7AF])/g, '$1');
+    // Trim leading/trailing stray punctuation noise
+    s = s.replace(/^[\s.,:;'"\-–—!?/\\•·]+|[\s:;'"\-–—/\\•·]+$/g, '').trim();
+    return s;
+  },
+
+  textSimilarity(a, b) {
+    const s1 = String(a || '').replace(/\s+/g, '').toLowerCase();
+    const s2 = String(b || '').replace(/\s+/g, '').toLowerCase();
+    if (!s1 || !s2) return 0;
+    if (s1 === s2) return 1;
+    if (s1.includes(s2) || s2.includes(s1)) {
+      return Math.min(s1.length, s2.length) / Math.max(s1.length, s2.length);
+    }
+    const counts = new Map();
+    for (const ch of s1) counts.set(ch, (counts.get(ch) || 0) + 1);
+    let overlap = 0;
+    for (const ch of s2) {
+      const c = counts.get(ch) || 0;
+      if (c > 0) {
+        overlap++;
+        counts.set(ch, c - 1);
       }
-      cursor = Math.max(cursor, s.end);
     }
-    if (duration - cursor >= 5.0) {
-      gaps.push({ start: cursor, end: duration });
-    }
-    if (!gaps.length) return [];
+    return (2 * overlap) / (s1.length + s2.length);
+  },
 
+  gridIoU(a, b) {
+    if (!a || !b || a.length !== b.length) return 0;
+    let inter = 0;
+    let uni = 0;
+    for (let i = 0; i < a.length; i++) {
+      const va = a[i] > 0;
+      const vb = b[i] > 0;
+      if (va && vb) inter++;
+      if (va || vb) uni++;
+    }
+    return uni > 0 ? inter / uni : 1;
+  },
+
+  // Binarize subtitle strip cleanly: bright white/yellow subtitle pixels -> crisp black text on pure white background
+  binarizeSubtitleCanvas(ctx, width, height) {
+    const img = ctx.getImageData(0, 0, width, height);
+    const d = img.data;
+    const gridW = 40;
+    const gridH = 14;
+    const grid = new Uint8Array(gridW * gridH);
+    let brightPixels = 0;
+
+    for (let y = 0; y < height; y++) {
+      const gy = Math.min(gridH - 1, Math.floor((y / height) * gridH));
+      for (let x = 0; x < width; x++) {
+        const idx = (y * width + x) * 4;
+        const r = d[idx];
+        const g = d[idx + 1];
+        const b = d[idx + 2];
+        const lum = r * 0.299 + g * 0.587 + b * 0.114;
+        const maxC = Math.max(r, g, b);
+        const minC = Math.min(r, g, b);
+        const sat = maxC > 0 ? (maxC - minC) / maxC : 0;
+        // White subtitles (high lum, low sat) OR yellow/gold subtitles (high R+G, bright)
+        const isWhiteText = lum >= 198 && sat <= 0.34;
+        const isYellowText = r >= 205 && g >= 185 && b <= 155 && lum >= 175;
+        const isText = isWhiteText || isYellowText;
+
+        const vBin = isText ? 0 : 255;
+        d[idx] = d[idx + 1] = d[idx + 2] = vBin;
+        d[idx + 3] = 255;
+
+        if (isText) {
+          brightPixels++;
+          const gx = Math.min(gridW - 1, Math.floor((x / width) * gridW));
+          grid[gy * gridW + gx] = 1;
+        }
+      }
+    }
+
+    ctx.putImageData(img, 0, 0);
+    return {
+      brightRatio: brightPixels / Math.max(1, width * height),
+      grid,
+    };
+  },
+
+  async readSpansWithGeminiVision(spans) {
+    const results = new Array(spans.length).fill('');
+    const batchSize = 10;
+
+    for (let start = 0; start < spans.length; start += batchSize) {
+      if (state.dubAborted) throw new Error('__DUB_STOPPED__');
+      const batch = spans.slice(start, start + batchSize);
+      const parts = [];
+      batch.forEach((sp, offset) => {
+        const idx = start + offset;
+        parts.push({ text: `[Frame #${idx} | ${formatMMSS(sp.start)} -> ${formatMMSS(sp.end)}]` });
+        parts.push({ inline_data: { mime_type: 'image/jpeg', data: sp.jpegBase64 } });
+      });
+      parts.push({
+        text: `You are a precision video subtitle OCR reader.
+STRICT RULES:
+1. Read ONLY the exact on-screen subtitle text visibly printed on each cropped video frame above.
+2. Keep the EXACT original language and characters shown on screen (Chinese, English, Thai, Korean, Vietnamese, Japanese, etc.). Do NOT translate.
+3. Ignore logos, watermarks, background signs, or frames with NO dialogue subtitle (return "" for those).
+4. Return ONLY a valid JSON array matching every frame index:
+[
+  { "i": ${start}, "text": "exact on-screen subtitle text or empty string" }
+]`,
+      });
+
+      const raw = await callGeminiWithRotation(() => ({
+        contents: [{ parts }],
+        generationConfig: {
+          temperature: 0.05,
+          responseMimeType: 'application/json',
+        },
+      }));
+
+      const parsed = parseJsonFromGemini(raw);
+      if (Array.isArray(parsed)) {
+        parsed.forEach((item) => {
+          if (item && typeof item.i === 'number' && item.i >= 0 && item.i < results.length) {
+            results[item.i] = this.cleanOcrText(item.text || '');
+          }
+        });
+      }
+
+      const doneCount = Math.min(spans.length, start + batch.length);
+      const pct = 45 + Math.round((doneCount / spans.length) * 50);
+      setStepProgress(1, 'active', pct, `${doneCount}/${spans.length}`);
+      AIVisualizer.setHeadline(
+        state.lang === 'km'
+          ? `កំពុងអានអក្សរលើវីដេអូ (${doneCount}/${spans.length})...`
+          : `Reading on-screen subtitles (${doneCount}/${spans.length})...`
+      );
+      await bgYield();
+    }
+
+    return results;
+  },
+
+  async readSpansWithTesseract(spans) {
     const tesseract = await this.loadTesseract();
-    if (!tesseract?.createWorker) return [];
+    if (!tesseract?.createWorker) return null;
+
+    const results = new Array(spans.length).fill('');
+    let worker = null;
+    try {
+      AIVisualizer.setHeadline(
+        state.lang === 'km'
+          ? 'កំពុងទាញម៉ាស៊ីនអានអក្សរលើវីដេអូ (OCR)...'
+          : 'Loading on-screen subtitle OCR engine...'
+      );
+      worker = await tesseract.createWorker('chi_sim+eng');
+
+      for (let i = 0; i < spans.length; i++) {
+        if (state.dubAborted) throw new Error('__DUB_STOPPED__');
+        const sp = spans[i];
+        try {
+          const { data: ocrRes } = await worker.recognize(sp.ocrDataUrl);
+          const cleaned = this.cleanOcrText(ocrRes?.text || '');
+          if (cleaned && cleaned.length >= 1 && (ocrRes?.confidence || 0) >= 35 && !isWhisperHallucination(cleaned)) {
+            results[i] = cleaned;
+          }
+        } catch {}
+
+        const pct = 45 + Math.round(((i + 1) / spans.length) * 50);
+        setStepProgress(1, 'active', pct, `${i + 1}/${spans.length}`);
+        AIVisualizer.setHeadline(
+          state.lang === 'km'
+            ? `កំពុងអានអក្សរលើវីដេអូ (${i + 1}/${spans.length})...`
+            : `Reading on-screen subtitles (${i + 1}/${spans.length})...`
+        );
+        await bgYield();
+      }
+      return results;
+    } finally {
+      if (worker) { try { await worker.terminate(); } catch {} }
+    }
+  },
+
+  async extractVideoSubtitles(file, knownDuration = 0) {
+    if (!file || !(file.type || '').startsWith('video/')) return [];
+
+    AIVisualizer.start('transcribe');
+    setStepProgress(1, 'active', 2, '0%');
+    if (els.inlineAiStage) {
+      els.inlineAiStage.textContent = state.lang === 'km' ? '១/៣ អានអក្សរលើវីដេអូ 🎬' : '1/3 ON-SCREEN SUBTITLES 🎬';
+    }
+    AIVisualizer.setHeadline(
+      state.lang === 'km'
+        ? 'កំពុងស្កេនចាប់អក្សរដែលលោតលើវីដេអូតាមវិនាទី...'
+        : 'Scanning on-screen video subtitles by exact timestamp...'
+    );
 
     const tmpUrl = URL.createObjectURL(file);
     const v = document.createElement('video');
@@ -3292,103 +3545,216 @@ const OnScreenSubtitleOCR = {
     v.preload = 'auto';
     v.src = tmpUrl;
 
-    let worker = null;
-    const foundCues = [];
-
     try {
       await new Promise((res, rej) => {
-        const to = setTimeout(() => rej(new Error('ocr video timeout')), 6000);
+        const to = setTimeout(() => rej(new Error('ocr video load timeout')), 10000);
         v.onloadeddata = () => { clearTimeout(to); res(); };
-        v.onerror = () => { clearTimeout(to); rej(new Error('ocr video error')); };
+        v.onerror = () => { clearTimeout(to); rej(new Error('ocr video load error')); };
         v.load();
       });
 
-      const vw = v.videoWidth || 360;
-      const vh = v.videoHeight || 640;
-      // Crop the subtitle band (bottom 34% of frame, excluding extreme 5% edge watermark)
-      const cropY = Math.floor(vh * 0.62);
-      const cropH = Math.max(40, Math.floor(vh * 0.33));
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.min(540, vw);
-      canvas.height = Math.round((cropH / vw) * canvas.width);
-      const ctx = canvas.getContext('2d', { willReadFrequently: true });
-
-      const ocrLang = langHint === 'zh-CN' ? 'chi_sim+eng' : 'eng';
-      worker = await tesseract.createWorker(ocrLang);
-
-      // Sample timestamps every 2.0s inside uncovered gaps (capped at 20 samples so it stays super fast!)
-      const sampleTimes = [];
-      for (const g of gaps) {
-        for (let t = g.start + 0.8; t < g.end - 0.5 && sampleTimes.length < 20; t += 2.0) {
-          sampleTimes.push({ t, gapEnd: g.end });
-        }
+      const duration = Math.max(knownDuration || 0, Number.isFinite(v.duration) ? v.duration : 0);
+      if (duration < 0.8) return [];
+      if (duration > 0) {
+        state.videoDuration = duration;
+        updateQualitySizeEstimates();
       }
 
-      let prevSig = null;
-      for (const { t, gapEnd } of sampleTimes) {
+      const vw = v.videoWidth || 360;
+      const vh = v.videoHeight || 640;
+      const crop = this.getSubtitleCropRect(vw, vh);
+
+      // Compact detection canvas for super-fast frame-change scanning
+      const detCanvas = document.createElement('canvas');
+      detCanvas.width = Math.min(320, crop.w);
+      detCanvas.height = Math.max(48, Math.round((crop.h / crop.w) * detCanvas.width));
+      const detCtx = detCanvas.getContext('2d', { willReadFrequently: true });
+
+      // High-resolution crop canvas for sharp character recognition (Gemini Vision & Tesseract)
+      const hiCanvas = document.createElement('canvas');
+      const hiScale = Math.min(2.0, Math.max(1.0, 720 / Math.max(1, crop.w)));
+      hiCanvas.width = Math.min(960, Math.round(crop.w * hiScale));
+      hiCanvas.height = Math.max(72, Math.round(crop.h * hiScale));
+      const hiCtx = hiCanvas.getContext('2d', { willReadFrequently: true });
+
+      const step = duration <= 180 ? 0.4 : duration <= 360 ? 0.5 : 0.75;
+      const seekTo = async (sec) => {
+        const clamped = Math.max(0, Math.min(duration - 0.05, sec));
         await new Promise((res) => {
-          const to = setTimeout(res, 900);
+          const to = setTimeout(res, 750);
           v.onseeked = () => { clearTimeout(to); res(); };
-          try { v.currentTime = t; } catch { clearTimeout(to); res(); }
+          try { v.currentTime = clamped; } catch { clearTimeout(to); res(); }
         });
+      };
 
-        ctx.drawImage(v, 0, cropY, vw, cropH, 0, 0, canvas.width, canvas.height);
-        const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
-        const d = img.data;
+      // PASS A: Exact timestamp change-detection scan (0% -> 42%)
+      const spans = [];
+      let currentSpan = null;
+      const totalSteps = Math.max(1, Math.ceil(duration / step));
+      let stepIdx = 0;
 
-        // Extract crisp high-contrast bright subtitle text (white/yellow on dark outline)
-        let brightPixels = 0;
-        let sig = 0;
-        for (let i = 0; i < d.length; i += 4) {
-          const lum = d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114;
-          const isText = lum > 195;
-          const vBin = isText ? 0 : 255; // black text on white background for optimal OCR
-          d[i] = d[i + 1] = d[i + 2] = vBin;
-          if (isText) {
-            brightPixels++;
-            sig = (sig + (i % 997)) % 100000;
+      for (let t = 0; t < duration - 0.08; t = Number((t + step).toFixed(2))) {
+        if (state.dubAborted) throw new Error('__DUB_STOPPED__');
+        await seekTo(t);
+        detCtx.drawImage(v, crop.x, crop.y, crop.w, crop.h, 0, 0, detCanvas.width, detCanvas.height);
+        const { brightRatio, grid } = this.binarizeSubtitleCanvas(detCtx, detCanvas.width, detCanvas.height);
+
+        const hasText = brightRatio >= 0.0025 && brightRatio <= 0.48;
+        if (!hasText) {
+          if (currentSpan) {
+            currentSpan.end = Number(Math.max(currentSpan.start + step, t).toFixed(2));
+            spans.push(currentSpan);
+            currentSpan = null;
+          }
+        } else if (!currentSpan) {
+          currentSpan = {
+            start: t,
+            end: Number(Math.min(duration, t + step).toFixed(2)),
+            grid,
+          };
+        } else {
+          const iou = this.gridIoU(currentSpan.grid, grid);
+          if (iou >= 0.66) {
+            currentSpan.end = Number(Math.min(duration, t + step).toFixed(2));
+          } else {
+            // Exact timestamp where on-screen subtitle changed to a new line!
+            currentSpan.end = Number(Math.max(currentSpan.start + 0.25, t).toFixed(2));
+            spans.push(currentSpan);
+            currentSpan = {
+              start: t,
+              end: Number(Math.min(duration, t + step).toFixed(2)),
+              grid,
+            };
           }
         }
-        const brightRatio = brightPixels / (canvas.width * canvas.height);
-        // Skip empty frames or full-white scene flashes
-        if (brightRatio < 0.008 || brightRatio > 0.42) continue;
-        if (prevSig !== null && Math.abs(sig - prevSig) < 120) continue;
-        prevSig = sig;
 
-        ctx.putImageData(img, 0, 0);
-        const { data: ocrRes } = await worker.recognize(canvas);
-        const rawText = cleanRepeatedSpeech(
-          String(ocrRes?.text || '')
-            .replace(/[|_~`^*<>\\[\]{}]/g, ' ')
-            .replace(/\s+/g, ' ')
-            .trim()
-        );
-        if (!rawText || rawText.length < 2 || isWhisperHallucination(rawText)) continue;
-        if ((ocrRes?.confidence || 0) < 42) continue;
+        stepIdx++;
+        if (stepIdx % 4 === 0 || stepIdx === totalSteps) {
+          const pct = Math.min(40, Math.round((stepIdx / totalSteps) * 40));
+          setStepProgress(1, 'active', pct, `${formatMMSS(t)}/${formatMMSS(duration)}`);
+          AIVisualizer.setHeadline(
+            state.lang === 'km'
+              ? `កំពុងស្កេនអក្សរលើវីដេអូ ${formatMMSS(t)} / ${formatMMSS(duration)}...`
+              : `Scanning video subtitles ${formatMMSS(t)} / ${formatMMSS(duration)}...`
+          );
+          await bgYield();
+        }
+      }
+      if (currentSpan) {
+        currentSpan.end = Number(Math.min(duration, currentSpan.end).toFixed(2));
+        spans.push(currentSpan);
+      }
 
-        const prevCue = foundCues[foundCues.length - 1];
-        if (prevCue && prevCue.original === rawText && t - prevCue.end <= 2.4) {
-          prevCue.end = Number(Math.min(gapEnd, t + 1.8).toFixed(2));
+      // Filter ultra-brief flashes (< 0.25s) and cap max spans cleanly
+      const validSpans = spans.filter((s) => s.end - s.start >= 0.25);
+      if (!validSpans.length) return [];
+
+      // Capture sharp midpoint crop images for each unique subtitle span (40% -> 45%)
+      const useGeminiVision = state.settings.geminiEnabled && getActiveApiKeys().length > 0;
+      for (let i = 0; i < validSpans.length; i++) {
+        if (state.dubAborted) throw new Error('__DUB_STOPPED__');
+        const sp = validSpans[i];
+        const midTs = sp.start + (sp.end - sp.start) * 0.5;
+        await seekTo(midTs);
+        hiCtx.drawImage(v, crop.x, crop.y, crop.w, crop.h, 0, 0, hiCanvas.width, hiCanvas.height);
+
+        if (useGeminiVision) {
+          const jpegUrl = hiCanvas.toDataURL('image/jpeg', 0.82);
+          sp.jpegBase64 = jpegUrl.split(',')[1] || '';
+        }
+        // Prepare crisp binarized image for Tesseract fallback/primary
+        this.binarizeSubtitleCanvas(hiCtx, hiCanvas.width, hiCanvas.height);
+        sp.ocrDataUrl = hiCanvas.toDataURL('image/png');
+        if (i % 5 === 0) await bgYield();
+      }
+      setStepProgress(1, 'active', 45, `${validSpans.length} frames`);
+
+      // PASS B: Read exact on-screen text (Gemini Vision if key active, else Free Tesseract OCR)
+      let ocrTexts = null;
+      if (useGeminiVision) {
+        try {
+          ocrTexts = await this.readSpansWithGeminiVision(validSpans);
+        } catch (gemErr) {
+          if (gemErr?.message === '__DUB_STOPPED__') throw gemErr;
+          addLog('info', 'gemini', `Vision OCR switched seamlessly to built-in OCR (${gemErr.message}).`);
+          ocrTexts = null;
+        }
+      }
+      if (!ocrTexts) {
+        ocrTexts = await this.readSpansWithTesseract(validSpans);
+      }
+      if (!ocrTexts) return [];
+
+      // PASS C: Clean, deduplicate consecutive identical subtitles, filter static watermarks
+      const defaultSpk = !isDemoUser() && state.settings.defaultSpeaker === 'Sreymom' ? 'Sreymom' : (state.settings.defaultSpeaker === 'Sreymom' ? 'Sreymom' : 'Piseth');
+      const rawCues = [];
+      for (let i = 0; i < validSpans.length; i++) {
+        const text = this.cleanOcrText(ocrTexts[i] || '');
+        if (!text || text.length < 1) continue;
+        // Ignore pure punctuation/numbers-only noise
+        if (!/[\u4E00-\u9FFF\u3040-\u30FF\uAC00-\uD7AF\u0E00-\u0E7F\u1780-\u17FFa-zA-Z]/.test(text)) continue;
+
+        const sp = validSpans[i];
+        const prev = rawCues[rawCues.length - 1];
+        if (prev && this.textSimilarity(prev.original, text) >= 0.76 && sp.start - prev.end <= 0.85) {
+          // Keep the longer/cleaner reading of the same on-screen line and extend exact end time
+          if (text.length > prev.original.length) prev.original = text;
+          prev.end = sp.end;
         } else {
-          foundCues.push({
-            id: `ocr-${Date.now()}-${foundCues.length}`,
-            start: Number(Math.max(0, t - 0.3).toFixed(2)),
-            end: Number(Math.min(gapEnd, t + 1.8).toFixed(2)),
-            speaker: state.settings.defaultSpeaker === 'Sreymom' ? 'Sreymom' : 'Piseth',
-            original: rawText,
-            khmer: rawText,
+          rawCues.push({
+            id: `ocr-${Date.now()}-${rawCues.length}`,
+            start: sp.start,
+            end: sp.end,
+            speaker: defaultSpk,
+            original: text,
+            khmer: '',
           });
         }
       }
-    } catch {
-      // Visual OCR is a zero-risk enhancer; audio transcription remains primary
+
+      // Drop static channel watermarks (identical short text staying unchanged > 25s)
+      const cleanedCues = rawCues.filter((c) => !(c.end - c.start > 25 && c.original.length <= 14));
+      if (!cleanedCues.length) return [];
+
+      // Guarantee strictly non-overlapping boundaries locked to exact on-screen appearance
+      cleanedCues.sort((a, b) => a.start - b.start);
+      for (let i = 0; i < cleanedCues.length - 1; i++) {
+        const cur = cleanedCues[i];
+        const nxt = cleanedCues[i + 1];
+        if (cur.end > nxt.start - 0.02) {
+          cur.end = Number(Math.max(cur.start + 0.25, nxt.start - 0.02).toFixed(2));
+        }
+      }
+
+      // Optional: if Pro/Admin has Auto (ប្រុស / ស្រី) selected, calibrate speakers on exact subtitle intervals
+      if (!isDemoUser() && state.settings.defaultSpeaker === 'auto') {
+        try {
+          const decoded = await FreeLocalWhisper.decodeFileTo16kPcm(file);
+          if (decoded?.fullPcm?.length) {
+            calibrateVideoSpeakers(cleanedCues, decoded.fullPcm);
+          }
+        } catch {}
+      }
+
+      setStepProgress(1, 'done', 100, `${cleanedCues.length} lines`);
+      addLog(
+        'success',
+        'voice',
+        `✓ ចាប់អក្សរលើវីដេអូបាន ${cleanedCues.length} ជួរ ត្រឹមត្រូវតាមវិនាទី/នាទី (00:00 → ${formatMMSS(duration)})!`
+      );
+      return cleanedCues;
+    } catch (err) {
+      if (err?.message === '__DUB_STOPPED__') throw err;
+      addLog('warn', 'voice', `On-screen OCR fallback note: ${err?.message || err}`);
+      return [];
     } finally {
-      if (worker) { try { await worker.terminate(); } catch {} }
       try { v.removeAttribute('src'); v.load(); } catch {}
       try { URL.revokeObjectURL(tmpUrl); } catch {}
     }
+  },
 
-    return foundCues;
+  async scanEmptyGaps() {
+    return [];
   },
 };
 
@@ -4083,6 +4449,14 @@ ${JSON.stringify(compactInput)}`;
           if (res.gender && state.settings.defaultSpeaker === 'auto' && !isDemoUser()) {
             seg.speaker = normalizeSpeakerGender(res.gender);
           }
+        } else if (seg.original && !isAlreadyMostlyKhmer(seg.original)) {
+          try {
+            const fallbackRes = await callFreeTranslateApi([seg.original], 'auto');
+            if (fallbackRes?.[0]) seg.khmer = String(fallbackRes[0]).trim();
+          } catch {}
+          if (!seg.khmer) seg.khmer = seg.original;
+        } else if (!seg.khmer) {
+          seg.khmer = seg.original || '';
         }
         translatedCount++;
       }
@@ -4605,28 +4979,46 @@ async function runVoiceSynthesis(segments) {
       continue;
     }
 
-    // Lock onset to exact subtitle start, strictly preventing collision with previous line
+    // Measure & trim leading/trailing silence in TTS clip so voice hits exact subtitle onset with zero padding drift
+    let leadTrimSec = 0;
+    let activeClipDur = clip.duration;
+    try {
+      const data = clip.getChannelData(0);
+      const sr = clip.sampleRate || 24000;
+      const thresh = 0.012;
+      let firstNonSilent = 0;
+      while (firstNonSilent < data.length && Math.abs(data[firstNonSilent]) < thresh) firstNonSilent++;
+      let lastNonSilent = data.length - 1;
+      while (lastNonSilent > firstNonSilent && Math.abs(data[lastNonSilent]) < thresh) lastNonSilent--;
+      const leadSec = Math.max(0, firstNonSilent / sr - 0.015);
+      const tailEndSec = Math.min(clip.duration, (lastNonSilent + 1) / sr + 0.03);
+      if (tailEndSec - leadSec >= 0.15) {
+        leadTrimSec = leadSec;
+        activeClipDur = tailEndSec - leadSec;
+      }
+    } catch {}
+
+    // Lock onset strictly to exact subtitle start (NEVER before subtitle appears!), preventing collision with previous line
     const idealStart = Math.max(0, Number(seg.start) || 0);
     const startAt = i === 0 ? idealStart : Math.max(idealStart, prevAudioEnd + 0.02);
-    const nextStart = i + 1 < segments.length ? Math.max(startAt + 0.38, Number(segments[i + 1].start) || totalDuration) : totalDuration;
-    const hardSlot = Math.max(0.35, nextStart - startAt - 0.025);
-    const segDur = Math.max(0.45, (Number(seg.end) || idealStart + 1.5) - idealStart);
-    // Keep speech tightly aligned to the subtitle duration (max +12% tolerance, strictly inside hardSlot)
-    const targetSlot = Math.min(hardSlot, Math.max(segDur, Math.min(hardSlot, segDur * 1.12)));
+    const nextStart = i + 1 < segments.length ? Math.max(startAt + 0.35, Number(segments[i + 1].start) || totalDuration) : totalDuration;
+    const hardSlot = Math.max(0.32, nextStart - startAt - 0.02);
+    const segDur = Math.max(0.4, (Number(seg.end) || idealStart + 1.5) - idealStart);
+    const targetSlot = Math.min(hardSlot, Math.max(segDur, Math.min(hardSlot, segDur * 1.1)));
 
     let playbackRate = 1.0;
-    if (state.settings.timelineFit !== false && clip.duration > targetSlot) {
+    if (state.settings.timelineFit !== false && activeClipDur > targetSlot) {
       const userMaxRate = Math.max(1.35, Number(state.settings.maxCompress) || 1.65);
-      const neededForTarget = clip.duration / targetSlot;
+      const neededForTarget = activeClipDur / targetSlot;
       playbackRate = Math.min(userMaxRate, neededForTarget);
       // If still longer than hardSlot (would talk over next subtitle!), compress cleanly up to 2.15x
-      if (clip.duration / playbackRate > hardSlot) {
-        playbackRate = Math.min(2.15, clip.duration / hardSlot);
+      if (activeClipDur / playbackRate > hardSlot) {
+        playbackRate = Math.min(2.15, activeClipDur / hardSlot);
       }
       if (playbackRate > 1.02) compressedCount++;
     }
 
-    const renderedDur = Math.min(hardSlot, clip.duration / playbackRate);
+    const renderedDur = Math.min(hardSlot, activeClipDur / playbackRate);
     const src = offline.createBufferSource();
     src.buffer = clip;
     src.playbackRate.value = playbackRate;
@@ -4634,7 +5026,7 @@ async function runVoiceSynthesis(segments) {
     const clipGain = offline.createGain();
     clipGain.gain.setValueAtTime(1.0, startAt);
     // Smooth 20ms tail fade if clipped at hardSlot so there is never an abrupt click
-    if (clip.duration / playbackRate > hardSlot + 0.01) {
+    if (activeClipDur / playbackRate > hardSlot + 0.01) {
       const fadeStart = Math.max(startAt, startAt + renderedDur - 0.025);
       clipGain.gain.setValueAtTime(1.0, fadeStart);
       clipGain.gain.linearRampToValueAtTime(0.0, startAt + renderedDur);
@@ -4642,7 +5034,7 @@ async function runVoiceSynthesis(segments) {
 
     src.connect(clipGain);
     clipGain.connect(offline.destination);
-    src.start(startAt, 0, Math.min(clip.duration, renderedDur * playbackRate + 0.01));
+    src.start(startAt, leadTrimSec, Math.min(clip.duration - leadTrimSec, renderedDur * playbackRate + 0.01));
 
     // Store exact rendered voice bounds on segment so on-screen subtitles lock 1:1 with voice!
     seg.audioStart = Number(startAt.toFixed(3));
@@ -4922,7 +5314,7 @@ const TranscribeSetupModal = {
   },
 };
 
-// ---------- Helper: Stage 1 Speech Recognition for a single video file ----------
+// ---------- Helper: Stage 1 On-Screen Video Subtitle Capture (Exact Video Timestamp) ----------
 async function transcribeSingleVideoOnly(file, knownDuration = 0, customSrtSegments = []) {
   if (customSrtSegments.length > 0) {
     AIVisualizer.start('transcribe');
@@ -4933,6 +5325,18 @@ async function transcribeSingleVideoOnly(file, knownDuration = 0, customSrtSegme
     return customSrtSegments.map((s) => ({ ...s }));
   }
 
+  // PRIMARY: Capture ONLY the text appearing on the video screen by exact video second/minute!
+  if (file && (file.type || '').startsWith('video/')) {
+    addLog('audio', 'voice', `Scanning on-screen video subtitles from "${file.name}"...`);
+    const ocrLines = await OnScreenSubtitleOCR.extractVideoSubtitles(file, knownDuration);
+    if (state.dubAborted) throw new Error('__DUB_STOPPED__');
+    if (ocrLines && ocrLines.length > 0) {
+      return ocrLines;
+    }
+    addLog('info', 'voice', `No burned-in on-screen subtitles detected — falling back to speech recognition.`);
+  }
+
+  // FALLBACK (only if video has zero burned-in on-screen subtitles)
   const hasGeminiKey = state.settings.geminiEnabled && getActiveApiKeys().length > 0;
   if (hasGeminiKey) {
     try {
@@ -4953,10 +5357,10 @@ async function transcribeSingleVideoOnly(file, knownDuration = 0, customSrtSegme
   return await FreeLocalWhisper.transcribeVideoFile(file, knownDuration);
 }
 
-// ---------- Main 3-Stage Interactive Confirm Dubbing Orchestrator ----------
-// Stage 1: AI Speech Recognition (or instant Multi-Video SRT Capture!) → Confirm Modal
-// Stage 2: AI Khmer Translation (0% → 100%) → Confirm Modal
-// Stage 3: AI Khmer Voice Synthesis (0% → 100%)
+// ---------- Main Seamless 3-Stage Dubbing Orchestrator (Zero Popups, Full-UI Lock Until 100%) ----------
+// Stage 1: On-Screen Video Text Capture (or Multi-Video SRT) 0% → 100%
+// Stage 2: Original Text → Khmer Translation 0% → 100%
+// Stage 3: Khmer AI Voice Synthesis 0% → 100%
 async function handleDubAction() {
   if (state.isRunning) return;
 
@@ -4979,6 +5383,7 @@ async function handleDubAction() {
 
   state.isRunning = true;
   state.dubAborted = false;
+  setDubbingUiLock(true);
   BackgroundKeepAlive.acquire();
   els.dubMainBtn.disabled = true;
   els.dubMainBtnText.textContent = state.lang === 'km' ? 'កំពុងចាប់ផ្ដើម...' : 'Starting...';
@@ -4986,7 +5391,7 @@ async function handleDubAction() {
 
   try {
     // =========================================================================
-    // MULTI-VIDEO BATCH PIPELINE (2+ Videos — Auto-captures Multi-Video SRT!)
+    // MULTI-VIDEO BATCH PIPELINE (2+ Videos — Zero Popups, 100% Continuous)
     // =========================================================================
     if (hasFolderBatch) {
       const total = state.folderQueue.length;
@@ -5008,13 +5413,9 @@ async function handleDubAction() {
           'gemini',
           `✓ ចាប់យក SRT បាន ${srtMatch.matchedCount}/${total} វីដេអូ — បកប្រែផ្ទាល់តាម SRT ពីវីដេអូទី 1 → ${total}!`
         );
-        showToast(
-          state.lang === 'km'
-            ? `📝 ចាប់យក SRT បាន ${srtMatch.matchedCount}/${total} វីដេអូ — កំពុងបកប្រែតាមលំដាប់!`
-            : `📝 Matched SRT for ${srtMatch.matchedCount}/${total} videos!`
-        );
       }
 
+      // STAGE 1: On-Screen Subtitle Capture / SRT (Video 1 → Video N)
       const allTranscribed = [];
       for (let i = 0; i < total; i++) {
         if (state.dubAborted) throw new Error('__DUB_STOPPED__');
@@ -5025,7 +5426,7 @@ async function handleDubAction() {
         const epSrtSegs = srtMatch.map.get(i) || [];
         els.dubMainBtnText.textContent = epSrtSegs.length
           ? `📝 ចាប់យក SRT (${i + 1}/${total})...`
-          : `AI Speech Recognition (${i + 1}/${total})...`;
+          : `🎬 អានអក្សរលើវីដេអូ (${i + 1}/${total})...`;
 
         try {
           const epDur = ep.duration || (await probeVideoFileDuration(ep.file));
@@ -5043,46 +5444,35 @@ async function handleDubAction() {
 
       if (state.dubAborted) throw new Error('__DUB_STOPPED__');
       if (!allTranscribed.length) {
-        throw new Error(state.lang === 'km' ? 'រកមិនឃើញសំឡេងនិយាយ ឬអក្សរ SRT ក្នុង Folder នេះទេ។' : 'No spoken dialogue or SRT detected in folder.');
+        throw new Error(state.lang === 'km' ? 'រកមិនឃើញអក្សរលើវីដេអូ ឬអក្សរ SRT ក្នុង Folder នេះទេ។' : 'No on-screen subtitles or SRT detected in folder.');
       }
 
+      state.segments = allTranscribed;
+      renderScriptList();
       setStepProgress(1, 'done', 100, `${allTranscribed.length} lines`);
       els.pipelineProgress.style.width = '100%';
       if (els.inlineAiPct) els.inlineAiPct.textContent = '100%';
       if (els.inlineAiStage) {
         els.inlineAiStage.textContent = hasBatchSrt
-          ? `SRT MATCHED (${srtMatch.matchedCount}/${total}) 📝 · 100%`
-          : 'AI SPEECH RECOGNITION 🎧 · 100%';
+          ? `១/៣ ចាប់យក SRT (${srtMatch.matchedCount}/${total}) 📝 · 100%`
+          : '១/៣ អានអក្សរលើវីដេអូ 🎬 · 100%';
       }
-      AIVisualizer.stop(false);
-      await sleep(120);
+      await sleep(100);
 
-      // Pause & pop up Stage 1 Confirm Modal (unless user loaded full multi-video SRT where all videos matched -> fast flow still lets user review/confirm cleanly!)
-      const confirmedStage1 = await TranscribeSetupModal.waitForConfirm({
-        lineCount: allTranscribed.length,
-        epCount: total,
-      });
-      if (!confirmedStage1 || state.dubAborted) {
-        AIVisualizer.stop(true);
-        showToast(state.lang === 'km' ? '⏹ បានបញ្ចប់នៅដំណាក់កាលទី ១។' : 'Finished after Stage 1.');
-        return;
-      }
-
-      // =========================================================================
-      // STAGE 2: AI KHMER TRANSLATION (Video 1 → Video N) → CONFIRM
-      // =========================================================================
-      els.dubMainBtnText.textContent = state.lang === 'km' ? 'AI Khmer Translation...' : 'AI Khmer Translation...';
+      // STAGE 2: Original Text → AI Khmer Translation (Video 1 → Video N)
+      els.dubMainBtnText.textContent = state.lang === 'km' ? '២/៣ បកប្រែជាខ្មែរ...' : '2/3 Khmer Translation...';
       const allTranslated = [];
       for (let i = 0; i < total; i++) {
         if (state.dubAborted) throw new Error('__DUB_STOPPED__');
         const ep = state.folderQueue[i];
         if (!ep.segments?.length) continue;
         selectEpisodeFromQueue(i, true, { skipScriptRender: true });
-        els.dubMainBtnText.textContent = `AI Khmer Translation (${i + 1}/${total})...`;
+        els.dubMainBtnText.textContent = `២/៣ បកប្រែជាខ្មែរ (${i + 1}/${total})...`;
         AIVisualizer.start('translate');
+        if (els.inlineAiStage) els.inlineAiStage.textContent = `២/៣ បកប្រែជាខ្មែរ (${i + 1}/${total}) 🇰🇭`;
         AIVisualizer.setHeadline(
           state.lang === 'km'
-            ? `កំពុងបកប្រែវីដេអូទី ${i + 1}/${total} (${ep.shortLabel})...`
+            ? `កំពុងបកប្រែអត្ថបទដើមទៅខ្មែរ វីដេអូទី ${i + 1}/${total} (${ep.shortLabel})...`
             : `Translating video ${i + 1}/${total} (${ep.shortLabel})...`
         );
         const trLines = await runTranslate(ep.segments, { silentRender: true, keepVisualizer: true });
@@ -5100,22 +5490,11 @@ async function handleDubAction() {
       setStepProgress(2, 'done', 100, `${allTranslated.length} lines`);
       els.pipelineProgress.style.width = '100%';
       if (els.inlineAiPct) els.inlineAiPct.textContent = '100%';
-      if (els.inlineAiStage) els.inlineAiStage.textContent = 'AI KHMER TRANSLATION 🇰🇭 · 100%';
-      AIVisualizer.stop(false);
-      await sleep(120);
+      if (els.inlineAiStage) els.inlineAiStage.textContent = '២/៣ បកប្រែជាខ្មែរ 🇰🇭 · 100%';
+      await sleep(100);
 
-      // Pause & pop up Stage 2 Modal to review/assign Male & Female speakers and Confirm!
-      const confirmedStage2 = await SpeakerAssignModal.waitForStageConfirm('translate');
-      if (!confirmedStage2 || state.dubAborted) {
-        AIVisualizer.stop(true);
-        showToast(state.lang === 'km' ? 'បានរក្សាទុកអត្ថបទបកប្រែខ្មែររួចរាល់។' : 'Saved Khmer translation.');
-        return;
-      }
-
-      // =========================================================================
-      // STAGE 3: AI KHMER VOICE SYNTHESIS (Video 1 → Video N)
-      // =========================================================================
-      els.dubMainBtnText.textContent = state.lang === 'km' ? 'AI Khmer Voice Synthesis...' : 'AI Khmer Voice Synthesis...';
+      // STAGE 3: AI Khmer Voice Synthesis (Video 1 → Video N)
+      els.dubMainBtnText.textContent = state.lang === 'km' ? '៣/៣ បង្កើតសំឡេងខ្មែរ...' : '3/3 Khmer Voice Synthesis...';
       let doneEps = 0;
       for (let i = 0; i < total; i++) {
         if (state.dubAborted) throw new Error('__DUB_STOPPED__');
@@ -5124,9 +5503,9 @@ async function handleDubAction() {
         if (!epSegs.length) continue;
         ep.segments = epSegs.map((s) => ({ ...s }));
         selectEpisodeFromQueue(i, true, { skipScriptRender: true });
-        els.dubMainBtnText.textContent = `AI Khmer Voice Synthesis (${i + 1}/${total})...`;
+        els.dubMainBtnText.textContent = `៣/៣ សំឡេងខ្មែរ (${i + 1}/${total})...`;
+        if (els.inlineAiStage) els.inlineAiStage.textContent = `៣/៣ បង្កើតសំឡេងខ្មែរ (${i + 1}/${total}) 🎙️`;
         await runVoiceSynthesis(ep.segments);
-        // Sync updated audioStart/audioEnd bounds back to consolidated state.segments
         ep.segments.forEach((es) => {
           const matchSeg = state.segments.find((s) => s.id === es.id && s.epIdx === i);
           if (matchSeg) {
@@ -5151,19 +5530,19 @@ async function handleDubAction() {
       setStepProgress(3, 'done', 100, `${doneEps}/${total} eps`);
       els.pipelineProgress.style.width = '100%';
       if (els.inlineAiPct) els.inlineAiPct.textContent = '100%';
-      if (els.inlineAiStage) els.inlineAiStage.textContent = 'AI KHMER VOICE SYNTHESIS 🎙️ · 100%';
+      if (els.inlineAiStage) els.inlineAiStage.textContent = '៣/៣ បង្កើតសំឡេងខ្មែរ 🎙️ · 100%';
       await sleep(180);
       AIVisualizer.stop(true);
 
       showToast(
         state.lang === 'km'
-          ? `🎉 បកប្រែខ្មែររួចរាល់ 100% ទាំង ${doneEps}/${total} ភាគ! ចុច Play ដើម្បីស្តាប់សំឡេងខ្មែរ + ភ្លេងផ្ទៃខាងក្រោយ។`
-          : `🎉 Khmer dubbing 100% complete (${doneEps}/${total} eps)! Press Play to listen.`
+          ? `🎉 បកប្រែខ្មែររួចរាល់ 100% ទាំង ៣ ដំណាក់កាល (${doneEps}/${total} ភាគ)!`
+          : `🎉 Khmer dubbing 100% complete across all 3 stages (${doneEps}/${total} eps)!`
       );
       return;
     }
 
-    // ---------------- SINGLE VIDEO 3-STAGE CONFIRM PIPELINE ----------------
+    // ---------------- SINGLE VIDEO SEAMLESS 3-STAGE PIPELINE (0% → 100%) ----------------
     const transcribed = await transcribeSingleVideoOnly(state.videoFile, state.videoDuration, customSrtSegments);
     if (state.dubAborted) throw new Error('__DUB_STOPPED__');
     state.segments = transcribed;
@@ -5172,23 +5551,12 @@ async function handleDubAction() {
     setStepProgress(1, 'done', 100, `${transcribed.length} lines`);
     els.pipelineProgress.style.width = '100%';
     if (els.inlineAiPct) els.inlineAiPct.textContent = '100%';
-    if (els.inlineAiStage) els.inlineAiStage.textContent = 'AI SPEECH RECOGNITION 🎧 · 100%';
-    AIVisualizer.stop(false);
-    await sleep(140);
+    if (els.inlineAiStage) els.inlineAiStage.textContent = '១/៣ អានអក្សរលើវីដេអូ 🎬 · 100%';
+    await sleep(100);
 
-    // STAGE 1 CONFIRM (Photo 4 Modal)
-    const confirmedStage1 = await TranscribeSetupModal.waitForConfirm({
-      lineCount: transcribed.length,
-      epCount: 1,
-    });
-    if (!confirmedStage1 || state.dubAborted) {
-      AIVisualizer.stop(true);
-      showToast(state.lang === 'km' ? '⏹ បានបញ្ចប់នៅដំណាក់កាល AI Speech Recognition។' : 'Finished after Stage 1.');
-      return;
-    }
-
-    // STAGE 2: AI KHMER TRANSLATION (0% → 100% in Dub box)
-    els.dubMainBtnText.textContent = state.lang === 'km' ? 'AI Khmer Translation...' : 'AI Khmer Translation...';
+    // STAGE 2: Translate directly from Original text → Khmer (0% → 100%)
+    els.dubMainBtnText.textContent = state.lang === 'km' ? '២/៣ បកប្រែជាខ្មែរ...' : '2/3 Khmer Translation...';
+    if (els.inlineAiStage) els.inlineAiStage.textContent = '២/៣ បកប្រែជាខ្មែរ 🇰🇭';
     const translated = await runTranslate(state.segments, { silentRender: false });
     if (state.dubAborted) throw new Error('__DUB_STOPPED__');
     state.segments = translated;
@@ -5197,20 +5565,12 @@ async function handleDubAction() {
     setStepProgress(2, 'done', 100, `${translated.length} lines`);
     els.pipelineProgress.style.width = '100%';
     if (els.inlineAiPct) els.inlineAiPct.textContent = '100%';
-    if (els.inlineAiStage) els.inlineAiStage.textContent = 'AI KHMER TRANSLATION 🇰🇭 · 100%';
-    AIVisualizer.stop(false);
-    await sleep(160);
+    if (els.inlineAiStage) els.inlineAiStage.textContent = '២/៣ បកប្រែជាខ្មែរ 🇰🇭 · 100%';
+    await sleep(100);
 
-    // STAGE 2 CONFIRM (Photo 5 Modal — review/edit Male & Female characters before Voice Synthesis!)
-    const confirmedStage2 = await SpeakerAssignModal.waitForStageConfirm('translate');
-    if (!confirmedStage2 || state.dubAborted) {
-      AIVisualizer.stop(true);
-      showToast(state.lang === 'km' ? 'បានរក្សាទុកអត្ថបទបកប្រែខ្មែររួចរាល់។' : 'Saved Khmer translation.');
-      return;
-    }
-
-    // STAGE 3: AI KHMER VOICE SYNTHESIS (0% → 100% in Dub box)
-    els.dubMainBtnText.textContent = state.lang === 'km' ? 'AI Khmer Voice Synthesis...' : 'AI Khmer Voice Synthesis...';
+    // STAGE 3: AI Khmer Voice Synthesis (0% → 100%)
+    els.dubMainBtnText.textContent = state.lang === 'km' ? '៣/៣ បង្កើតសំឡេងខ្មែរ...' : '3/3 Khmer Voice Synthesis...';
+    if (els.inlineAiStage) els.inlineAiStage.textContent = '៣/៣ បង្កើតសំឡេងខ្មែរ 🎙️';
     await runVoiceSynthesis(state.segments);
     if (state.dubAborted) throw new Error('__DUB_STOPPED__');
     updateAudioModeUI();
@@ -5219,15 +5579,15 @@ async function handleDubAction() {
     setStepProgress(3, 'done', 100, `${state.segments.length} clips`);
     els.pipelineProgress.style.width = '100%';
     if (els.inlineAiPct) els.inlineAiPct.textContent = '100%';
-    if (els.inlineAiStage) els.inlineAiStage.textContent = 'AI KHMER VOICE SYNTHESIS 🎙️ · 100%';
-    await sleep(220);
+    if (els.inlineAiStage) els.inlineAiStage.textContent = '៣/៣ បង្កើតសំឡេងខ្មែរ 🎙️ · 100%';
+    await sleep(200);
     AIVisualizer.stop(true);
 
-    addLog('success', 'voice', '✓ AI Khmer Voice Synthesis 100% complete! Press Play to listen with background music.');
+    addLog('success', 'voice', '✓ All 3 stages 100% complete! Press Play to watch synced Khmer video.');
     showToast(
       state.lang === 'km'
-        ? '✅ បកប្រែជាខ្មែររួចរាល់ 100%! ចុច Play ដើម្បីស្តាប់សំឡេងខ្មែរ និងភ្លេងផ្ទៃខាងក្រោយ។'
-        : '✅ Khmer dubbing 100% complete! Press Play to listen with background music.'
+        ? '✅ បកប្រែជាខ្មែររួចរាល់ 100% ទាំង ៣ ដំណាក់កាល! ឥឡូវអ្នកអាចចុច Play ឬប្រើមុខងារផ្សេងៗបាន។'
+        : '✅ Khmer dubbing 100% complete across all 3 stages! You can now play or export.'
     );
   } catch (err) {
     AIVisualizer.stop(true);
@@ -5242,6 +5602,7 @@ async function handleDubAction() {
     BackgroundKeepAlive.release();
     state.isRunning = false;
     state.dubAborted = false;
+    setDubbingUiLock(false);
     els.dubMainBtn.disabled = false;
     els.dubMainBtnText.textContent = t('dubToKhmer');
   }
@@ -5645,36 +6006,20 @@ const ExportDubModal = {
   },
 
   open() {
-    this.isOpen = true;
+    // Inline Tab 4 sync only — popup modal removed per user request
+    this.isOpen = false;
     this.refreshResOptions();
     this.updateBatchModeUI();
 
-    if (els.expBgSfxSlider) els.expBgSfxSlider.value = String(state.audioMix.bgSound);
-    if (els.expBgSfxVal) els.expBgSfxVal.textContent = `${state.audioMix.bgSound}%`;
-    if (els.expDubTtsSlider) els.expDubTtsSlider.value = String(state.audioMix.aiVoice);
-    if (els.expDubTtsVal) els.expDubTtsVal.textContent = `${state.audioMix.aiVoice}%`;
     if (els.expModalResSelect) els.expModalResSelect.value = state.exportOpts.resolution || state.settings.exportQuality || '1080p';
     if (els.expModalQualitySelect) els.expModalQualitySelect.value = state.exportOpts.qualityTier || 'balanced';
     if (els.expAutoDuckToggle) els.expAutoDuckToggle.checked = Boolean(state.exportOpts.autoDuck);
     if (els.expBurnSubToggle) els.expBurnSubToggle.checked = Boolean(state.settings.subBurn);
-    if (els.expRecapAutoCutToggle) els.expRecapAutoCutToggle.checked = Boolean(state.exportOpts.recapAutoCut);
-    if (els.expSavePathInput) {
-      els.expSavePathInput.value = state.exportOpts.saveDirName
-        ? `📁 ${state.exportOpts.saveDirName}`
-        : 'Downloads / Gallery (Default)';
-    }
     this.syncBurnLabel();
-
-    els.exportDubModal?.classList.remove('hidden');
-    document.body.style.overflow = 'hidden';
   },
 
   close() {
-    if (!this.isOpen) return;
     this.isOpen = false;
-    els.exportDubModal?.classList.add('hidden');
-    document.body.style.overflow = '';
-    VideoFrameKeeper.restoreVisibleFrame();
   },
 
   async pickSaveFolder() {
@@ -5706,7 +6051,7 @@ const ExportDubModal = {
   },
 };
 
-// ---------- Replay Synced Video + 3-Channel Audio ----------
+// ---------- Replay Synced Video + 3-Channel Audio (Video-First Startup = Zero Early Voice!) ----------
 function stopReplay() {
   state.isReplaying = false;
   els.videoPlayer.pause();
@@ -5714,6 +6059,37 @@ function stopReplay() {
   window.speechSynthesis?.cancel();
   els.dubActiveBadge?.classList.add('hidden');
   updatePlayOverlayIcon(false);
+}
+
+async function startSyncedVideoAndDub(seekToSec = null) {
+  const dubbed = hasKhmerDub();
+  if (dubbed) {
+    // Unlock audio synchronously inside the user tap/click gesture (required on iOS Safari)
+    KhmerAudioPlayer.unlockSync();
+    LiveAudioMixer.ensureLiveGraph();
+    els.dubActiveBadge?.classList.remove('hidden');
+  } else {
+    LiveAudioMixer.applyVolumes();
+    els.dubActiveBadge?.classList.add('hidden');
+  }
+
+  if (typeof seekToSec === 'number' && Number.isFinite(seekToSec)) {
+    try { els.videoPlayer.currentTime = Math.max(0, seekToSec); } catch {}
+  }
+
+  // Start VIDEO playback FIRST so the MP4 decoder paints frames before Khmer audio begins
+  // (Prevents the lightweight WAV audio from starting 200-500ms BEFORE the video & subtitles!)
+  await els.videoPlayer.play().catch(() => {});
+
+  const exactVideoSec = els.videoPlayer.currentTime || 0;
+  updateLiveSubtitleAndHighlight(exactVideoSec);
+
+  if (dubbed && !els.videoPlayer.paused) {
+    await KhmerAudioPlayer.playFrom(exactVideoSec, els.videoPlayer, els.videoPlayer.playbackRate || 1.0);
+    KhmerAudioPlayer.syncTo(els.videoPlayer.currentTime || 0, els.videoPlayer.playbackRate || 1.0, true);
+    KhmerAudioPlayer.startSyncLoop(els.videoPlayer);
+  }
+  updatePlayOverlayIcon(!els.videoPlayer.paused);
 }
 
 async function toggleReplay() {
@@ -5727,30 +6103,12 @@ async function toggleReplay() {
     return;
   }
 
-  const dubbed = hasKhmerDub();
-  if (dubbed) KhmerAudioPlayer.unlockSync();
-
   state.isReplaying = true;
-  els.dubActiveBadge?.classList.toggle('hidden', !dubbed);
-
   if (state.videoUrl) {
-    if (dubbed) {
-      LiveAudioMixer.ensureLiveGraph();
-    } else {
-      LiveAudioMixer.applyVolumes();
-    }
-    els.videoPlayer.currentTime = 0;
-    const playTasks = [els.videoPlayer.play().catch(() => {})];
-    if (dubbed) {
-      playTasks.push(KhmerAudioPlayer.playFrom(0, els.videoPlayer, els.videoPlayer.playbackRate || 1.0));
-    }
-    await Promise.all(playTasks);
-    if (dubbed) {
-      KhmerAudioPlayer.syncTo(els.videoPlayer.currentTime || 0, els.videoPlayer.playbackRate || 1.0, true);
-      KhmerAudioPlayer.startSyncLoop(els.videoPlayer);
-    }
-    updatePlayOverlayIcon(true);
-  } else if (dubbed) {
+    await startSyncedVideoAndDub(0);
+  } else if (hasKhmerDub()) {
+    KhmerAudioPlayer.unlockSync();
+    els.dubActiveBadge?.classList.remove('hidden');
     await KhmerAudioPlayer.playFrom(0);
   }
 }
@@ -5761,6 +6119,39 @@ function updatePlayOverlayIcon(playing) {
   els.pauseIconSvg.classList.toggle('hidden', !playing);
 }
 
+// Shared exact segment lookup used by BOTH Live Preview AND MP4 Video Export
+function findActiveSegmentAtTime(segments, currentSec, epIdxFilter = null) {
+  if (!Array.isArray(segments) || segments.length === 0) return { seg: null, idx: -1 };
+  const syncAdjSec = Math.max(0, (Number(currentSec) || 0) - (Number(state.settings.syncOffsetMs) || 0) / 1000);
+
+  const epIndices = [];
+  for (let i = 0; i < segments.length; i++) {
+    const s = segments[i];
+    if (epIdxFilter !== null && typeof s.epIdx === 'number' && s.epIdx !== epIdxFilter) continue;
+    epIndices.push(i);
+  }
+
+  for (let k = 0; k < epIndices.length; k++) {
+    const idx = epIndices[k];
+    const s = segments[idx];
+    const sStart = Number.isFinite(s.audioStart) ? s.audioStart : Number(s.start) || 0;
+    const rawEnd = Number.isFinite(s.audioEnd)
+      ? Math.max(s.audioEnd, Number(s.end) || s.audioEnd)
+      : Number(s.end) || sStart + 1.5;
+    const nextSeg = k + 1 < epIndices.length ? segments[epIndices[k + 1]] : null;
+    const nextStart = nextSeg
+      ? (Number.isFinite(nextSeg.audioStart) ? nextSeg.audioStart : Number(nextSeg.start) || Infinity)
+      : Infinity;
+    // Strictly cut off before next subtitle/voice begins so speech & text stay 1:1
+    const sEnd = Math.min(nextStart - 0.01, rawEnd + 0.02);
+
+    if (syncAdjSec >= sStart - 0.015 && syncAdjSec <= sEnd) {
+      return { seg: s, idx };
+    }
+  }
+  return { seg: null, idx: -1 };
+}
+
 let lastHighlightedRowIdx = -1;
 let lastRenderedSubtitleText = null;
 const LiveScriptTracker = {
@@ -5768,14 +6159,14 @@ const LiveScriptTracker = {
   start() {
     this.stop();
     if (!state.segments || state.segments.length === 0) return;
-    // Smooth 12Hz (~85ms) tracker avoids 60fps layout thrashing while staying crisp for subtitle/row sync
+    // Crisp 30Hz (33ms) tracker so subtitles appear on the exact frame the voice starts
     this.timerId = setInterval(() => {
       if (!els.videoPlayer || els.videoPlayer.paused || els.videoPlayer.ended || state.segments.length === 0) {
         this.stop();
         return;
       }
       updateLiveSubtitleAndHighlight(els.videoPlayer.currentTime || 0);
-    }, 50);
+    }, 33);
   },
   stop() {
     if (this.timerId) {
@@ -5794,36 +6185,8 @@ function updateLiveSubtitleAndHighlight(currentSec) {
     return;
   }
 
-  let activeSeg = null;
-  let activeIdx = -1;
-  const hasFolder = state.folderQueue.length > 0 && state.activeEpisodeIdx >= 0;
-  // Account for user's audio sync offset so subtitles & Khmer speech stay 100% locked together
-  const syncAdjSec = Math.max(0, (Number(currentSec) || 0) - (Number(state.settings.syncOffsetMs) || 0) / 1000);
-
-  // Build episode-filtered index list so we can check next segment boundary cleanly
-  const epIndices = [];
-  for (let i = 0; i < state.segments.length; i++) {
-    const s = state.segments[i];
-    if (hasFolder && typeof s.epIdx === 'number' && s.epIdx !== state.activeEpisodeIdx) continue;
-    epIndices.push(i);
-  }
-
-  for (let k = 0; k < epIndices.length; k++) {
-    const idx = epIndices[k];
-    const s = state.segments[idx];
-    const sStart = Number.isFinite(s.audioStart) ? s.audioStart : Number(s.start) || 0;
-    const rawEnd = Number.isFinite(s.audioEnd) ? Math.max(s.audioEnd, Number(s.end) || s.audioEnd) : Number(s.end) || sStart + 1.5;
-    const nextSeg = k + 1 < epIndices.length ? state.segments[epIndices[k + 1]] : null;
-    const nextStart = nextSeg ? (Number.isFinite(nextSeg.audioStart) ? nextSeg.audioStart : Number(nextSeg.start) || Infinity) : Infinity;
-    // Never bleed past the moment the next subtitle/voice clip begins!
-    const sEnd = Math.min(nextStart - 0.015, rawEnd + 0.05);
-
-    if (syncAdjSec >= sStart - 0.03 && syncAdjSec <= sEnd) {
-      activeSeg = s;
-      activeIdx = idx;
-      break;
-    }
-  }
+  const epFilter = state.folderQueue.length > 0 && state.activeEpisodeIdx >= 0 ? state.activeEpisodeIdx : null;
+  const { seg: activeSeg, idx: activeIdx } = findActiveSegmentAtTime(state.segments, currentSec, epFilter);
 
   // Smoothly duck background music during live Khmer speech so vocals stay crystal-clear
   LiveAudioMixer.setLiveDuck(Boolean(activeSeg));
@@ -6529,7 +6892,7 @@ async function exportSingleEpisodeToBlob({
       drawCanvasMarquee(ctx, cur, width, height);
       drawCanvasLogo(ctx, width, height);
 
-      const seg = activeExportSegs.find((s) => cur >= s.start - 0.08 && cur <= s.end + 0.12);
+      const { seg } = findActiveSegmentAtTime(activeExportSegs, cur);
       if (bgDuckGain) {
         // Stereo background ducks smoothly to 0.25x during speech; pure mono source deeply gates to 0.02x so zero original voice leaks
         const targetDuck = seg
@@ -6989,7 +7352,7 @@ async function exportMergedEpisodesToBlob({
         drawCanvasMarquee(ctx, completedSec + cur, width, height);
         drawCanvasLogo(ctx, width, height);
 
-        const seg = segs.find((s) => cur >= s.start - 0.08 && cur <= s.end + 0.12);
+        const { seg } = findActiveSegmentAtTime(segs, cur);
         if (bgDuckGain) {
           const targetDuck = seg
             ? isMonoOrigAudio
@@ -8323,28 +8686,10 @@ function bindEvents() {
       return;
     }
 
-    const dubbed = hasKhmerDub();
     if (els.videoPlayer.paused) {
       // Stop any background poster <video> decoder immediately so main playback gets 100% hardware GPU/decoder bandwidth
       VideoFrameKeeper.abortProbe();
-      if (dubbed) {
-        KhmerAudioPlayer.unlockSync();
-        LiveAudioMixer.ensureLiveGraph();
-        els.dubActiveBadge?.classList.remove('hidden');
-      } else {
-        LiveAudioMixer.applyVolumes();
-        els.dubActiveBadge?.classList.add('hidden');
-      }
-      const startPos = els.videoPlayer.currentTime || 0;
-      const playTasks = [els.videoPlayer.play().catch(() => {})];
-      if (dubbed) {
-        playTasks.push(KhmerAudioPlayer.playFrom(startPos, els.videoPlayer, els.videoPlayer.playbackRate || 1.0));
-      }
-      await Promise.all(playTasks);
-      if (dubbed && !KhmerAudioPlayer.syncTimerId) {
-        KhmerAudioPlayer.startSyncLoop(els.videoPlayer);
-      }
-      updatePlayOverlayIcon(true);
+      await startSyncedVideoAndDub(null);
     } else {
       els.videoPlayer.pause();
       KhmerAudioPlayer.stop();
