@@ -135,6 +135,7 @@ export function computeDeadlineInfo(expiresAt, nowMs = Date.now()) {
       msLeft: null,
       daysLeft: null,
       hoursLeft: null,
+      minutesLeft: null,
     };
   }
 
@@ -147,11 +148,13 @@ export function computeDeadlineInfo(expiresAt, nowMs = Date.now()) {
       msLeft: null,
       daysLeft: null,
       hoursLeft: null,
+      minutesLeft: null,
     };
   }
 
   const msLeft = expMs - nowMs;
   const expired = msLeft <= 0;
+  const minutesLeft = expired ? 0 : Math.ceil(msLeft / (1000 * 60));
   const hoursLeft = expired ? 0 : Math.ceil(msLeft / (1000 * 60 * 60));
   const daysLeft = expired ? 0 : Math.ceil(msLeft / (1000 * 60 * 60 * 24));
 
@@ -162,25 +165,58 @@ export function computeDeadlineInfo(expiresAt, nowMs = Date.now()) {
     msLeft: Math.max(0, msLeft),
     daysLeft,
     hoursLeft,
+    minutesLeft,
   };
+}
+
+export function addDurationToMs(baseMs, value, unit) {
+  const v = Number(value);
+  if (!Number.isFinite(v) || v <= 0) return null;
+  const u = String(unit || 'days').trim().toLowerCase();
+  if (u === 'hour' || u === 'hours' || u === 'h') {
+    return baseMs + v * 60 * 60 * 1000;
+  }
+  if (u === 'month' || u === 'months' || u === 'm') {
+    const d = new Date(baseMs);
+    const whole = Math.floor(v);
+    const frac = v - whole;
+    d.setMonth(d.getMonth() + whole);
+    if (frac > 0) d.setTime(d.getTime() + frac * 30 * 24 * 60 * 60 * 1000);
+    return d.getTime();
+  }
+  // default: days
+  return baseMs + v * 24 * 60 * 60 * 1000;
 }
 
 /**
  * Parse admin-supplied deadline input:
+ * - durationValue + durationUnit ("hours" | "days" | "months") -> now + duration
+ * - "YYYY-MM-DDTHH:mm" -> exact Cambodia time (+07:00)
  * - "YYYY-MM-DD" -> end of that day in Cambodia time (UTC+7: 23:59:59+07:00)
  * - Full ISO string -> validated ISO string
  * - durationDays (number > 0) -> now + N days
  * - null / "" / "lifetime" -> null (no expiration)
  */
-export function parseDeadlineInput(expiresAtInput, durationDaysInput) {
+export function parseDeadlineInput(expiresAtInput, durationDaysInput, durationValueInput, durationUnitInput) {
   if (expiresAtInput === 'lifetime' || expiresAtInput === null) {
     return null;
+  }
+
+  const durVal = Number(durationValueInput);
+  if (Number.isFinite(durVal) && durVal > 0 && durationUnitInput) {
+    const targetMs = addDurationToMs(Date.now(), durVal, durationUnitInput);
+    if (Number.isFinite(targetMs)) return new Date(targetMs).toISOString();
   }
 
   const rawStr = String(expiresAtInput || '').trim();
   if (rawStr) {
     if (/^\d{4}-\d{2}-\d{2}$/.test(rawStr)) {
       const parsed = Date.parse(`${rawStr}T23:59:59+07:00`);
+      if (Number.isFinite(parsed)) return new Date(parsed).toISOString();
+    }
+    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/.test(rawStr)) {
+      const withSec = rawStr.length === 16 ? `${rawStr}:00` : rawStr;
+      const parsed = Date.parse(`${withSec}+07:00`);
       if (Number.isFinite(parsed)) return new Date(parsed).toISOString();
     }
     const parsed = Date.parse(rawStr);
@@ -274,6 +310,7 @@ export function sanitizeUserForClient(userObj, nowMs = Date.now()) {
     lifetime: dl.lifetime,
     daysLeft: dl.daysLeft,
     hoursLeft: dl.hoursLeft,
+    minutesLeft: dl.minutesLeft,
     msLeft: dl.msLeft,
   };
 }

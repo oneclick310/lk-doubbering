@@ -16,7 +16,7 @@
   <meta name="apple-mobile-web-app-title" content="LK Doubbering" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="./styles.css?v=20261229a" />
+  <link rel="stylesheet" href="./styles.css?v=20261229b" />
 </head>
 <body class="lk-auth-locked">
   <!-- ====================================================================== -->
@@ -126,7 +126,7 @@
        4. តារាងអក្សររត់ និងពាក្យសន្ទនា (Clean empty state without extra buttons per Photo 3)
        5. 🔑 Google Gemini API Key & ការកំណត់ AI (Standalone panel at the very bottom per Photo 1) -->
   <main class="studio-workspace" id="top">
-    <input type="file" id="videoInput" accept="video/mp4,video/quicktime,video/webm,video/*" hidden />
+    <input type="file" id="videoInput" multiple accept="video/mp4,video/quicktime,video/webm,video/*" hidden />
     <input type="file" id="folderInput" webkitdirectory directory multiple accept="video/mp4,video/quicktime,video/webm,video/*" hidden />
 
     <!-- ================================================================ -->
@@ -488,11 +488,11 @@
             </div>
           </div>
 
-          <!-- Sub-tool D: Custom SRT Subtitles (Optional) -->
+          <!-- Sub-tool D: Custom SRT Subtitles (Optional — supports single or combined multi-video SRT!) -->
           <div class="subtool-pane" id="subtool-pane-srt">
             <div class="inspector-section-label" data-i18n="customSrtHeading">CUSTOM SRT SUBTITLES (OPTIONAL)</div>
             <p class="inspector-desc" data-i18n="customSrtDesc">
-              បើអ្នកមានឯកសារអក្សររត់រួចហើយ សូម Paste ឬជ្រើសរើសឯកសារ SRT។ Gemini នឹងបកប្រែផ្ទាល់ទៅជាភាសាខ្មែរ។
+              បើអ្នកមានឯកសារអក្សររត់រួចហើយ សូម Paste ឬជ្រើសរើសឯកសារ SRT (គាំទ្រដាក់ច្រើនវីដេអូរួមគ្នាតាមទម្រង់ VIDEO 1, VIDEO 2...)។ ពេលចុចបកប្រែ វានឹងចាប់យក SRT ភ្លាមតាមលំដាប់វីដេអូ។
             </p>
             <div class="srt-file-bar">
               <span class="srt-file-label" id="srtFileLabel" data-i18n="srtFileLabel">ឯកសារ SRT</span>
@@ -502,12 +502,13 @@
                 <input type="file" id="srtFileInput" accept=".srt,.vtt,.txt,text/plain" hidden />
               </div>
             </div>
+            <div class="srt-multi-badge hidden" id="srtMultiDetectBadge"></div>
             <textarea
               id="customSrtTextarea"
               class="srt-textarea"
               rows="7"
               spellcheck="false"
-              placeholder="1&#10;00:00:01,000 --> 00:00:04,000&#10;Hello world"
+              placeholder="=========================================&#10;VIDEO 1 (video_1.mp4)&#10;=========================================&#10;1&#10;00:00:01,000 --> 00:00:04,000&#10;Hello world"
               aria-label="Custom SRT subtitles"
             ></textarea>
           </div>
@@ -1066,17 +1067,16 @@
           </div>
         </div>
 
-        <!-- TAB: Gemini API Keys (5 slots) -->
+        <!-- TAB: Gemini API Key (Single Key, Auto Model Rotation + Unlimited Seamless Fallback) -->
         <div class="apk-st-pane" data-st-pane="gemini">
-          <div class="st-section-title">GEMINI API KEY (5 ប្រឡោះ)</div>
+          <div class="st-section-title">GEMINI API KEY (ប្រើ ១ KEY · ឥតដែនកំណត់)</div>
           <div class="st-card">
-            <p class="st-note-text">ដាក់ Gemini API Key ដើម្បីឲ្យការបកប្រែស្តាប់សំឡេងតួអង្គ និងអានអក្សរលើអេក្រង់តាមវិនាទីបានល្អឥតខ្ចោះ។ ប្រើបានដល់ 5 Key (ប្តូរស្វ័យប្រវត្តិពេល Key ណាមួយអស់កូតា)។</p>
+            <p class="st-note-text">ដាក់ Gemini API Key តែ ១ Key ប៉ុណ្ណោះ។ ប្រព័ន្ធនឹងបង្វិល Model ដោយស្វ័យប្រវត្តិ និងប្រើប្រព័ន្ធបកប្រែបម្រុងបន្តភ្លាមៗ ដោយមិនលោតផ្ទាំងអស់ចំនួនទិន្នន័យឡើយ។</p>
             <div class="st-key-list">
-              <input type="password" id="stGeminiKey1" class="st-key-input" placeholder="Gemini API Key #1" autocomplete="off" spellcheck="false" />
-              <input type="password" id="stGeminiKey2" class="st-key-input" placeholder="Gemini API Key #2" autocomplete="off" spellcheck="false" />
-              <input type="password" id="stGeminiKey3" class="st-key-input" placeholder="Gemini API Key #3" autocomplete="off" spellcheck="false" />
-              <input type="password" id="stGeminiKey4" class="st-key-input" placeholder="Gemini API Key #4" autocomplete="off" spellcheck="false" />
-              <input type="password" id="stGeminiKey5" class="st-key-input" placeholder="Gemini API Key #5" autocomplete="off" spellcheck="false" />
+              <div class="lk-auth-pass-wrap">
+                <input type="password" id="stGeminiKey1" class="st-key-input" placeholder="បិទភ្ជាប់ Gemini API Key របស់អ្នក..." autocomplete="off" spellcheck="false" />
+                <button type="button" class="lk-auth-eye-btn" id="stGeminiKeyToggle" aria-label="Show or hide key" title="បង្ហាញ / លាក់ Key">👁️</button>
+              </div>
             </div>
             <p class="st-note-text" id="stGeminiStatus"></p>
             <button type="button" class="st-key-get-btn" id="stGeminiGetKeyBtn">🔗 ចូលទៅយក Gemini API Key</button>
@@ -1119,15 +1119,25 @@
             </div>
 
             <div class="adm-field">
-              <label>រយៈពេលប្រើប្រាស់ (Deadline)</label>
+              <label>រយៈពេលប្រើប្រាស់ (Deadline — កំណត់ជា ម៉ោង / ថ្ងៃ / ខែ)</label>
               <div class="adm-preset-row" id="admDurationPresets">
-                <button type="button" class="adm-preset-btn" data-days="7">7 ថ្ងៃ</button>
-                <button type="button" class="adm-preset-btn active" data-days="30">30 ថ្ងៃ</button>
-                <button type="button" class="adm-preset-btn" data-days="90">90 ថ្ងៃ</button>
-                <button type="button" class="adm-preset-btn" data-days="365">1 ឆ្នាំ</button>
-                <button type="button" class="adm-preset-btn" data-days="lifetime">គ្មានកំណត់</button>
+                <button type="button" class="adm-preset-btn" data-val="1" data-unit="hours">1 ម៉ោង</button>
+                <button type="button" class="adm-preset-btn" data-val="24" data-unit="hours">24 ម៉ោង</button>
+                <button type="button" class="adm-preset-btn" data-val="7" data-unit="days">7 ថ្ងៃ</button>
+                <button type="button" class="adm-preset-btn active" data-val="1" data-unit="months">1 ខែ</button>
+                <button type="button" class="adm-preset-btn" data-val="3" data-unit="months">3 ខែ</button>
+                <button type="button" class="adm-preset-btn" data-val="lifetime" data-unit="lifetime">គ្មានកំណត់</button>
               </div>
-              <input type="date" id="admNewExpiryDate" class="st-key-input" />
+              <div class="adm-custom-dur-row" id="admCustomDurRow">
+                <input type="number" id="admDurValue" class="st-key-input adm-dur-num" min="1" max="9999" value="1" placeholder="ចំនួន" />
+                <div class="adm-unit-group" id="admDurUnitGroup" role="group" aria-label="Duration unit">
+                  <button type="button" class="adm-unit-btn" data-unit="hours">ម៉ោង</button>
+                  <button type="button" class="adm-unit-btn" data-unit="days">ថ្ងៃ</button>
+                  <button type="button" class="adm-unit-btn active" data-unit="months">ខែ</button>
+                </div>
+                <button type="button" class="st-mini-btn adm-apply-dur-btn" id="admApplyDurBtn">✓ កំណត់</button>
+              </div>
+              <input type="datetime-local" id="admNewExpiryDate" class="st-key-input" />
             </div>
 
             <div class="adm-field">
@@ -1165,9 +1175,18 @@
                 <input type="text" id="admEditPass" class="st-key-input" placeholder="Password ថ្មី..." autocomplete="off" />
               </div>
               <div class="adm-field">
-                <label for="admEditExpiry">ថ្ងៃផុតកំណត់ថ្មី (ទុកទទេ = គ្មានកំណត់)</label>
+                <label for="admEditExpiry">កំណត់រយៈពេលថ្មី (ម៉ោង / ថ្ងៃ / ខែ ឬថ្ងៃម៉ោងផ្ទាល់)</label>
+                <div class="adm-custom-dur-row" id="admEditDurRow">
+                  <input type="number" id="admEditDurValue" class="st-key-input adm-dur-num" min="1" max="9999" placeholder="ចំនួន" />
+                  <div class="adm-unit-group" id="admEditDurUnitGroup" role="group" aria-label="Edit duration unit">
+                    <button type="button" class="adm-unit-btn" data-unit="hours">ម៉ោង</button>
+                    <button type="button" class="adm-unit-btn active" data-unit="days">ថ្ងៃ</button>
+                    <button type="button" class="adm-unit-btn" data-unit="months">ខែ</button>
+                  </div>
+                  <button type="button" class="st-mini-btn adm-apply-dur-btn" id="admApplyEditDurBtn">✓ កំណត់</button>
+                </div>
                 <div class="adm-pass-row">
-                  <input type="date" id="admEditExpiry" class="st-key-input" />
+                  <input type="datetime-local" id="admEditExpiry" class="st-key-input" />
                   <button type="button" class="st-mini-btn" id="admEditLifetimeBtn">∞ គ្មានកំណត់</button>
                 </div>
               </div>
@@ -1194,15 +1213,15 @@
             <div class="adm-msg hidden" id="admTelegramMsg"></div>
           </div>
 
-          <!-- 4. Change Admin Password -->
+          <!-- 4. Change Admin Password (Single New Password Box Only) -->
           <div class="st-card adm-card">
             <div class="adm-card-title">🔐 ប្ដូរ Password គណនី Admin</div>
-            <div class="adm-form-grid">
-              <input type="password" id="admCurPass" class="st-key-input" placeholder="Password បច្ចុប្បន្ន..." autocomplete="current-password" />
-              <input type="password" id="admNextPass" class="st-key-input" placeholder="Password ថ្មី (≥ 6 តួអក្សរ)..." autocomplete="new-password" />
+            <div class="adm-field">
+              <label for="admNextPass">ពាក្យសម្ងាត់ថ្មី (New Password)</label>
+              <input type="password" id="admNextPass" class="st-key-input" placeholder="បញ្ចូលពាក្យសម្ងាត់ថ្មី..." autocomplete="new-password" />
             </div>
             <div class="adm-msg hidden" id="admPassMsg"></div>
-            <button type="button" class="st-action-btn" id="admChangePassBtn">🔐 ប្ដូរ Password Admin</button>
+            <button type="button" class="st-action-btn" id="admChangePassBtn">🔐 រក្សាទុកពាក្យសម្ងាត់ថ្មី</button>
           </div>
         </div>
       </div>
@@ -1221,7 +1240,7 @@
   <!-- Toast Container -->
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
-  <script src="./lk-auth.js?v=20261229a" type="module"></script>
-  <script src="./lk-studio.js?v=20261229a" type="module"></script>
+  <script src="./lk-auth.js?v=20261229b" type="module"></script>
+  <script src="./lk-studio.js?v=20261229b" type="module"></script>
 </body>
 </html>
