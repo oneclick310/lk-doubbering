@@ -5124,3 +5124,109 @@ body.lk-auth-locked > main {
   color: #e0f2fe;
 }
 
+.adm-custom-dur-row {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.adm-dt-input {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+}
+
+.adm-unit-box {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 6px;
+  border-radius: 11px;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+.adm-unit-btn {
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.26);
+  background: rgba(30, 41, 59, 0.72);
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 7px 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.adm-unit-btn.active {
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.34), rgba(56, 189, 248, 0.22));
+  border-color: #38bdf8;
+  color: #ffffff;
+}
+
+.lk-auth-demo-btn {
+  width: 100%;
+  border: 1px solid rgba(251, 191, 36, 0.52);
+  border-radius: 13px;
+  padding: 12px 16px;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.2), rgba(234, 179, 8, 0.12));
+  color: #fde68a;
+  font-size: 13.5px;
+  font-weight: 800;
+  font-family: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  cursor: pointer;
+  transition: transform 0.12s, filter 0.15s, background 0.15s;
+}
+
+.lk-auth-demo-btn:hover {
+  filter: brightness(1.1);
+}
+
+.lk-auth-demo-btn:active {
+  transform: scale(0.985);
+}
+
+.lk-auth-demo-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+[data-theme="light"] .lk-auth-demo-btn {
+  background: linear-gradient(135deg, #fef3c7, #fde68a);
+  color: #92400e;
+  border-color: #f59e0b;
+}
+
+.apk-st-top-tabs {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)) !important;
+  gap: 6px !important;
+}
+
+.srt-multi-badge {
+  margin-bottom: 8px;
+  padding: 8px 11px;
+  border-radius: 10px;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  color: #34d399;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+[data-theme="light"] .srt-multi-badge {
+  background: #ecfdf5;
+  color: #047857;
+  border-color: #6ee7b7;
+}
+
+
+

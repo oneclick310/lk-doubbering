@@ -121,4 +121,5 @@ export const STORE_KEYS = {
   USERS: 'lk:doubbering:users',
   CONFIG: 'lk:doubbering:config',
   ADMIN: 'lk:doubbering:admin',
+  DEMOS: 'lk:doubbering:demos',
 };

@@ -1,4 +1,5 @@
 import {
+  addDurationToMs,
   authenticateRequest,
   getAdminRecord,
   getAppConfig,
@@ -15,7 +16,6 @@ import {
   sendJson,
   setApiHeaders,
   signSessionToken,
-  verifyPassword,
 } from './_auth.js';
 import { getStorageMode, isPersistentStorageConfigured } from './_store.js';
 
@@ -111,7 +111,12 @@ export default async function handler(req, res) {
           return;
         }
 
-        const expiresAt = parseDeadlineInput(body.expiresAt, body.durationDays);
+        const expiresAt = parseDeadlineInput(
+          body.expiresAt,
+          body.durationDays,
+          body.durationValue,
+          body.durationUnit
+        );
         const { salt, hash } = hashPassword(password);
         const nowIso = new Date().toISOString();
 
@@ -167,12 +172,26 @@ export default async function handler(req, res) {
           userRec.note = body.note.trim().slice(0, 160);
         }
 
+        const extendVal = Number(body.extendValue);
         const extendDays = Number(body.extendDays);
-        if (Number.isFinite(extendDays) && extendDays > 0) {
+        if (Number.isFinite(extendVal) && extendVal > 0 && body.extendUnit) {
+          const baseMs = Math.max(Date.now(), Date.parse(userRec.expiresAt || '') || 0);
+          const nextMs = addDurationToMs(baseMs, extendVal, body.extendUnit);
+          if (Number.isFinite(nextMs)) userRec.expiresAt = new Date(nextMs).toISOString();
+        } else if (Number.isFinite(extendDays) && extendDays > 0) {
           const baseMs = Math.max(Date.now(), Date.parse(userRec.expiresAt || '') || 0);
           userRec.expiresAt = new Date(baseMs + extendDays * 24 * 60 * 60 * 1000).toISOString();
-        } else if (body.expiresAt !== undefined || body.durationDays !== undefined) {
-          userRec.expiresAt = parseDeadlineInput(body.expiresAt, body.durationDays);
+        } else if (
+          body.expiresAt !== undefined ||
+          body.durationDays !== undefined ||
+          body.durationValue !== undefined
+        ) {
+          userRec.expiresAt = parseDeadlineInput(
+            body.expiresAt,
+            body.durationDays,
+            body.durationValue,
+            body.durationUnit
+          );
         }
 
         userRec.updatedAt = new Date().toISOString();
@@ -223,21 +242,11 @@ export default async function handler(req, res) {
       }
 
       if (action === 'change_admin_password') {
-        const currentPassword = String(body.currentPassword || '');
         const newPassword = String(body.newPassword || '').trim();
-        if (newPassword.length < 6) {
+        if (newPassword.length < 4) {
           sendJson(res, 400, {
             ok: false,
-            error: 'Password ថ្មីរបស់ Admin ត្រូវមានយ៉ាងតិច 6 តួអក្សរ។',
-          });
-          return;
-        }
-
-        const adminRec = await getAdminRecord();
-        if (!verifyPassword(currentPassword, adminRec.salt, adminRec.passwordHash)) {
-          sendJson(res, 401, {
-            ok: false,
-            error: 'Password បច្ចុប្បន្នរបស់ Admin មិនត្រឹមត្រូវទេ។',
+            error: 'Password ថ្មីរបស់ Admin ត្រូវមានយ៉ាងតិច 4 តួអក្សរ។',
           });
           return;
         }
