@@ -8795,13 +8795,18 @@ const ApkSettingsModal = {
   renderLogs() {},
 
   switchTab(tabName) {
-    this.activeTab = ['about', 'gemini'].includes(tabName) ? tabName : 'updates';
+    const allowed = ['deadline', 'updates', 'gemini', 'about', 'admin'];
+    this.activeTab = allowed.includes(tabName) ? tabName : 'deadline';
+    if (this.activeTab === 'admin' && window.LKAuth?.user?.role !== 'admin') {
+      this.activeTab = 'deadline';
+    }
     document.querySelectorAll('#apkStSidebar .apk-st-nav-item').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.stTab === this.activeTab);
     });
     document.querySelectorAll('#apkSettingsModal .apk-st-pane').forEach((pane) => {
       pane.classList.toggle('active', pane.dataset.stPane === this.activeTab);
     });
+    window.LKAuth?.onSettingsTabChange?.(this.activeTab);
   },
 
   loadGeminiSlots() {
@@ -8852,10 +8857,10 @@ const ApkSettingsModal = {
     }
   },
 
-  open() {
+  open(initialTab = 'deadline') {
     this.bind();
     this.isOpen = true;
-    this.switchTab('updates');
+    this.switchTab(initialTab);
     this.syncValues();
     $('apkSettingsModal')?.classList.remove('hidden');
   },
@@ -8918,17 +8923,28 @@ async function init() {
   applyLanguage(localStorage.getItem(STORAGE_KEYS.LANG) || 'km');
 
   // Strict Anti-Copy Protection across Website & Android APK (Requirement #3)
-  document.addEventListener('copy', (e) => e.preventDefault());
-  document.addEventListener('cut', (e) => e.preventDefault());
+  document.addEventListener('copy', (e) => {
+    const t = e.target;
+    const tag = t?.tagName || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || t?.closest?.('.allow-copy')) return;
+    e.preventDefault();
+  });
+  document.addEventListener('cut', (e) => {
+    const tag = e.target?.tagName || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    e.preventDefault();
+  });
   document.addEventListener('contextmenu', (e) => e.preventDefault());
   document.addEventListener('selectstart', (e) => {
-    const tag = e.target?.tagName || '';
-    if (tag !== 'INPUT' && tag !== 'TEXTAREA') e.preventDefault();
+    const t = e.target;
+    const tag = t?.tagName || '';
+    if (tag !== 'INPUT' && tag !== 'TEXTAREA' && !t?.closest?.('.allow-copy')) e.preventDefault();
   });
   document.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && ['c', 'x', 'a', 'u'].includes(String(e.key || '').toLowerCase())) {
-      const tag = document.activeElement?.tagName || '';
-      if (tag !== 'INPUT' && tag !== 'TEXTAREA') e.preventDefault();
+      const el = document.activeElement;
+      const tag = el?.tagName || '';
+      if (tag !== 'INPUT' && tag !== 'TEXTAREA' && !el?.closest?.('.allow-copy')) e.preventDefault();
     }
   });
 

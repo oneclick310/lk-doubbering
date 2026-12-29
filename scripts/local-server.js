@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 import ttsHandler from '../api/tts.js';
 import translateHandler from '../api/translate.js';
 import versionHandler from '../api/version.js';
+import authHandler from '../api/auth.js';
+import adminHandler from '../api/admin.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.resolve(__dirname, '../public');
@@ -37,6 +39,16 @@ const server = http.createServer(async (req, res) => {
 
   if (url.pathname === '/api/version') {
     await versionHandler(req, res);
+    return;
+  }
+
+  if (url.pathname === '/api/auth') {
+    await authHandler(req, res);
+    return;
+  }
+
+  if (url.pathname === '/api/admin') {
+    await adminHandler(req, res);
     return;
   }
 
