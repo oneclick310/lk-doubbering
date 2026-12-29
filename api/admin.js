@@ -3,6 +3,7 @@ import {
   authenticateRequest,
   getAdminRecord,
   getAppConfig,
+  getDemosMap,
   getUsersMap,
   hashPassword,
   isValidUsername,
@@ -12,6 +13,7 @@ import {
   sanitizeUserForClient,
   saveAdminPassword,
   saveAppConfig,
+  saveDemosMap,
   saveUsersMap,
   sendJson,
   setApiHeaders,
@@ -19,15 +21,62 @@ import {
 } from './_auth.js';
 import { getStorageMode, isPersistentStorageConfigured } from './_store.js';
 
-function listSanitizedUsers(usersMap) {
+function listAllAccounts(usersMap, demosMap = {}, adminRec = null) {
   const nowMs = Date.now();
-  return Object.values(usersMap)
-    .map((u) => sanitizeUserForClient(u, nowMs))
-    .sort((a, b) => {
-      const ta = Date.parse(a.createdAt || '') || 0;
-      const tb = Date.parse(b.createdAt || '') || 0;
-      return tb - ta;
+  const proUsers = Object.values(usersMap || {}).map((u) => ({
+    ...sanitizeUserForClient(u, nowMs),
+    plan: 'Pro',
+  }));
+
+  const demoUsers = Object.entries(demosMap || {}).map(([demoKey, rec]) => {
+    const shortTag = String(demoKey || '').replace(/^demo_/, '').slice(0, 6);
+    const sanitized = sanitizeUserForClient(
+      {
+        ...rec,
+        username: demoKey,
+        role: 'demo',
+      },
+      nowMs
+    );
+    return {
+      ...sanitized,
+      displayName: shortTag ? `Demo_${shortTag}` : 'Demo',
+      role: 'demo',
+      plan: 'Demo',
+      isDemo: true,
+    };
+  });
+
+  const combined = [...proUsers, ...demoUsers].sort((a, b) => {
+    const ta = Date.parse(a.createdAt || '') || 0;
+    const tb = Date.parse(b.createdAt || '') || 0;
+    return tb - ta;
+  });
+
+  if (adminRec && adminRec.username) {
+    combined.unshift({
+      username: adminRec.username,
+      displayName: adminRec.username,
+      role: 'admin',
+      plan: 'Pro',
+      active: true,
+      note: 'Administrator',
+      createdAt: null,
+      updatedAt: adminRec.updatedAt || null,
+      lastLoginAt: null,
+      expiresAt: null,
+      expired: false,
+      lifetime: true,
+      daysLeft: null,
+      hoursLeft: null,
+      minutesLeft: null,
+      secondsLeft: null,
+      msLeft: null,
+      isAdmin: true,
     });
+  }
+
+  return combined;
 }
 
 export default async function handler(req, res) {
@@ -54,14 +103,15 @@ export default async function handler(req, res) {
     const storageConfigured = isPersistentStorageConfigured();
 
     if (req.method === 'GET') {
-      const [usersMap, config, adminRec] = await Promise.all([
+      const [usersMap, demosMap, config, adminRec] = await Promise.all([
         getUsersMap(),
+        getDemosMap(),
         getAppConfig(),
         getAdminRecord(),
       ]);
       sendJson(res, 200, {
         ok: true,
-        users: listSanitizedUsers(usersMap),
+        users: listAllAccounts(usersMap, demosMap, adminRec),
         config,
         adminUsername: adminRec.username,
         storageMode,
@@ -95,7 +145,11 @@ export default async function handler(req, res) {
           return;
         }
 
-        const [adminRec, usersMap] = await Promise.all([getAdminRecord(), getUsersMap()]);
+        const [adminRec, usersMap, demosMap] = await Promise.all([
+          getAdminRecord(),
+          getUsersMap(),
+          getDemosMap(),
+        ]);
         if (username === normalizeUsername(adminRec.username)) {
           sendJson(res, 400, {
             ok: false,
@@ -136,8 +190,8 @@ export default async function handler(req, res) {
 
         sendJson(res, 200, {
           ok: true,
-          user: sanitizeUserForClient(usersMap[username]),
-          users: listSanitizedUsers(usersMap),
+          user: { ...sanitizeUserForClient(usersMap[username]), plan: 'Pro' },
+          users: listAllAccounts(usersMap, demosMap, adminRec),
           storageMode,
           storageConfigured,
         });
@@ -146,7 +200,30 @@ export default async function handler(req, res) {
 
       if (action === 'update_user') {
         const username = normalizeUsername(body.username);
-        const usersMap = await getUsersMap();
+        const [adminRec, usersMap, demosMap] = await Promise.all([
+          getAdminRecord(),
+          getUsersMap(),
+          getDemosMap(),
+        ]);
+
+        // Handle Demo account toggle/update if target is in demosMap
+        if (!usersMap[username] && demosMap[username]) {
+          const demoRec = demosMap[username];
+          if (typeof body.active === 'boolean') demoRec.active = body.active;
+          if (typeof body.note === 'string') demoRec.note = body.note.trim().slice(0, 160);
+          demoRec.updatedAt = new Date().toISOString();
+          demosMap[username] = demoRec;
+          await saveDemosMap(demosMap);
+          sendJson(res, 200, {
+            ok: true,
+            user: { ...sanitizeUserForClient({ ...demoRec, username, role: 'demo' }), plan: 'Demo', isDemo: true },
+            users: listAllAccounts(usersMap, demosMap, adminRec),
+            storageMode,
+            storageConfigured,
+          });
+          return;
+        }
+
         const userRec = usersMap[username];
         if (!userRec) {
           sendJson(res, 404, { ok: false, error: `រកមិនឃើញគណនី "${username}" ទេ។` });
@@ -200,8 +277,8 @@ export default async function handler(req, res) {
 
         sendJson(res, 200, {
           ok: true,
-          user: sanitizeUserForClient(userRec),
-          users: listSanitizedUsers(usersMap),
+          user: { ...sanitizeUserForClient(userRec), plan: 'Pro' },
+          users: listAllAccounts(usersMap, demosMap, adminRec),
           storageMode,
           storageConfigured,
         });
@@ -210,7 +287,24 @@ export default async function handler(req, res) {
 
       if (action === 'delete_user') {
         const username = normalizeUsername(body.username);
-        const usersMap = await getUsersMap();
+        const [adminRec, usersMap, demosMap] = await Promise.all([
+          getAdminRecord(),
+          getUsersMap(),
+          getDemosMap(),
+        ]);
+
+        if (demosMap[username]) {
+          delete demosMap[username];
+          await saveDemosMap(demosMap);
+          sendJson(res, 200, {
+            ok: true,
+            users: listAllAccounts(usersMap, demosMap, adminRec),
+            storageMode,
+            storageConfigured,
+          });
+          return;
+        }
+
         if (!usersMap[username]) {
           sendJson(res, 404, { ok: false, error: `រកមិនឃើញគណនី "${username}" ទេ។` });
           return;
@@ -220,7 +314,7 @@ export default async function handler(req, res) {
 
         sendJson(res, 200, {
           ok: true,
-          users: listSanitizedUsers(usersMap),
+          users: listAllAccounts(usersMap, demosMap, adminRec),
           storageMode,
           storageConfigured,
         });
