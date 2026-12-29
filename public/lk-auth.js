@@ -312,15 +312,18 @@ const LKAuth = {
 
   renderBrandPlanBadge() {
     const badge = $('brandPlanBadge');
-    if (!badge) return;
     const role = this.user?.role;
+    const isDemo = role === 'demo';
+    // Auto (ប្រុស / ស្រី) is Pro & Admin ONLY — hidden for Demo users
+    $('voiceCardAuto')?.classList.toggle('hidden', isDemo);
+
+    if (!badge) return;
     if (!role) {
       badge.textContent = '';
       badge.classList.remove('is-demo', 'is-pro');
       badge.classList.add('hidden');
       return;
     }
-    const isDemo = role === 'demo';
     badge.textContent = isDemo ? 'Demo' : 'Pro';
     badge.classList.toggle('is-demo', isDemo);
     badge.classList.toggle('is-pro', !isDemo);
@@ -336,6 +339,7 @@ const LKAuth = {
     this.renderBrandPlanBadge();
     this.setChecking(false);
     if (reasonMessage) this.setLoginError(reasonMessage);
+    window.dispatchEvent(new CustomEvent('lk-auth-changed', { detail: { user: null } }));
   },
 
   unlockApp() {
@@ -349,6 +353,7 @@ const LKAuth = {
     this.renderBrandPlanBadge();
     this.renderDeadlineTab();
     this.startCountdownTimer();
+    window.dispatchEvent(new CustomEvent('lk-auth-changed', { detail: { user: this.user } }));
   },
 
   applyPublicConfig(meta = {}) {

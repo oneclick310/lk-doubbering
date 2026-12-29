@@ -681,6 +681,15 @@ function applyLanguage(lang) {
   if (typeof renderApiKeys === 'function' && els.apiKeysList) {
     renderApiKeys();
   }
+  const hdr = els.scriptList?.querySelector('.script-table-header');
+  if (hdr) {
+    const isKm = state.lang === 'km';
+    const setCol = (sel, txt) => { const el = hdr.querySelector(sel); if (el) el.textContent = txt; };
+    setCol('.sth-time', isKm ? 'ម៉ោង' : 'Time');
+    setCol('.sth-speaker', isKm ? 'តួអង្គ' : 'Voice');
+    setCol('.sth-orig', isKm ? 'អត្ថបទដើម' : 'Original');
+    setCol('.sth-trans', isKm ? 'អត្ថបទបកប្រែ' : 'Translated');
+  }
 }
 
 function updateQualityUI(quality) {
@@ -698,8 +707,26 @@ function updateSegmentCounterText() {
   els.segmentCounter.textContent = state.lang === 'km' ? `${n} ជួរ` : `${n} line${n === 1 ? '' : 's'}`;
 }
 
+function isDemoUser() {
+  return window.LKAuth?.user?.role === 'demo';
+}
+
+function enforceVoicePlanAccess() {
+  const demo = isDemoUser();
+  els.voiceCardAuto?.classList.toggle('hidden', demo);
+  if (demo && state.settings.defaultSpeaker === 'auto') {
+    state.settings.defaultSpeaker = 'Piseth';
+    updateVoiceCardUI('Piseth');
+    saveSettings();
+  }
+}
+
 function updateVoiceCardUI(selectedVoice) {
-  const val = selectedVoice === 'Sreymom' || selectedVoice === 'auto' ? selectedVoice : 'Piseth';
+  const demo = isDemoUser();
+  let val = selectedVoice === 'Sreymom' || selectedVoice === 'auto' ? selectedVoice : 'Piseth';
+  if (demo && val === 'auto') val = 'Piseth';
+  els.voiceCardAuto?.classList.toggle('hidden', demo);
+
   const cards = [
     [els.voiceCardPiseth, els.voiceBadgePiseth, 'Piseth'],
     [els.voiceCardSreymom, els.voiceBadgeSreymom, 'Sreymom'],
@@ -1843,8 +1870,193 @@ function countSpeakers(segments) {
   return { piseth, sreymom };
 }
 
+// ---------- Continuous Background Keep-Alive (Never Pauses When Tab/App Is In Background) ----------
+const BackgroundKeepAlive = {
+  worker: null,
+  pendingTimers: new Map(),
+  activeIntervals: new Map(),
+  nextTimerId: 1,
+  wakeLock: null,
+  audioCtx: null,
+  keepAliveSource: null,
+  activeCount: 0,
+
+  ensureWorker() {
+    if (this.worker) return this.worker;
+    try {
+      const code = `
+        var intervals = {};
+        self.onmessage = function(e) {
+          var d = e.data || {};
+          if (d.type === 'interval') {
+            var iv = setInterval(function() { self.postMessage({ type: 'interval', id: d.id }); }, Math.max(10, Number(d.ms) || 33));
+            intervals[d.id] = iv;
+          } else if (d.type === 'clearInterval') {
+            if (intervals[d.id] != null) {
+              clearInterval(intervals[d.id]);
+              delete intervals[d.id];
+            }
+          } else {
+            setTimeout(function() { self.postMessage({ type: 'timeout', id: d.id }); }, Math.max(0, Number(d.ms) || 0));
+          }
+        };
+      `;
+      const blob = new Blob([code], { type: 'application/javascript' });
+      const url = URL.createObjectURL(blob);
+      const w = new Worker(url);
+      URL.revokeObjectURL(url);
+      w.onmessage = (e) => {
+        const msg = e.data || {};
+        if (msg.type === 'interval') {
+          const cb = this.activeIntervals.get(msg.id);
+          if (cb) {
+            try { cb(); } catch {}
+          }
+          return;
+        }
+        const cb = this.pendingTimers.get(msg.id);
+        if (cb) {
+          this.pendingTimers.delete(msg.id);
+          cb();
+        }
+      };
+      w.onerror = () => {
+        this.worker = null;
+      };
+      this.worker = w;
+      return w;
+    } catch {
+      return null;
+    }
+  },
+
+  sleep(ms) {
+    const delay = Math.max(0, Number(ms) || 0);
+    const w = this.ensureWorker();
+    if (!w) {
+      return new Promise((r) => setTimeout(r, delay));
+    }
+    return new Promise((resolve) => {
+      const id = this.nextTimerId++;
+      this.pendingTimers.set(id, resolve);
+      try {
+        w.postMessage({ type: 'timeout', id, ms: delay });
+      } catch {
+        this.pendingTimers.delete(id);
+        setTimeout(resolve, delay);
+      }
+    });
+  },
+
+  setInterval(fn, ms) {
+    const delay = Math.max(10, Number(ms) || 33);
+    const w = this.ensureWorker();
+    if (!w) {
+      return { native: true, id: window.setInterval(fn, delay) };
+    }
+    const id = this.nextTimerId++;
+    this.activeIntervals.set(id, fn);
+    try {
+      w.postMessage({ type: 'interval', id, ms: delay });
+      return { native: false, id };
+    } catch {
+      this.activeIntervals.delete(id);
+      return { native: true, id: window.setInterval(fn, delay) };
+    }
+  },
+
+  clearInterval(handle) {
+    if (!handle) return;
+    if (handle.native) {
+      window.clearInterval(handle.id);
+      return;
+    }
+    this.activeIntervals.delete(handle.id);
+    if (this.worker) {
+      try { this.worker.postMessage({ type: 'clearInterval', id: handle.id }); } catch {}
+    }
+  },
+
+  async requestWakeLock() {
+    if (!('wakeLock' in navigator) || this.wakeLock) return;
+    try {
+      this.wakeLock = await navigator.wakeLock.request('screen');
+      this.wakeLock.addEventListener?.('release', () => {
+        this.wakeLock = null;
+      });
+    } catch {
+      // Ignore if unsupported or denied
+    }
+  },
+
+  startSilentAudioKeepAlive() {
+    if (this.keepAliveSource) return;
+    try {
+      const AudioCtxClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtxClass) return;
+      if (!this.audioCtx) this.audioCtx = new AudioCtxClass();
+      if (this.audioCtx.state === 'suspended') {
+        this.audioCtx.resume().catch(() => {});
+      }
+      const buf = this.audioCtx.createBuffer(1, 24000, 24000);
+      const ch = buf.getChannelData(0);
+      ch[0] = 0.00001;
+      const src = this.audioCtx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      const gain = this.audioCtx.createGain();
+      gain.gain.value = 0.0001;
+      src.connect(gain);
+      gain.connect(this.audioCtx.destination);
+      src.start(0);
+      this.keepAliveSource = src;
+    } catch {
+      // Non-fatal
+    }
+  },
+
+  stopSilentAudioKeepAlive() {
+    if (this.keepAliveSource) {
+      try { this.keepAliveSource.stop(); } catch {}
+      try { this.keepAliveSource.disconnect(); } catch {}
+      this.keepAliveSource = null;
+    }
+  },
+
+  acquire() {
+    this.activeCount++;
+    this.ensureWorker();
+    this.requestWakeLock();
+    this.startSilentAudioKeepAlive();
+  },
+
+  release() {
+    this.activeCount = Math.max(0, this.activeCount - 1);
+    if (this.activeCount > 0) return;
+    this.stopSilentAudioKeepAlive();
+    if (this.wakeLock) {
+      try { this.wakeLock.release(); } catch {}
+      this.wakeLock = null;
+    }
+  },
+};
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && BackgroundKeepAlive.activeCount > 0) {
+    BackgroundKeepAlive.requestWakeLock();
+    if (BackgroundKeepAlive.audioCtx?.state === 'suspended') {
+      BackgroundKeepAlive.audioCtx.resume().catch(() => {});
+    }
+  }
+});
+
 function sleep(ms) {
-  return new Promise((r) => setTimeout(r, ms));
+  return BackgroundKeepAlive.sleep(ms);
+}
+
+// Non-blocking yield that keeps running even when tab/app is minimized or in background
+function bgYield() {
+  return BackgroundKeepAlive.sleep(4);
 }
 
 // ---------- Compact Inline AI Progress Controller (0% → 100% per stage) ----------
@@ -1885,10 +2097,22 @@ function renderScriptList() {
   els.scriptEmpty?.classList.add('hidden');
   els.openSpeakerModalBtn?.classList.remove('hidden');
 
-  els.scriptList.innerHTML = state.segments
+  const isKm = state.lang === 'km';
+  const headerHtml = `
+    <div class="script-table-header" role="row">
+      <span class="sth-col sth-time">${isKm ? 'ម៉ោង' : 'Time'}</span>
+      <span class="sth-col sth-speaker">${isKm ? 'តួអង្គ' : 'Voice'}</span>
+      <span class="sth-col sth-orig">${isKm ? 'អត្ថបទដើម' : 'Original'}</span>
+      <span class="sth-col sth-trans">${isKm ? 'អត្ថបទបកប្រែ' : 'Translated'}</span>
+      <span class="sth-col sth-act" aria-hidden="true"></span>
+    </div>
+  `;
+
+  const rowsHtml = state.segments
     .map((seg, idx) => {
       const isFemale = seg.speaker === 'Sreymom';
       const epTagHtml = seg.epLabel ? `<span class="ep-row-tag">${escapeHtml(seg.epLabel)}</span>` : '';
+      const origText = String(seg.original || '').trim() || '—';
       return `
         <div class="script-row" data-index="${idx}" data-id="${escapeHtml(seg.id)}">
           <button type="button" class="ts-pill" data-action="seek" data-index="${idx}" title="Jump to ${seg.epLabel ? seg.epLabel + ' ' : ''}${formatMMSS(seg.start)}">${epTagHtml}${formatMMSS(seg.start)}</button>
@@ -1896,6 +2120,7 @@ function renderScriptList() {
             <span>${isFemale ? '♀' : '♂'}</span>
             <span>${isFemale ? 'Sreymom' : 'Piseth'}</span>
           </button>
+          <div class="orig-text-cell" title="${escapeHtml(origText)}">${escapeHtml(origText)}</div>
           <textarea class="khmer-input" data-index="${idx}" rows="1" spellcheck="false" aria-label="Khmer line ${idx + 1}">${escapeHtml(seg.khmer)}</textarea>
           <button type="button" class="row-delete-btn" data-action="delete" data-index="${idx}" title="Delete line" aria-label="Delete line">×</button>
         </div>
@@ -1903,6 +2128,7 @@ function renderScriptList() {
     })
     .join('');
 
+  els.scriptList.innerHTML = headerHtml + rowsHtml;
   els.scriptList.querySelectorAll('.khmer-input').forEach(autoResizeTextarea);
 }
 
@@ -2706,8 +2932,9 @@ function classifySpeakerFromPcm(pcm16k, startSec, endSec, thresholdHz = 172) {
 // Calibrate Male (Piseth) vs Female (Sreymom) split threshold across the whole video using full-band 75Hz+ F0 pitches
 function calibrateVideoSpeakers(segments, fullPcm) {
   if (!segments.length || !fullPcm?.length) return;
-  if (state.settings.defaultSpeaker === 'Piseth' || state.settings.defaultSpeaker === 'Sreymom') {
-    segments.forEach((s) => { s.speaker = state.settings.defaultSpeaker; });
+  if (isDemoUser() || state.settings.defaultSpeaker === 'Piseth' || state.settings.defaultSpeaker === 'Sreymom') {
+    const fixedSpeaker = state.settings.defaultSpeaker === 'Sreymom' ? 'Sreymom' : 'Piseth';
+    segments.forEach((s) => { s.speaker = fixedSpeaker; });
     return;
   }
 
@@ -3743,7 +3970,7 @@ async function runFreeTranslate(segments, opts = {}) {
 
     const pct = Math.round((translatedCount / segments.length) * 100);
     setStepProgress(2, 'active', pct, `${translatedCount}/${segments.length}`);
-    await new Promise((r) => requestAnimationFrame(r));
+    await bgYield();
   }
 
   if (!opts.silentRender) {
@@ -3853,7 +4080,7 @@ ${JSON.stringify(compactInput)}`;
         if (byIdx.has(globalIdx)) {
           const res = byIdx.get(globalIdx);
           seg.khmer = res.khmer;
-          if (res.gender && state.settings.defaultSpeaker === 'auto') {
+          if (res.gender && state.settings.defaultSpeaker === 'auto' && !isDemoUser()) {
             seg.speaker = normalizeSpeakerGender(res.gender);
           }
         }
@@ -3862,7 +4089,7 @@ ${JSON.stringify(compactInput)}`;
 
       const pct = Math.round((translatedCount / segments.length) * 100);
       setStepProgress(2, 'active', pct, `${translatedCount}/${segments.length}`);
-      await new Promise((r) => requestAnimationFrame(r));
+      await bgYield();
     }
   } catch (geminiErr) {
     if (geminiErr?.message === '__DUB_STOPPED__') throw geminiErr;
@@ -4752,6 +4979,7 @@ async function handleDubAction() {
 
   state.isRunning = true;
   state.dubAborted = false;
+  BackgroundKeepAlive.acquire();
   els.dubMainBtn.disabled = true;
   els.dubMainBtnText.textContent = state.lang === 'km' ? 'កំពុងចាប់ផ្ដើម...' : 'Starting...';
   resetPipelineUI();
@@ -5011,6 +5239,7 @@ async function handleDubAction() {
       showToast(`Error: ${err.message}`);
     }
   } finally {
+    BackgroundKeepAlive.release();
     state.isRunning = false;
     state.dubAborted = false;
     els.dubMainBtn.disabled = false;
@@ -6321,7 +6550,7 @@ async function exportSingleEpisodeToBlob({
       setExportProgressUI(pct, `${progressPrefix}Rendering ${preset.label} · ${pct}%`);
     };
 
-    drawTimer = setInterval(renderSingleFrame, 33);
+    drawTimer = BackgroundKeepAlive.setInterval(renderSingleFrame, 33);
 
     const startWallMs = Date.now();
     await new Promise((resolve) => {
@@ -6329,12 +6558,12 @@ async function exportSingleEpisodeToBlob({
       const done = () => {
         if (!finished) {
           finished = true;
-          if (checkEnd) clearInterval(checkEnd);
+          if (checkEnd) BackgroundKeepAlive.clearInterval(checkEnd);
           resolve();
         }
       };
       srcVideo.onended = done;
-      checkEnd = setInterval(() => {
+      checkEnd = BackgroundKeepAlive.setInterval(() => {
         const elapsedMs = Date.now() - startWallMs;
         const nearEnd = srcVideo.duration && srcVideo.currentTime >= srcVideo.duration - 0.06;
         const wallCapExceeded = elapsedMs > duration * 1000 + 4500;
@@ -6350,7 +6579,7 @@ async function exportSingleEpisodeToBlob({
         drawCanvasBlurMask(ctx, srcVideo, width, height);
       }
     } catch {}
-    clearInterval(drawTimer);
+    BackgroundKeepAlive.clearInterval(drawTimer);
     drawTimer = null;
 
     setExportProgressUI(
@@ -6415,7 +6644,7 @@ async function exportSingleEpisodeToBlob({
       subPrefix,
     };
   } finally {
-    if (drawTimer) clearInterval(drawTimer);
+    if (drawTimer) BackgroundKeepAlive.clearInterval(drawTimer);
     try { dubSrc?.stop(); } catch {}
     try { origSrcNode?.stop(); } catch {}
     try { keepAliveOsc?.stop(); } catch {}
@@ -6781,7 +7010,7 @@ async function exportMergedEpisodesToBlob({
         );
       };
 
-      drawTimer = setInterval(drawEpisodeFrame, 33);
+      drawTimer = BackgroundKeepAlive.setInterval(drawEpisodeFrame, 33);
 
       const startWallMs = Date.now();
       await new Promise((resolve) => {
@@ -6789,12 +7018,12 @@ async function exportMergedEpisodesToBlob({
         const done = () => {
           if (!epFinished) {
             epFinished = true;
-            if (checkEnd) clearInterval(checkEnd);
+            if (checkEnd) BackgroundKeepAlive.clearInterval(checkEnd);
             resolve();
           }
         };
         srcVideo.onended = done;
-        checkEnd = setInterval(() => {
+        checkEnd = BackgroundKeepAlive.setInterval(() => {
           const elapsedMs = Date.now() - startWallMs;
           const nearEnd = srcVideo.duration && srcVideo.currentTime >= srcVideo.duration - 0.06;
           const wallCapExceeded = elapsedMs > epDur * 1000 + 4500;
@@ -6804,7 +7033,7 @@ async function exportMergedEpisodesToBlob({
         }, 200);
       });
 
-      clearInterval(drawTimer);
+      BackgroundKeepAlive.clearInterval(drawTimer);
       drawTimer = null;
       completedSec += epDur;
 
@@ -6878,7 +7107,7 @@ async function exportMergedEpisodesToBlob({
       subPrefix,
     };
   } finally {
-    if (drawTimer) clearInterval(drawTimer);
+    if (drawTimer) BackgroundKeepAlive.clearInterval(drawTimer);
     try { currentDubSrc?.stop(); } catch {}
     try { currentOrigSrc?.stop(); } catch {}
     try { keepAliveOsc?.stop(); } catch {}
@@ -6934,6 +7163,7 @@ async function handleExportVideo() {
 
   stopReplay();
   state.isExporting = true;
+  BackgroundKeepAlive.acquire();
   clearBatchExportResults();
 
   const setExportProgressUI = (pctVal, textVal, showWrap = true) => {
@@ -7163,6 +7393,7 @@ async function handleExportVideo() {
     addLog('error', 'issues', `Video export error: ${err?.message || err}`);
     showToast(`Export error: ${err?.message || 'Unknown error'}`);
   } finally {
+    BackgroundKeepAlive.release();
     if (audioCtx) {
       try { await audioCtx.close(); } catch {}
     }
@@ -8234,10 +8465,14 @@ function bindEvents() {
     });
   });
 
-  // Voice Cards (Piseth / Sreymom / Auto)
+  // Voice Cards (Piseth / Sreymom / Auto — Auto is Pro & Admin ONLY)
   document.querySelectorAll('.voice-card').forEach((card) => {
     const selectThisVoice = () => {
       const voice = card.dataset.voicePick;
+      if (voice === 'auto' && isDemoUser()) {
+        showToast(state.lang === 'km' ? 'មុខងារ Auto (ប្រុស / ស្រី) សម្រាប់តែគណនី Pro ប៉ុណ្ណោះ!' : 'Auto (Male/Female) is for Pro accounts only!');
+        return;
+      }
       state.settings.defaultSpeaker = voice;
       updateVoiceCardUI(voice);
       saveSettings();
@@ -9283,6 +9518,8 @@ async function init() {
   if (els.kiriApiKeyInput) els.kiriApiKeyInput.value = '';
   if (els.voiceEngineSelect) els.voiceEngineSelect.value = state.settings.voiceEngine;
   updateVoiceCardUI(state.settings.defaultSpeaker);
+  enforceVoicePlanAccess();
+  window.addEventListener('lk-auth-changed', () => enforceVoicePlanAccess());
   updateQualityUI(state.settings.exportQuality);
   if (els.translationToneSelect) els.translationToneSelect.value = state.settings.translationTone;
   if (els.maxCompressSlider) els.maxCompressSlider.value = Math.round(state.settings.maxCompress * 100);
