@@ -310,12 +310,30 @@ const LKAuth = {
     }, 1000);
   },
 
+  renderBrandPlanBadge() {
+    const badge = $('brandPlanBadge');
+    if (!badge) return;
+    const role = this.user?.role;
+    if (!role) {
+      badge.textContent = '';
+      badge.classList.remove('is-demo', 'is-pro');
+      badge.classList.add('hidden');
+      return;
+    }
+    const isDemo = role === 'demo';
+    badge.textContent = isDemo ? 'Demo' : 'Pro';
+    badge.classList.toggle('is-demo', isDemo);
+    badge.classList.toggle('is-pro', !isDemo);
+    badge.classList.remove('hidden');
+  },
+
   lockApp(reasonMessage = '') {
     this.stopCountdownTimer();
     document.body.classList.add('lk-auth-locked');
     $('lkAuthGate')?.classList.remove('hidden');
     $('apkSettingsModal')?.classList.add('hidden');
     $('stNavAdminBtn')?.classList.add('hidden');
+    this.renderBrandPlanBadge();
     this.setChecking(false);
     if (reasonMessage) this.setLoginError(reasonMessage);
   },
@@ -328,6 +346,7 @@ const LKAuth = {
 
     const isAdmin = this.user?.role === 'admin';
     $('stNavAdminBtn')?.classList.toggle('hidden', !isAdmin);
+    this.renderBrandPlanBadge();
     this.renderDeadlineTab();
     this.startCountdownTimer();
   },
