@@ -5,10 +5,10 @@ export default function handler(req, res) {
   res.statusCode = 200;
   res.end(
     JSON.stringify({
-      versionCode: 8,
-      versionName: '0.0.12',
+      versionCode: 9,
+      versionName: '0.0.13',
       apkUrl: 'https://github.com/umlork2021-stack/lk-doubbering/releases/download/v1.0.0-apk/LK-Doubbering.apk',
-      notes: "អាប់ដេតប្រព័ន្ធ Version ស្វ័យប្រវត្តិ (v0.0.12) + Layout 3 ជួរ Computer + ភ្ជាប់ GitHub ថ្មី umlork2021-stack។",
+      notes: "កែអានអក្សរលើវីដេអូឱ្យត្រូវ ១០០% + បំបាត់សំឡេងរំខាន + កែ Background ទាំងអស់សម្រាប់ Light & Night Mode (v0.0.13)។",
     })
   );
 }

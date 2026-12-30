@@ -667,7 +667,7 @@ public class MainActivity extends AppCompatActivity {
                     return name.startsWith("v") ? name : ("v" + name);
                 }
             } catch (Exception ignored) {}
-            return "v0.0.12";
+            return "v0.0.13";
         }
 
         @JavascriptInterface
@@ -682,7 +682,7 @@ public class MainActivity extends AppCompatActivity {
                     return code;
                 }
             } catch (Exception ignored) {}
-            return 8;
+            return 9;
         }
 
         @JavascriptInterface

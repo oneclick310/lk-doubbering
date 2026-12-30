@@ -5921,3 +5921,493 @@ body.lk-dubbing-locked .panel-script .panel-header-actions {
     padding: 14px 22px 16px;
   }
 }
+
+/* ==========================================================================
+   COMPLETE LIGHT ☀️ & NIGHT 🌙 THEME BACKGROUND COVERAGE (ALL SCREENS & MODALS)
+   Ensures zero leftover dark boxes in Light Mode and crisp contrast in both modes!
+   ========================================================================== */
+html[data-theme="dark"],
+html[data-theme="dark"] body {
+  background-color: #060913;
+  color: #f1f5f9;
+}
+
+html[data-theme="light"],
+html[data-theme="light"] body {
+  background-color: #edf2f8 !important;
+  color: #0f172a !important;
+}
+
+[data-theme="light"] .studio-workspace {
+  background-color: transparent;
+}
+
+[data-theme="light"] .studio-panel {
+  background: #ffffff !important;
+  border-color: rgba(15, 23, 42, 0.12) !important;
+  box-shadow: 0 6px 22px rgba(15, 23, 42, 0.06) !important;
+}
+
+[data-theme="light"] .panel-header {
+  border-bottom-color: rgba(15, 23, 42, 0.08);
+}
+
+[data-theme="light"] .seg-pill {
+  background: #e2e8f0;
+  border-color: rgba(15, 23, 42, 0.12);
+}
+
+[data-theme="light"] .seg-btn {
+  color: #475569;
+}
+
+[data-theme="light"] .seg-btn.active {
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.12);
+}
+
+[data-theme="light"] .panel-pill-btn {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+[data-theme="light"] .panel-pill-btn:hover {
+  background: #e0f2fe;
+  border-color: #38bdf8;
+  color: #0369a1;
+}
+
+[data-theme="light"] .folder-pill-btn {
+  background: #e0f2fe;
+  border-color: #7dd3fc;
+  color: #0369a1;
+}
+
+[data-theme="light"] .folder-queue-bar {
+  background: #f8fafc;
+  border-color: #bae6fd;
+}
+
+/* Video Stage & Controls in Light Mode */
+[data-theme="light"] .video-stage {
+  background: #e2e8f0;
+  border-color: #cbd5e1;
+}
+
+[data-theme="light"] .video-placeholder {
+  color: #334155;
+}
+
+[data-theme="light"] .placeholder-icon {
+  background: rgba(2, 132, 199, 0.1);
+  border-color: rgba(2, 132, 199, 0.3);
+  color: #0284c7;
+}
+
+[data-theme="light"] .placeholder-title {
+  color: #0f172a;
+}
+
+[data-theme="light"] .placeholder-sub {
+  color: #64748b;
+}
+
+[data-theme="light"] .seek-slider {
+  background: #cbd5e1;
+}
+
+[data-theme="light"] .seek-slider::-webkit-slider-thumb {
+  background: #2563eb;
+  border: 2px solid #ffffff;
+}
+
+/* Inline AI Progress Strip in Light Mode */
+[data-theme="light"] .dub-inline-progress,
+[data-theme="light"] .inline-ai-strip {
+  background: linear-gradient(135deg, #f0f9ff, #eef2ff) !important;
+  border-color: rgba(14, 165, 233, 0.5) !important;
+  box-shadow: 0 6px 20px rgba(14, 165, 233, 0.12) !important;
+}
+
+[data-theme="light"] .inline-ai-badge,
+[data-theme="light"] .inline-ai-pct {
+  color: #0369a1;
+}
+
+[data-theme="light"] .inline-ai-headline {
+  color: #334155;
+}
+
+[data-theme="light"] .inline-ai-bar {
+  background: #dbeafe;
+}
+
+[data-theme="light"] .inline-lock-pill {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #92400e;
+}
+
+/* Script Panel & Rows in Light Mode */
+[data-theme="light"] .script-empty .empty-heading {
+  color: #0f172a;
+}
+
+[data-theme="light"] .script-empty .empty-guide {
+  color: #475569;
+}
+
+[data-theme="light"] .script-row {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+}
+
+[data-theme="light"] .script-row .ts-pill {
+  background: #e2e8f0;
+  color: #334155;
+}
+
+[data-theme="light"] .script-row .speaker-pill {
+  background: #e0f2fe;
+  border-color: #bae6fd;
+  color: #0369a1;
+}
+
+[data-theme="light"] .script-row .khmer-input {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+/* 4-Tab Inspector (Voice / Text / Audio / Export) in Light Mode */
+[data-theme="light"] .inspector-tabs {
+  background: #f1f5f9;
+  border-bottom-color: #e2e8f0;
+}
+
+[data-theme="light"] .inspector-tab {
+  color: #475569;
+}
+
+[data-theme="light"] .inspector-tab.active {
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+}
+
+[data-theme="light"] .voice-card {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+}
+
+[data-theme="light"] .voice-card.active {
+  background: #eff6ff;
+  border-color: #38bdf8;
+}
+
+[data-theme="light"] .voice-card-name {
+  color: #0f172a;
+}
+
+[data-theme="light"] .voice-card-meta {
+  color: #64748b;
+}
+
+[data-theme="light"] .voice-preview-btn {
+  background: #e0f2fe;
+  border-color: #7dd3fc;
+  color: #0369a1;
+}
+
+[data-theme="light"] .voice-card-badge {
+  background: #e2e8f0;
+  color: #334155;
+}
+
+[data-theme="light"] .voice-card.active .voice-card-badge {
+  background: #0284c7;
+  color: #ffffff;
+}
+
+[data-theme="light"] .subtool-pill {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #334155;
+}
+
+[data-theme="light"] .subtool-pill.active {
+  background: #0284c7;
+  border-color: #0284c7;
+  color: #ffffff;
+}
+
+[data-theme="light"] .audio-channel-card,
+[data-theme="light"] .tool-card,
+[data-theme="light"] .exp-toggle-card,
+[data-theme="light"] .export-ready-bar {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+[data-theme="light"] .exp-field select,
+[data-theme="light"] .exp-field input,
+[data-theme="light"] .srt-textarea,
+[data-theme="light"] select,
+[data-theme="light"] textarea {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+/* Modals (Settings, Admin, Folder Merge) in Light Mode */
+[data-theme="light"] .studio-modal-backdrop {
+  background: rgba(15, 23, 42, 0.45);
+}
+
+[data-theme="light"] .studio-modal,
+[data-theme="light"] .apk-settings-modal,
+[data-theme="light"] .folder-merge-modal {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.2) !important;
+}
+
+[data-theme="light"] .studio-modal-header,
+[data-theme="light"] .apk-st-header,
+[data-theme="light"] .apk-st-footer,
+[data-theme="light"] .fm-footer {
+  background: #f8fafc !important;
+  border-color: #e2e8f0 !important;
+  color: #0f172a !important;
+}
+
+[data-theme="light"] .studio-modal-header h3 {
+  color: #0f172a;
+}
+
+[data-theme="light"] .modal-x-btn,
+[data-theme="light"] .exp-close-btn {
+  background: #e2e8f0;
+  border-color: #cbd5e1;
+  color: #334155;
+}
+
+[data-theme="light"] .apk-st-top-tabs,
+[data-theme="light"] .apk-st-sidebar {
+  background: #f1f5f9 !important;
+  border-color: #e2e8f0 !important;
+}
+
+[data-theme="light"] .apk-st-top-tabs .apk-st-nav-item,
+[data-theme="light"] .apk-st-nav-item {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #334155 !important;
+}
+
+[data-theme="light"] .apk-st-top-tabs .apk-st-nav-item.active,
+[data-theme="light"] .apk-st-nav-item.active {
+  background: #e0f2fe !important;
+  border-color: #0284c7 !important;
+  color: #0369a1 !important;
+  box-shadow: 0 2px 8px rgba(2, 132, 199, 0.16);
+}
+
+[data-theme="light"] .apk-st-top-tabs .apk-st-nav-item.st-nav-admin {
+  background: #fffbeb !important;
+  border-color: #f59e0b !important;
+  color: #b45309 !important;
+}
+
+[data-theme="light"] .apk-st-top-tabs .apk-st-nav-item.st-nav-admin.active {
+  background: #fef3c7 !important;
+  border-color: #d97706 !important;
+  color: #92400e !important;
+}
+
+[data-theme="light"] .apk-st-content,
+[data-theme="light"] .fm-body {
+  background: #f8fafc !important;
+  color: #0f172a !important;
+}
+
+[data-theme="light"] .st-section-title {
+  color: #475569;
+}
+
+[data-theme="light"] .st-card,
+[data-theme="light"] .st-about-card,
+[data-theme="light"] .adm-card {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+
+[data-theme="light"] .st-card-row strong,
+[data-theme="light"] .st-kv-row strong,
+[data-theme="light"] .st-about-card h4,
+[data-theme="light"] .adm-card-title,
+[data-theme="light"] .adm-u-name,
+[data-theme="light"] .st-deadline-user,
+[data-theme="light"] .st-dl-big-num {
+  color: #0f172a !important;
+}
+
+[data-theme="light"] .st-card-row p,
+[data-theme="light"] .st-kv-row span,
+[data-theme="light"] .st-note-text,
+[data-theme="light"] .st-about-card p,
+[data-theme="light"] .st-dl-sub-text,
+[data-theme="light"] .adm-field label,
+[data-theme="light"] .adm-u-note,
+[data-theme="light"] .adm-empty {
+  color: #475569 !important;
+}
+
+[data-theme="light"] .st-kv-row {
+  border-bottom-color: #e2e8f0;
+}
+
+[data-theme="light"] .st-key-input,
+[data-theme="light"] .st-select {
+  background: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+
+[data-theme="light"] .st-action-btn,
+[data-theme="light"] .st-mini-btn,
+[data-theme="light"] .st-key-get-btn {
+  background: #e0f2fe !important;
+  border-color: #38bdf8 !important;
+  color: #0369a1 !important;
+}
+
+[data-theme="light"] .st-danger-btn {
+  background: #fff1f2 !important;
+  border-color: #fda4af !important;
+  color: #be123c !important;
+}
+
+[data-theme="light"] .st-logs-box,
+[data-theme="light"] .adm-created-pre,
+[data-theme="light"] .fm-video-list {
+  background: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+
+[data-theme="light"] .st-upd-bar,
+[data-theme="light"] .st-dl-bar {
+  background: #e2e8f0 !important;
+  border-color: #cbd5e1 !important;
+}
+
+[data-theme="light"] .st-upd-progress-top {
+  color: #334155;
+}
+
+[data-theme="light"] .apk-st-ver-pill,
+[data-theme="light"] .st-about-ver,
+[data-theme="light"] .st-role-pill {
+  background: #e0f2fe !important;
+  border-color: #7dd3fc !important;
+  color: #0369a1 !important;
+}
+
+[data-theme="light"] .st-role-pill.is-admin {
+  background: #fef3c7 !important;
+  border-color: #f59e0b !important;
+  color: #92400e !important;
+}
+
+/* Admin Panel Components in Light Mode */
+[data-theme="light"] .adm-storage-banner.is-ok {
+  background: #ecfdf5 !important;
+  border-color: #34d399 !important;
+  color: #065f46 !important;
+}
+
+[data-theme="light"] .adm-storage-banner.is-warn {
+  background: #fffbeb !important;
+  border-color: #f59e0b !important;
+  color: #92400e !important;
+}
+
+[data-theme="light"] .adm-preset-btn,
+[data-theme="light"] .adm-unit-btn,
+[data-theme="light"] .adm-act-btn {
+  background: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+  color: #334155 !important;
+}
+
+[data-theme="light"] .adm-preset-btn.active,
+[data-theme="light"] .adm-unit-btn.active {
+  background: #0284c7 !important;
+  border-color: #0284c7 !important;
+  color: #ffffff !important;
+}
+
+[data-theme="light"] .adm-unit-box,
+[data-theme="light"] .adm-user-item,
+[data-theme="light"] .fm-video-row {
+  background: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+}
+
+[data-theme="light"] .adm-u-meta {
+  color: #0369a1 !important;
+}
+
+[data-theme="light"] .adm-act-btn.is-extend {
+  background: #ecfdf5 !important;
+  border-color: #34d399 !important;
+  color: #047857 !important;
+}
+
+[data-theme="light"] .adm-act-btn.is-del {
+  background: #fff1f2 !important;
+  border-color: #fda4af !important;
+  color: #be123c !important;
+}
+
+[data-theme="light"] .adm-edit-box {
+  background: #f0f9ff !important;
+  border-color: #7dd3fc !important;
+}
+
+[data-theme="light"] .adm-edit-hdr {
+  color: #0c4a6e !important;
+}
+
+[data-theme="light"] .adm-msg.is-ok {
+  background: #ecfdf5 !important;
+  border-color: #34d399 !important;
+  color: #065f46 !important;
+}
+
+[data-theme="light"] .adm-msg.is-err,
+[data-theme="light"] .adm-msg.is-error {
+  background: #fff1f2 !important;
+  border-color: #fda4af !important;
+  color: #be123c !important;
+}
+
+[data-theme="light"] .toast {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16) !important;
+}
+
+[data-theme="light"] .mode-dropdown {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.14) !important;
+}
+
