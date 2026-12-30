@@ -16,7 +16,7 @@
   <meta name="apple-mobile-web-app-title" content="LK Doubbering" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="./styles.css?v=20261229h" />
+  <link rel="stylesheet" href="./styles.css?v=20261229i" />
 </head>
 <body class="lk-auth-locked">
   <!-- ====================================================================== -->
@@ -185,7 +185,6 @@
         <div class="video-marquee-layer hidden" id="videoMarqueeLayer" aria-hidden="true">
           <div class="video-marquee-text" id="videoMarqueeText"></div>
         </div>
-        <div class="subtitle-overlay hidden" id="subtitleOverlay"></div>
         <span class="hud-badge hidden" id="dubActiveBadge">KHMER DUB</span>
       </div>
 
@@ -309,6 +308,45 @@
             </div>
           </div>
 
+          <!-- Pro & Admin ONLY: KiriTTS Real Human Khmer Voices & Custom Voice Clone (kiritts.com) -->
+          <div class="kiri-pro-box hidden" id="kiriVoiceProBox">
+            <div class="kiri-pro-header">
+              <div class="kiri-pro-title-row">
+                <span class="kiri-pro-title">🎙️ KiriTTS សំឡេងមនុស្សពិត &amp; ក្លូនសំឡេង</span>
+                <span class="kiri-pro-badge">PRO</span>
+              </div>
+              <label class="kiri-pro-toggle">
+                <input type="checkbox" id="kiriEnableToggle" />
+                <span>បើកប្រើ KiriTTS</span>
+              </label>
+            </div>
+            <div class="kiri-pro-grid">
+              <div class="exp-field">
+                <label for="kiriVoiceSelect">ជ្រើសរើសសំឡេងមនុស្ស (kiritts.com)</label>
+                <select id="kiriVoiceSelect">
+                  <option value="auto">Auto តាមតួអង្គ (Chanda ប្រុស / Maly ស្រី)</option>
+                  <option value="Chanda">Chanda — ប្រុស (ធម្មជាតិ)</option>
+                  <option value="Bora">Bora — ប្រុស (ជ្រៅ / និទានរឿង)</option>
+                  <option value="Arun">Arun — ប្រុស (ក្មេង)</option>
+                  <option value="Maly">Maly — ស្រី (ពិរោះ)</option>
+                  <option value="Nita">Nita — ស្រី (ទន់ភ្លន់)</option>
+                  <option value="custom">✨ Custom / Cloned Voice ID (សំឡេងក្លូនផ្ទាល់ខ្លួន)</option>
+                </select>
+              </div>
+              <div class="exp-field hidden" id="kiriCustomVoiceWrap">
+                <label for="kiriCustomVoiceInput">Custom / Cloned Voice ID ពី kiritts.com</label>
+                <input type="text" id="kiriCustomVoiceInput" class="kiri-pro-input" placeholder="បញ្ចូល Voice ID ដែលបានក្លូនលើ kiritts.com" autocomplete="off" />
+              </div>
+              <div class="exp-field">
+                <label for="kiriApiKeyInput">KiriTTS API Key (ពី kiritts.com — ស្រេចចិត្តបើ Admin បានដាក់លើ Server)</label>
+                <div class="kiri-pro-key-row">
+                  <input type="password" id="kiriApiKeyInput" class="kiri-pro-input" placeholder="kiri_..." autocomplete="off" />
+                  <button type="button" class="kiri-pro-preview-btn" id="kiriPreviewBtn">▶ ស្តាប់</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
           <!-- Hidden select kept synced for state compatibility -->
           <select id="defaultSpeakerSelect" hidden>
             <option value="Piseth">Piseth</option>
@@ -396,72 +434,6 @@
                 <button type="button" class="color-swatch marquee-swatch" data-mcolor="#f472b6" style="background:#f472b6" title="Pink"></button>
               </div>
             </div>
-
-            <details class="inspector-details" style="margin-top: 10px;">
-              <summary class="inspector-summary" data-i18n="subStyleSummary">ការកំណត់រូបរាងអក្សររត់លើវីដេអូ</summary>
-              <div class="inspector-details-body">
-                <label class="toggle-row">
-                  <div>
-                    <strong>Show live subtitles</strong>
-                    <span>បង្ហាញអក្សរខ្មែរពេលចាក់វីដេអូ</span>
-                  </div>
-                  <input type="checkbox" id="subPreviewToggle" checked />
-                </label>
-
-                <label class="toggle-row">
-                  <div>
-                    <strong>Burn subtitles into MP4</strong>
-                    <span>ដុតអក្សរខ្មែរជាប់លើវីដេអូពេល Export</span>
-                  </div>
-                  <input type="checkbox" id="subBurnToggle" checked />
-                </label>
-
-                <div class="tool-controls-grid">
-                  <div class="setting-field">
-                    <label for="subFontSelect">Font</label>
-                    <select id="subFontSelect">
-                      <option value="'Kantumruy Pro', 'Noto Sans Khmer', sans-serif" selected>Kantumruy Pro</option>
-                      <option value="'Noto Sans Khmer', sans-serif">Noto Sans Khmer</option>
-                      <option value="'Battambang', 'Noto Sans Khmer', sans-serif">Battambang</option>
-                    </select>
-                  </div>
-                  <div class="setting-field">
-                    <label for="subPosSelect">Position</label>
-                    <select id="subPosSelect">
-                      <option value="bottom" selected>Bottom</option>
-                      <option value="middle">Middle</option>
-                      <option value="top">Top</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div class="tool-controls-grid">
-                  <div class="setting-field">
-                    <label for="subSizeSlider">Size: <strong id="subSizeVal">22px</strong></label>
-                    <input type="range" id="subSizeSlider" min="14" max="42" value="22" />
-                  </div>
-                  <div class="setting-field">
-                    <label for="subBgOpacitySlider">Box: <strong id="subBgOpacityVal">70%</strong></label>
-                    <input type="range" id="subBgOpacitySlider" min="0" max="100" value="70" />
-                  </div>
-                </div>
-
-                <div class="marquee-style-row">
-                  <label for="subColorPicker">Color</label>
-                  <div class="color-picker-row">
-                    <input type="color" id="subColorPicker" value="#ffffff" />
-                    <button type="button" class="color-swatch" data-color="#ffffff" style="background:#ffffff"></button>
-                    <button type="button" class="color-swatch" data-color="#fde047" style="background:#fde047"></button>
-                    <button type="button" class="color-swatch" data-color="#67e8f9" style="background:#67e8f9"></button>
-                    <button type="button" class="color-swatch" data-color="#f9a8d4" style="background:#f9a8d4"></button>
-                  </div>
-                </div>
-
-                <div class="subtitle-preview-box">
-                  <div class="subtitle-preview-sample" id="subPreviewSample">បង ជួយខ្ញុំផង។ — LK Doubbering</div>
-                </div>
-              </div>
-            </details>
           </div>
 
           <!-- Sub-tool C: Logo Upload + Auto BG Removal -->
@@ -585,10 +557,6 @@
             <label class="exp-toggle-box is-cyan">
               <span>🔊 Auto Ducking (បន្ថយភ្លេងពេលនិយាយ)</span>
               <input type="checkbox" id="expAutoDuckToggle" checked />
-            </label>
-            <label class="exp-toggle-box">
-              <span id="expBurnSubLabel">⌨️ Burn Subtitles (On)</span>
-              <input type="checkbox" id="expBurnSubToggle" checked />
             </label>
           </div>
 
@@ -990,7 +958,7 @@
   <!-- Toast Container -->
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
-  <script src="./lk-auth.js?v=20261229h" type="module"></script>
-  <script src="./lk-studio.js?v=20261229h" type="module"></script>
+  <script src="./lk-auth.js?v=20261229i" type="module"></script>
+  <script src="./lk-studio.js?v=20261229i" type="module"></script>
 </body>
 </html>

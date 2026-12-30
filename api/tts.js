@@ -85,15 +85,19 @@ function splitTextForFallbackTts(text, maxLen = 160) {
   return parts;
 }
 
-// Kiri TTS (https://kiritts.com) official API synthesis (Chanda Male / Maly Female)
-export async function synthesizeKiriTTS({ text, voice = 'Piseth', kiriApiKey }) {
+// Kiri TTS (https://kiritts.com) official API synthesis (Human Khmer Voices + Custom Cloned Voice IDs)
+export async function synthesizeKiriTTS({ text, voice = 'Piseth', kiriVoice = '', kiriApiKey }) {
   const apiKey = String(kiriApiKey || process.env.KIRI_API_KEY || '').trim();
   if (!apiKey) {
     throw new Error('Kiri TTS API key not configured');
   }
   const cleanText = String(text || '').trim();
   if (!cleanText) throw new Error('Text is required');
-  const kiriVoice = KIRI_VOICE_MAP[voice] || 'Chanda';
+  const explicitVoice = String(kiriVoice || '').trim();
+  const resolvedVoice =
+    explicitVoice && explicitVoice !== 'auto'
+      ? (KIRI_VOICE_MAP[explicitVoice] || explicitVoice)
+      : (KIRI_VOICE_MAP[voice] || 'Chanda');
 
   const resp = await fetch('https://api.kiritts.com/v1/audio/speech', {
     method: 'POST',
@@ -103,7 +107,7 @@ export async function synthesizeKiriTTS({ text, voice = 'Piseth', kiriApiKey }) 
     },
     body: JSON.stringify({
       model: 'kiritts',
-      voice: kiriVoice,
+      voice: resolvedVoice,
       input: cleanText,
     }),
   });
@@ -120,7 +124,7 @@ export async function synthesizeKiriTTS({ text, voice = 'Piseth', kiriApiKey }) 
   return {
     audio: Buffer.from(arrBuf),
     contentType: resp.headers.get('content-type') || 'audio/mpeg',
-    voiceUsed: kiriVoice,
+    voiceUsed: resolvedVoice,
   };
 }
 
@@ -346,6 +350,7 @@ export default async function handler(req, res) {
     const pitch = body.pitch ?? 0;
     const engine = body.engine || 'auto';
     const kiriApiKey = body.kiriApiKey || '';
+    const kiriVoice = body.kiriVoice || '';
 
     let audio;
     let contentType = 'audio/mpeg';
@@ -355,7 +360,7 @@ export default async function handler(req, res) {
     // Option A: Kiri TTS (https://kiritts.com) when explicitly requested or when Kiri API key is provided
     if ((engine === 'kiri' || (engine === 'auto' && kiriApiKey)) && (kiriApiKey || process.env.KIRI_API_KEY)) {
       try {
-        const kiriRes = await synthesizeKiriTTS({ text, voice, kiriApiKey });
+        const kiriRes = await synthesizeKiriTTS({ text, voice, kiriVoice, kiriApiKey });
         audio = kiriRes.audio;
         contentType = kiriRes.contentType;
         provider = 'kiri-tts';
