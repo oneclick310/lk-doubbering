@@ -75,7 +75,7 @@ public class MainActivity extends AppCompatActivity {
 
     private static final String APP_URL = "https://lk-doubbering-pv9n.vercel.app/";
     private static final String APP_HOST = "lk-doubbering-pv9n.vercel.app";
-    private static final String DEFAULT_APK_UPDATE_URL = "https://github.com/oneclick310/lk-doubbering/releases/download/v1.0.0-apk/LK-Doubbering.apk";
+    private static final String DEFAULT_APK_UPDATE_URL = "https://github.com/umlork2021-stack/lk-doubbering/releases/download/v1.0.0-apk/LK-Doubbering.apk";
     private static final int REQ_MEDIA_PERMS = 2001;
 
     private WebView webView;
@@ -667,7 +667,7 @@ public class MainActivity extends AppCompatActivity {
                     return name.startsWith("v") ? name : ("v" + name);
                 }
             } catch (Exception ignored) {}
-            return "v0.0.11";
+            return "v0.0.12";
         }
 
         @JavascriptInterface
@@ -682,7 +682,7 @@ public class MainActivity extends AppCompatActivity {
                     return code;
                 }
             } catch (Exception ignored) {}
-            return 6;
+            return 8;
         }
 
         @JavascriptInterface

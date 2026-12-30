@@ -10008,22 +10008,22 @@ const ApkSettingsModal = {
   getAppVersion() {
     try {
       if (window.AndroidBridge && typeof window.AndroidBridge.getAppVersion === 'function') {
-        return window.AndroidBridge.getAppVersion() || 'v0.0.11';
+        return window.AndroidBridge.getAppVersion() || 'v0.0.12';
       }
     } catch {}
-    return 'v0.0.11';
+    return 'v0.0.12';
   },
 
   getAppVersionCode() {
     try {
       if (window.AndroidBridge && typeof window.AndroidBridge.getAppVersionCode === 'function') {
-        return Number(window.AndroidBridge.getAppVersionCode()) || 6;
+        return Number(window.AndroidBridge.getAppVersionCode()) || 8;
       }
     } catch {}
-    return 6;
+    return 8;
   },
 
-  latestApkUrl: 'https://github.com/oneclick310/lk-doubbering/releases/download/v1.0.0-apk/LK-Doubbering.apk',
+  latestApkUrl: 'https://github.com/umlork2021-stack/lk-doubbering/releases/download/v1.0.0-apk/LK-Doubbering.apk',
 
   handleUpdateProgress(info) {
     if (!info) return;
@@ -10072,7 +10072,7 @@ const ApkSettingsModal = {
       return true;
     }
     if (statusEl) {
-      statusEl.textContent = 'កម្មវិធី Web Studio កំពុងដំណើរការជំនាន់ថ្មីបំផុត (v0.0.11) ដោយស្វ័យប្រវត្តិរួចហើយ!';
+      statusEl.textContent = 'កម្មវិធី Web Studio កំពុងដំណើរការជំនាន់ថ្មីបំផុត (v0.0.12) ដោយស្វ័យប្រវត្តិរួចហើយ!';
     }
     return false;
   },
@@ -10124,16 +10124,16 @@ const ApkSettingsModal = {
 
     if (!meta) {
       meta = {
-        versionCode: 7,
-        versionName: '0.0.11',
+        versionCode: 8,
+        versionName: '0.0.12',
         apkUrl: this.latestApkUrl,
       };
     }
 
-    const latestCode = Number(meta.versionCode) || 6;
+    const latestCode = Number(meta.versionCode) || 8;
     const latestName = meta.versionName
       ? (String(meta.versionName).startsWith('v') ? meta.versionName : `v${meta.versionName}`)
-      : 'v0.0.11';
+      : 'v0.0.12';
     const apkUrl = meta.apkUrl || this.latestApkUrl;
     this.latestApkUrl = apkUrl;
 
