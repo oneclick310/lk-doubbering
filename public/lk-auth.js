@@ -3,8 +3,10 @@
  * Works seamlessly on Website (Vercel) and Android APK WebView.
  */
 
-const TOKEN_STORAGE_KEY = 'lk_doubbering_auth_token_v1';
-const USER_CACHE_KEY = 'lk_doubbering_auth_user_v1';
+const TOKEN_STORAGE_KEY = 'lk_doubbering_auth_token_v2';
+const USER_CACHE_KEY = 'lk_doubbering_auth_user_v2';
+const LEGACY_TOKEN_STORAGE_KEY = 'lk_doubbering_auth_token_v1';
+const LEGACY_USER_CACHE_KEY = 'lk_doubbering_auth_user_v1';
 const DEVICE_ID_KEY = 'lk_doubbering_device_id_v1';
 const CHECK_INTERVAL_MS = 3 * 60 * 1000; // Re-verify live deadline with server every 3 min
 
@@ -1228,6 +1230,7 @@ const LKAuth = {
     $('admSaveEditBtn')?.addEventListener('click', () => this.saveEditUser());
     $('admSaveTelegramBtn')?.addEventListener('click', () => this.saveTelegramLink());
     $('admChangePassBtn')?.addEventListener('click', () => this.changeAdminPassword());
+    $('admClearAllDevicesBtn')?.addEventListener('click', () => this.clearAllConnectedDevices());
 
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible' && this.getToken()) {
@@ -1236,7 +1239,53 @@ const LKAuth = {
     });
   },
 
+  async clearAllConnectedDevices() {
+    const btn = $('admClearAllDevicesBtn');
+    const msgEl = $('admClearDevicesMsg');
+    if (msgEl) msgEl.classList.add('hidden');
+    if (!window.confirm('តើអ្នកប្រាកដជាចង់ Clear គ្រប់ Device ទាំងអស់ (ទូរស័ព្ទ, កុំព្យូទ័រ, App, Demo) ឱ្យ Logout ទាំងអស់មែនទេ?')) {
+      return;
+    }
+
+    if (btn) btn.disabled = true;
+    try {
+      const res = await this.apiFetch('./api/admin', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'clear_all_devices' }),
+      });
+      if (!res.ok) {
+        if (msgEl) {
+          msgEl.textContent = res.data?.error || 'មិនអាច Clear ឧបករណ៍ទាំងអស់បានទេ។';
+          msgEl.className = 'adm-msg is-error';
+        }
+        return;
+      }
+
+      // Immediately clear current device too so every single device must log in fresh
+      this.setToken('', null);
+      try {
+        localStorage.removeItem(LEGACY_TOKEN_STORAGE_KEY);
+        localStorage.removeItem(LEGACY_USER_CACHE_KEY);
+      } catch {}
+      showAuthToast('🧹 បាន Clear គ្រប់ Device ទាំងអស់រួចរាល់! សូម Login ចូលម្តងទៀត។');
+      this.lockApp('🧹 គ្រប់ឧបករណ៍ទាំងអស់ត្រូវបាន Clear រួចរាល់។ សូម Login ចូលម្តងទៀត។');
+    } catch {
+      if (msgEl) {
+        msgEl.textContent = 'បាត់បង់ការតភ្ជាប់ Server សូមព្យាយាមម្តងទៀត។';
+        msgEl.className = 'adm-msg is-error';
+      }
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  },
+
   async init() {
+    try {
+      localStorage.removeItem(LEGACY_TOKEN_STORAGE_KEY);
+      localStorage.removeItem(LEGACY_USER_CACHE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
     this.bindUI();
     await this.verifySession(false);
 

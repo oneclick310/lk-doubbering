@@ -6,6 +6,7 @@ const DEFAULT_ADMIN_PASSWORD = String(process.env.ADMIN_PASSWORD || 'LK@admin202
 const DEFAULT_TELEGRAM_URL = normalizeTelegramUrl(process.env.ADMIN_TELEGRAM_URL || '');
 
 const TOKEN_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 days (still re-checked live against deadline on every session check)
+export const MIN_SESSION_EPOCH = 2; // Bumped on v0.0.12 to force-clear all previously connected devices
 
 function getSigningSecret() {
   return String(
@@ -74,13 +75,15 @@ function base64UrlDecode(str) {
   return Buffer.from(padded + '='.repeat(padLen), 'base64').toString('utf8');
 }
 
-export function signSessionToken({ username, role, passwordVersion = '' }) {
+export function signSessionToken({ username, role, passwordVersion = '', sessionEpoch = MIN_SESSION_EPOCH }) {
   const nowSec = Math.floor(Date.now() / 1000);
   const safeRole = role === 'admin' ? 'admin' : role === 'demo' ? 'demo' : 'user';
+  const safeEpoch = Math.max(MIN_SESSION_EPOCH, Number(sessionEpoch) || MIN_SESSION_EPOCH);
   const payload = {
     u: normalizeUsername(username),
     r: safeRole,
     pv: String(passwordVersion || '').slice(0, 12),
+    ep: safeEpoch,
     iat: nowSec,
     exp: nowSec + TOKEN_TTL_SECONDS,
   };
@@ -293,6 +296,7 @@ export async function getAppConfig() {
   return {
     adminTelegramUrl: normalizeTelegramUrl(stored?.adminTelegramUrl ?? DEFAULT_TELEGRAM_URL),
     adminContactLabel: String(stored?.adminContactLabel || 'ឆាតទៅ Admin (Telegram)').trim(),
+    sessionEpoch: Math.max(MIN_SESSION_EPOCH, Number(stored?.sessionEpoch || 0)),
     updatedAt: stored?.updatedAt || null,
   };
 }
@@ -308,6 +312,10 @@ export async function saveAppConfig(patch) {
       patch.adminContactLabel !== undefined
         ? String(patch.adminContactLabel || 'ឆាតទៅ Admin (Telegram)').trim()
         : current.adminContactLabel,
+    sessionEpoch:
+      patch.sessionEpoch !== undefined
+        ? Math.max(MIN_SESSION_EPOCH, Number(patch.sessionEpoch) || MIN_SESSION_EPOCH)
+        : current.sessionEpoch,
     updatedAt: new Date().toISOString(),
   };
   await storeSetJson(STORE_KEYS.CONFIG, next);
@@ -403,6 +411,17 @@ export async function authenticateRequest(req) {
   const payload = verifySessionToken(token);
   if (!payload) {
     return { ok: false, status: 401, code: 'INVALID_TOKEN', error: 'សម័យចូលប្រើប្រាស់មិនត្រឹមត្រូវ ឬផុតកំណត់ សូម Login ម្តងទៀត។' };
+  }
+
+  const appConfig = await getAppConfig();
+  const activeEpoch = Math.max(MIN_SESSION_EPOCH, Number(appConfig?.sessionEpoch || 0));
+  if (Number(payload.ep || 0) < activeEpoch) {
+    return {
+      ok: false,
+      status: 401,
+      code: 'SESSION_CLEARED',
+      error: 'ឧបករណ៍ទាំងអស់ត្រូវបាន Clear ដោយប្រព័ន្ធ (v0.0.12)។ សូម Login ចូលម្តងទៀត។',
+    };
   }
 
   const nowMs = Date.now();

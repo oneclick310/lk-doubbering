@@ -154,6 +154,7 @@ export default async function handler(req, res) {
           username: demoKey,
           role: 'demo',
           passwordVersion: 'demo1d',
+          sessionEpoch: config.sessionEpoch,
         });
 
         sendJson(res, 200, {
@@ -208,6 +209,7 @@ export default async function handler(req, res) {
           username: adminRec.username,
           role: 'admin',
           passwordVersion: adminRec.passwordHash,
+          sessionEpoch: config.sessionEpoch,
         });
 
         sendJson(res, 200, {
@@ -280,6 +282,7 @@ export default async function handler(req, res) {
         username: userRec.username,
         role: 'user',
         passwordVersion: userRec.passwordHash,
+        sessionEpoch: config.sessionEpoch,
       });
 
       sendJson(res, 200, {
