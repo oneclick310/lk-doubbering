@@ -266,11 +266,11 @@ const state = {
     color: '#fde047',
   },
 
-  // Tool 4: 3-Channel Audio Mixer
+  // Tool 4: 3-Channel Audio Mixer (0% original voice & 0% noisy BGM by default for crystal-clear Khmer dubbing)
   audioMix: {
     aiVoice: 100,
     charVoice: 0,
-    bgSound: 45,
+    bgSound: 0,
   },
 
   settings: {
@@ -820,6 +820,10 @@ function switchSubtool(subName) {
 function applyTheme(theme) {
   state.theme = theme === 'light' ? 'light' : 'dark';
   document.documentElement.setAttribute('data-theme', state.theme);
+  document.body.classList.toggle('light-mode', state.theme === 'light');
+  document.body.classList.toggle('dark-mode', state.theme === 'dark');
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) metaTheme.setAttribute('content', state.theme === 'light' ? '#edf2f8' : '#060913');
   localStorage.setItem(STORAGE_KEYS.THEME, state.theme);
 
   els.themeDarkBtn.classList.toggle('active', state.theme === 'dark');
@@ -1244,32 +1248,35 @@ const LiveAudioMixer = {
     subTrim.connect(bgGain);
 
     if (!isMonoSource) {
-      // B2) True Stereo Center-Channel Vocal Cancellation (L - R removes center dialogue while keeping stereo BGM/SFX!)
+      // B2) Gentle Stereo Side BGM Bed (low-passed & vocal-notched to prevent harsh AAC / underwater vocal noise)
       try {
         const splitter = audioCtx.createChannelSplitter(2);
         const invertR = audioCtx.createGain();
         invertR.gain.value = -1;
 
         const sideSum = audioCtx.createGain();
-        sideSum.gain.value = 1.08;
+        sideSum.gain.value = 0.52;
 
-        // Clean high-pass at 120Hz so sub-bass isn't doubled
         const sideHp = audioCtx.createBiquadFilter();
         sideHp.type = 'highpass';
-        sideHp.frequency.value = 120;
+        sideHp.frequency.value = 90;
 
-        // Gentle vocal-reverb notch filters keep music bright while suppressing center vocal room reverb
+        // Cut harsh high-frequency AAC sibilance/hiss above 2.8kHz
+        const sideLp = audioCtx.createBiquadFilter();
+        sideLp.type = 'lowpass';
+        sideLp.frequency.value = 2800;
+
         const notchMid = audioCtx.createBiquadFilter();
         notchMid.type = 'peaking';
-        notchMid.frequency.value = 1250;
-        notchMid.Q.value = 0.95;
-        notchMid.gain.value = -7;
+        notchMid.frequency.value = 950;
+        notchMid.Q.value = 0.9;
+        notchMid.gain.value = -12;
 
         const notchPresence = audioCtx.createBiquadFilter();
         notchPresence.type = 'peaking';
-        notchPresence.frequency.value = 2850;
-        notchPresence.Q.value = 1.1;
-        notchPresence.gain.value = -5;
+        notchPresence.frequency.value = 2300;
+        notchPresence.Q.value = 1.0;
+        notchPresence.gain.value = -11;
 
         sourceNode.connect(splitter);
         splitter.connect(sideSum, 0);
@@ -1277,23 +1284,15 @@ const LiveAudioMixer = {
         invertR.connect(sideSum);
 
         sideSum.connect(sideHp);
-        sideHp.connect(notchMid);
+        sideHp.connect(sideLp);
+        sideLp.connect(notchMid);
         notchMid.connect(notchPresence);
         notchPresence.connect(bgGain);
       } catch {
         // Fallback keeps clean <145Hz bass music bed
       }
-    } else {
-      // Mono source fallback (L === R): preserve subtle high-band ambient/percussion shimmer > 5800Hz alongside <145Hz bass bed
-      const shimmerHp = audioCtx.createBiquadFilter();
-      shimmerHp.type = 'highpass';
-      shimmerHp.frequency.value = 5800;
-      const shimmerTrim = audioCtx.createGain();
-      shimmerTrim.gain.value = 0.24;
-      sourceNode.connect(shimmerHp);
-      shimmerHp.connect(shimmerTrim);
-      shimmerTrim.connect(bgGain);
     }
+    // Note: Mono sources keep ONLY the clean <145Hz warm bass bed (removed harsh >5800Hz hiss/sibilance!)
 
     bgGain.connect(liveDuckGain);
     liveDuckGain.connect(destinationNode);
@@ -1304,7 +1303,7 @@ const LiveAudioMixer = {
   setLiveDuck(isSpeaking) {
     if (!this.initialized || !this.liveDuckGain || !this.ctx) return;
     const dubbed = hasKhmerDub();
-    const target = !dubbed ? 1.0 : isSpeaking ? 0.35 : 1.0;
+    const target = !dubbed ? 1.0 : isSpeaking ? 0.18 : 1.0;
     if (this._lastDuckTarget === target) return;
     this._lastDuckTarget = target;
     try {
@@ -1361,17 +1360,20 @@ const LiveAudioMixer = {
       return;
     }
 
-    // AFTER translating to Khmer: play Khmer AI voice + preserve background music while suppressing original dialogue!
+    // AFTER translating to Khmer: mute original video completely when charVol=0 & bgVol=0 (zero interference noise!)
     if (charVol === 0 && bgVol === 0) {
       els.videoPlayer.muted = true;
+      if (this.initialized && this.charVoiceGain && this.bgSoundGain) {
+        this.charVoiceGain.gain.value = 0;
+        this.bgSoundGain.gain.value = 0;
+      }
     } else if (this.initialized && this.charVoiceGain && this.bgSoundGain) {
       els.videoPlayer.muted = false;
       this.charVoiceGain.gain.value = charVol;
-      this.bgSoundGain.gain.value = Math.min(1.5, bgVol * 1.25);
+      this.bgSoundGain.gain.value = Math.min(1.0, bgVol * 0.72);
       els.videoPlayer.volume = 1.0;
     } else {
-      // Fallback if WebAudio graph could not attach: keep soft background bed if bgVol > 0
-      const fallbackVol = charVol > 0 ? Math.min(1, charVol) : Math.min(0.24, bgVol * 0.32);
+      const fallbackVol = charVol > 0 ? Math.min(1, charVol) : Math.min(0.18, bgVol * 0.22);
       els.videoPlayer.muted = fallbackVol <= 0.005;
       els.videoPlayer.volume = fallbackVol;
     }
@@ -2059,8 +2061,7 @@ const BackgroundKeepAlive = {
     v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
     v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
     ws(36, 'data'); v.setUint32(40, samples * 2, true);
-    // Tiny +/-1 LSB pulse so iOS/Android media session stays alive while 100% inaudible
-    v.setInt16(44, 1, true);
+    // Pure zero-filled silent WAV (no non-zero spike -> zero periodic ticking/clicking noise!)
     this.keepAliveAudioUrl = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
     return this.keepAliveAudioUrl;
   },
@@ -2072,7 +2073,7 @@ const BackgroundKeepAlive = {
         const a = document.createElement('audio');
         a.setAttribute('playsinline', '');
         a.loop = true;
-        a.volume = 0.01;
+        a.volume = 0.001;
         a.src = this.buildSilentWavUrl();
         this.keepAliveAudioEl = a;
       }
@@ -2081,7 +2082,7 @@ const BackgroundKeepAlive = {
       }
     } catch {}
 
-    // 2) Web Audio keep-alive oscillator/buffer loop
+    // 2) Web Audio keep-alive silent buffer loop
     if (this.keepAliveSource) return;
     try {
       const AudioCtxClass = window.AudioContext || window.webkitAudioContext;
@@ -2091,13 +2092,11 @@ const BackgroundKeepAlive = {
         this.audioCtx.resume().catch(() => {});
       }
       const buf = this.audioCtx.createBuffer(1, 24000, 24000);
-      const ch = buf.getChannelData(0);
-      ch[0] = 0.00001;
       const src = this.audioCtx.createBufferSource();
       src.buffer = buf;
       src.loop = true;
       const gain = this.audioCtx.createGain();
-      gain.gain.value = 0.0001;
+      gain.gain.value = 0;
       src.connect(gain);
       gain.connect(this.audioCtx.destination);
       src.start(0);
@@ -3461,17 +3460,18 @@ const OnScreenSubtitleOCR = {
         h: Math.max(30, Math.floor((hPct / 100) * vh)),
       };
     }
-    // New Request #3: Strictly centered horizontal subtitle zone (x: 10%..90%, y: 66%..90%)
-    // Captures ONLY horizontal centered dialogue lines, ignoring top signs, vertical edge text, and side watermarks!
+    // Centered horizontal dialogue subtitle band (x: 6%..94%, y: 54%..94%):
+    // Covers both lower-middle (55%–72%) and bottom (72%–94%) centered drama subtitles without chopping lines!
     return {
-      x: Math.floor(vw * 0.10),
-      y: Math.floor(vh * 0.66),
-      w: Math.max(40, Math.floor(vw * 0.80)),
-      h: Math.max(36, Math.floor(vh * 0.24)),
+      x: Math.floor(vw * 0.06),
+      y: Math.floor(vh * 0.54),
+      w: Math.max(40, Math.floor(vw * 0.88)),
+      h: Math.max(40, Math.floor(vh * 0.40)),
     };
   },
 
-  cleanOcrText(raw) {
+  cleanOcrText(raw, opts = {}) {
+    const allowSingleCjk = Boolean(opts.allowSingleCjk);
     let s = String(raw || '')
       .replace(/[\r\n]+/g, ' ')
       .replace(/[§|_~`^*<>\\[\]{}«»=+#/\\"'()（）【】]+/g, ' ')
@@ -3483,7 +3483,8 @@ const OnScreenSubtitleOCR = {
     s = s.replace(/([\u4E00-\u9FFF\u3040-\u30FF\uAC00-\uD7AF])\s+(?=[\u4E00-\u9FFF\u3040-\u30FF\uAC00-\uD7AF])/g, '$1');
 
     const cjkMatches = s.match(/[\u4E00-\u9FFF\u3040-\u30FF\uAC00-\uD7AF]/g) || [];
-    if (cjkMatches.length >= 2) {
+    const minCjk = allowSingleCjk ? 1 : 2;
+    if (cjkMatches.length >= minCjk) {
       // Strip stray OCR Latin/digit artifacts around CJK subtitles (e.g. "Ji ", "f W ", "P AN AN", "N mn", "1", "4")
       s = s
         .replace(/(?:^|\s)[A-Za-z0-9.,:;!?—–-]{1,4}(?=\s|$)/g, ' ')
@@ -3494,20 +3495,19 @@ const OnScreenSubtitleOCR = {
       s = s.replace(/([\u4E00-\u9FFF\u3040-\u30FF\uAC00-\uD7AF])\s+(?=[\u4E00-\u9FFF\u3040-\u30FF\uAC00-\uD7AF])/g, '$1');
       const finalCjk = (s.match(/[\u4E00-\u9FFF\u3040-\u30FF\uAC00-\uD7AF]/g) || []).length;
       const nonSpaceLen = s.replace(/\s+/g, '').length;
-      // Reject noisy CJK fragments with < 2 real characters or < 60% CJK density
-      if (finalCjk < 2 || nonSpaceLen === 0 || finalCjk / nonSpaceLen < 0.6) return '';
+      if (finalCjk < minCjk || nonSpaceLen === 0 || finalCjk / nonSpaceLen < 0.6) return '';
       return s;
     }
 
-    // Non-CJK subtitles (English / Thai / Vietnamese / Khmer): reject pure symbol/digit gibberish (e.g. "it", "1 / Y 1", "Te 1 + r. TEAST F")
+    // Non-CJK subtitles (English / Thai / Vietnamese / Khmer): reject pure symbol/digit gibberish
     s = s.replace(/^[\s.,:;'"\-–—!?/\\•·]+|[\s:;'"\-–—/\\•·]+$/g, '').trim();
     const realLetters = (s.match(/[A-Za-z\u0E00-\u0E7F\u1780-\u17FF\u00C0-\u1EF9]/g) || []).length;
     const nonSpace = s.replace(/\s+/g, '').length;
-    if (realLetters < 5 || nonSpace === 0 || realLetters / nonSpace < 0.72) return '';
-    // Reject random 1-2 letter uppercase/digit soup like "Te 1 r TEAST F"
+    const minLetters = allowSingleCjk ? 2 : 5;
+    if (realLetters < minLetters || nonSpace === 0 || realLetters / nonSpace < 0.7) return '';
     const words = s.split(/\s+/).filter(Boolean);
     const validWords = words.filter((w) => /[A-Za-z\u0E00-\u0E7F\u1780-\u17FF\u00C0-\u1EF9]{2,}/.test(w));
-    if (validWords.length < 2 && realLetters < 7) return '';
+    if (!allowSingleCjk && validWords.length < 2 && realLetters < 7) return '';
     return s;
   },
 
@@ -3545,7 +3545,23 @@ const OnScreenSubtitleOCR = {
     return uni > 0 ? inter / uni : 1;
   },
 
-  // Snow-proof, dark-outline verified binarizer: keeps ONLY crisp horizontal subtitle strokes & rejects flat snow/sky/wall glare!
+  // Fine-grained character-level ink change detector (catches same-length / same-position subtitle switches!)
+  signatureDiff(a, b) {
+    if (!a || !b || a.length !== b.length) return 1;
+    let diff = 0;
+    let active = 0;
+    for (let i = 0; i < a.length; i++) {
+      const va = a[i];
+      const vb = b[i];
+      if (va > 0 || vb > 0) {
+        active++;
+        if (Math.abs(va - vb) >= 2) diff++;
+      }
+    }
+    return active > 0 ? diff / active : 0;
+  },
+
+  // Snow-proof, outline-verified binarizer: keeps crisp horizontal subtitle strokes (white/gold/yellow) while rejecting snow/sky glare
   binarizeSubtitleCanvas(ctx, width, height) {
     const img = ctx.getImageData(0, 0, width, height);
     const d = img.data;
@@ -3554,7 +3570,7 @@ const OnScreenSubtitleOCR = {
     const candMask = new Uint8Array(total);
     const rowBrightCounts = new Uint16Array(height);
 
-    // Pass 1: luminance map + bright white/yellow subtitle candidates
+    // Pass 1: luminance map + bright white/gold/yellow subtitle candidates
     for (let y = 0; y < height; y++) {
       const rowOff = y * width;
       for (let x = 0; x < width; x++) {
@@ -3568,8 +3584,8 @@ const OnScreenSubtitleOCR = {
         const maxC = Math.max(r, g, b);
         const minC = Math.min(r, g, b);
         const sat = maxC > 0 ? (maxC - minC) / maxC : 0;
-        const isWhiteText = lum >= 202 && sat <= 0.30;
-        const isYellowText = r >= 210 && g >= 188 && b <= 145 && lum >= 178;
+        const isWhiteText = lum >= 180 && sat <= 0.36;
+        const isYellowText = r >= 190 && g >= 165 && b <= 165 && lum >= 160;
         if (isWhiteText || isYellowText) {
           candMask[p] = 1;
           rowBrightCounts[y]++;
@@ -3578,37 +3594,41 @@ const OnScreenSubtitleOCR = {
     }
 
     // Pass 2: Verify dark outline/shadow edge within +/-4px (filters out flat white snow, bright walls, sky!)
-    // AND ignore rows that are > 50% flat white glare
-    const gridW = 40;
-    const gridH = 14;
+    const gridW = 48;
+    const gridH = 18;
     const grid = new Uint8Array(gridW * gridH);
+    const sigW = 64;
+    const sigH = 20;
+    const sig = new Uint8Array(sigW * sigH);
     let brightPixels = 0;
     let minX = width;
     let minY = height;
     let maxX = 0;
     let maxY = 0;
-    const darkThresh = 135;
+    const darkThresh = 152;
 
     for (let y = 0; y < height; y++) {
       const rowOff = y * width;
-      const isFlatBrightRow = rowBrightCounts[y] > width * 0.52;
+      const isFlatBrightRow = rowBrightCounts[y] > width * 0.56;
       const gy = Math.min(gridH - 1, Math.floor((y / height) * gridH));
+      const sy = Math.min(sigH - 1, Math.floor((y / height) * sigH));
       for (let x = 0; x < width; x++) {
         const p = rowOff + x;
         let isText = false;
         if (!isFlatBrightRow && candMask[p]) {
-          // Check 8 directions at radius 2..4px for a dark stroke / drop-shadow neighbor
-          const xL = Math.max(0, x - 3);
-          const xR = Math.min(width - 1, x + 3);
-          const yT = Math.max(0, y - 3);
-          const yB = Math.min(height - 1, y + 3);
+          const xL = Math.max(0, x - 4);
+          const xR = Math.min(width - 1, x + 4);
+          const yT = Math.max(0, y - 4);
+          const yB = Math.min(height - 1, y + 4);
           if (
             lumArr[rowOff + xL] <= darkThresh ||
             lumArr[rowOff + xR] <= darkThresh ||
             lumArr[yT * width + x] <= darkThresh ||
             lumArr[yB * width + x] <= darkThresh ||
             lumArr[yT * width + xL] <= darkThresh ||
-            lumArr[yB * width + xR] <= darkThresh
+            lumArr[yB * width + xR] <= darkThresh ||
+            lumArr[yT * width + xR] <= darkThresh ||
+            lumArr[yB * width + xL] <= darkThresh
           ) {
             isText = true;
           }
@@ -3627,6 +3647,9 @@ const OnScreenSubtitleOCR = {
           if (y > maxY) maxY = y;
           const gx = Math.min(gridW - 1, Math.floor((x / width) * gridW));
           grid[gy * gridW + gx] = 1;
+          const sx = Math.min(sigW - 1, Math.floor((x / width) * sigW));
+          const sIdx = sy * sigW + sx;
+          if (sig[sIdx] < 250) sig[sIdx]++;
         }
       }
     }
@@ -3635,6 +3658,7 @@ const OnScreenSubtitleOCR = {
     return {
       brightRatio: brightPixels / Math.max(1, total),
       grid,
+      sig,
       minX,
       minY,
       maxX,
@@ -3644,7 +3668,7 @@ const OnScreenSubtitleOCR = {
 
   // Tightly crop the binarized subtitle text band (+padding) so Tesseract runs 3x-4x faster with zero empty margin
   makeTightOcrDataUrl(srcCanvas, bounds) {
-    const pad = 8;
+    const pad = 10;
     const sw = srcCanvas.width;
     const sh = srcCanvas.height;
     const bx = Math.max(0, (bounds?.minX ?? 0) - pad);
@@ -3653,24 +3677,24 @@ const OnScreenSubtitleOCR = {
     const bh = Math.min(sh - by, Math.max(24, (bounds?.maxY ?? sh) - by + pad * 2));
 
     const out = document.createElement('canvas');
-    out.width = bw + 12;
-    out.height = bh + 12;
+    out.width = bw + 14;
+    out.height = bh + 14;
     const octx = out.getContext('2d');
     octx.fillStyle = '#ffffff';
     octx.fillRect(0, 0, out.width, out.height);
-    octx.drawImage(srcCanvas, bx, by, bw, bh, 6, 6, bw, bh);
+    octx.drawImage(srcCanvas, bx, by, bw, bh, 7, 7, bw, bh);
     return out.toDataURL('image/png');
   },
 
   async readSpansWithGeminiVision(spans) {
     const results = new Array(spans.length).fill('');
-    const batchSize = 16;
+    // Compact 8-frame batches guarantee razor-sharp character reading & zero index drift!
+    const batchSize = 8;
     const batches = [];
     for (let start = 0; start < spans.length; start += batchSize) {
       batches.push({ start, items: spans.slice(start, start + batchSize) });
     }
 
-    // 4 parallel Gemini Vision workers -> 1,200+ subtitle frames read in ~1.5-3 minutes!
     const CONCURRENCY = Math.min(4, batches.length);
     let nextBatchIdx = 0;
     let doneCount = 0;
@@ -3685,14 +3709,15 @@ const OnScreenSubtitleOCR = {
         const parts = [];
         items.forEach((sp, offset) => {
           const idx = start + offset;
-          parts.push({ text: `[#${idx} ${formatMMSS(sp.start)}-${formatMMSS(sp.end)}]` });
+          parts.push({ text: `FRAME i=${idx} (${formatMMSS(sp.start)}-${formatMMSS(sp.end)}):` });
           parts.push({ inline_data: { mime_type: 'image/jpeg', data: sp.jpegBase64 } });
         });
         parts.push({
-          text: `Read ONLY the centered HORIZONTAL dialogue subtitle text visibly printed on each cropped video frame above.
-STRICT RULES:
-- Keep the EXACT original language and characters (Chinese, English, Thai, Korean, Vietnamese, Japanese, etc.). Do NOT translate.
-- IGNORE vertical text, building signs, corner watermarks, logos, numbers, or noisy background frames (return "" for those).
+          text: `Read the EXACT centered HORIZONTAL dialogue subtitle text visibly printed on each FRAME image above (${start} to ${start + items.length - 1}).
+STRICT VERBATIM RULES:
+1. Return an object for EVERY single frame index from ${start} to ${start + items.length - 1} in exact order.
+2. Copy EVERY visible subtitle character 100% VERBATIM in its original language (Chinese, English, Thai, Korean, Vietnamese, Japanese, etc.). Do NOT translate, paraphrase, or invent text.
+3. IGNORE vertical edge text, shop signs, corner watermarks, logos, and background objects (return "" for frames with no horizontal dialogue subtitle).
 Return ONLY a valid JSON array:
 [{"i":${start},"text":"..."}]`,
         });
@@ -3700,7 +3725,7 @@ Return ONLY a valid JSON array:
         const raw = await callGeminiWithRotation(() => ({
           contents: [{ parts }],
           generationConfig: {
-            temperature: 0.05,
+            temperature: 0.0,
             responseMimeType: 'application/json',
           },
         }));
@@ -3708,8 +3733,8 @@ Return ONLY a valid JSON array:
         const parsed = parseJsonFromGemini(raw);
         if (Array.isArray(parsed)) {
           parsed.forEach((item) => {
-            if (item && typeof item.i === 'number' && item.i >= 0 && item.i < results.length) {
-              results[item.i] = this.cleanOcrText(item.text || '');
+            if (item && typeof item.i === 'number' && item.i >= start && item.i < start + items.length) {
+              results[item.i] = this.cleanOcrText(item.text || '', { allowSingleCjk: true });
             }
           });
         }
@@ -3846,8 +3871,8 @@ Return ONLY a valid JSON array:
       const vh = v0.videoHeight || 640;
       const crop = this.getSubtitleCropRect(vw, vh);
 
-      // Adaptive step & parallel decoder count so even 1–2 hour movies scan in < 60 seconds!
-      const step = duration <= 180 ? 0.4 : duration <= 900 ? 0.65 : 1.0;
+      // Dense adaptive step & parallel decoders so short fast-changing subtitles are NEVER skipped!
+      const step = duration <= 180 ? 0.30 : duration <= 900 ? 0.55 : 0.90;
       const seekerCount = duration <= 180 ? 1 : duration <= 900 ? 2 : (isMobile ? 2 : 4);
       for (let d = 1; d < seekerCount; d++) {
         try {
@@ -3865,14 +3890,14 @@ Return ONLY a valid JSON array:
       // Single-pass parallel slice scanner: detects exact start/end AND grabs crisp subtitle image in ONE pass!
       const scanSlice = async (v, sliceStart, sliceEnd) => {
         const detCanvas = document.createElement('canvas');
-        detCanvas.width = Math.min(320, crop.w);
-        detCanvas.height = Math.max(48, Math.round((crop.h / crop.w) * detCanvas.width));
+        detCanvas.width = Math.min(360, crop.w);
+        detCanvas.height = Math.max(56, Math.round((crop.h / crop.w) * detCanvas.width));
         const detCtx = detCanvas.getContext('2d', { willReadFrequently: true });
 
         const hiCanvas = document.createElement('canvas');
-        const hiScale = Math.min(1.6, Math.max(1.0, 640 / Math.max(1, crop.w)));
-        hiCanvas.width = Math.min(840, Math.round(crop.w * hiScale));
-        hiCanvas.height = Math.max(64, Math.round(crop.h * hiScale));
+        const hiScale = Math.min(1.8, Math.max(1.0, 720 / Math.max(1, crop.w)));
+        hiCanvas.width = Math.min(960, Math.round(crop.w * hiScale));
+        hiCanvas.height = Math.max(72, Math.round(crop.h * hiScale));
         const hiCtx = hiCanvas.getContext('2d', { willReadFrequently: true });
 
         const seekTo = async (sec) => {
@@ -3887,7 +3912,7 @@ Return ONLY a valid JSON array:
         const captureSpanSnapshot = (span) => {
           hiCtx.drawImage(v, crop.x, crop.y, crop.w, crop.h, 0, 0, hiCanvas.width, hiCanvas.height);
           if (useGeminiVision) {
-            span.jpegBase64 = hiCanvas.toDataURL('image/jpeg', 0.78).split(',')[1] || '';
+            span.jpegBase64 = hiCanvas.toDataURL('image/jpeg', 0.88).split(',')[1] || '';
           }
           const hiBounds = this.binarizeSubtitleCanvas(hiCtx, hiCanvas.width, hiCanvas.height);
           span.ocrDataUrl = this.makeTightOcrDataUrl(hiCanvas, hiBounds);
@@ -3901,9 +3926,9 @@ Return ONLY a valid JSON array:
           if (state.dubAborted) throw new Error('__DUB_STOPPED__');
           await seekTo(t);
           detCtx.drawImage(v, crop.x, crop.y, crop.w, crop.h, 0, 0, detCanvas.width, detCanvas.height);
-          const { brightRatio, grid } = this.binarizeSubtitleCanvas(detCtx, detCanvas.width, detCanvas.height);
+          const { brightRatio, grid, sig } = this.binarizeSubtitleCanvas(detCtx, detCanvas.width, detCanvas.height);
 
-          const hasText = brightRatio >= 0.0025 && brightRatio <= 0.48;
+          const hasText = brightRatio >= 0.002 && brightRatio <= 0.48;
           if (!hasText) {
             if (currentSpan) {
               currentSpan.end = Number(Math.max(currentSpan.start + step, t).toFixed(2));
@@ -3915,6 +3940,7 @@ Return ONLY a valid JSON array:
               start: t,
               end: Number(Math.min(duration, t + step).toFixed(2)),
               grid,
+              sig,
               framesSeen: 1,
               jpegBase64: '',
               ocrDataUrl: '',
@@ -3922,11 +3948,13 @@ Return ONLY a valid JSON array:
             captureSpanSnapshot(currentSpan);
           } else {
             const iou = this.gridIoU(currentSpan.grid, grid);
-            if (iou >= 0.65) {
+            const sDiff = this.signatureDiff(currentSpan.sig, sig);
+            // Require BOTH high spatial overlap AND low character-ink difference so different subtitles never merge!
+            if (iou >= 0.84 && sDiff <= 0.14) {
               currentSpan.end = Number(Math.min(duration, t + step).toFixed(2));
               currentSpan.framesSeen++;
-              // Refresh snapshot once on frame #2 to avoid any fade-in edge blur
-              if (currentSpan.framesSeen === 2) {
+              // Refresh snapshot at frame #2 & #4 to capture crisp post-fade-in characters
+              if (currentSpan.framesSeen === 2 || currentSpan.framesSeen === 4) {
                 captureSpanSnapshot(currentSpan);
               }
             } else {
@@ -3936,6 +3964,7 @@ Return ONLY a valid JSON array:
                 start: t,
                 end: Number(Math.min(duration, t + step).toFixed(2)),
                 grid,
+                sig,
                 framesSeen: 1,
                 jpegBase64: '',
                 ocrDataUrl: '',
@@ -3973,9 +4002,14 @@ Return ONLY a valid JSON array:
       const mergedSpans = [];
       for (const slice of sliceResults) {
         for (const sp of slice) {
-          if (sp.end - sp.start < 0.25) continue;
+          if (sp.end - sp.start < 0.22) continue;
           const prev = mergedSpans[mergedSpans.length - 1];
-          if (prev && sp.start - prev.end <= step + 0.15 && this.gridIoU(prev.grid, sp.grid) >= 0.65) {
+          if (
+            prev &&
+            sp.start - prev.end <= step + 0.15 &&
+            this.gridIoU(prev.grid, sp.grid) >= 0.84 &&
+            this.signatureDiff(prev.sig, sp.sig) <= 0.14
+          ) {
             prev.end = sp.end;
           } else {
             mergedSpans.push(sp);
@@ -3992,9 +4026,11 @@ Return ONLY a valid JSON array:
 
       // PASS B: Parallel Vision / Tesseract OCR
       let ocrTexts = null;
+      let usedVisionOcr = false;
       if (useGeminiVision) {
         try {
           ocrTexts = await this.readSpansWithGeminiVision(mergedSpans);
+          if (ocrTexts) usedVisionOcr = true;
         } catch (gemErr) {
           if (gemErr?.message === '__DUB_STOPPED__') throw gemErr;
           addLog('info', 'gemini', `Vision OCR switched seamlessly to built-in parallel OCR (${gemErr.message}).`);
@@ -4006,19 +4042,18 @@ Return ONLY a valid JSON array:
       }
       if (!ocrTexts) return [];
 
-      // PASS C: Clean, aggressively deduplicate identical/near-duplicate subtitles, and filter static watermarks
+      // PASS C: Clean, deduplicate identical/near-duplicate subtitles, and filter static watermarks
       const defaultSpk = (!isDemoUser() && state.settings.defaultSpeaker === 'Sreymom') ? 'Sreymom' : 'Piseth';
       const rawCues = [];
       for (let i = 0; i < mergedSpans.length; i++) {
-        const text = this.cleanOcrText(ocrTexts[i] || '');
-        if (!text || text.length < 2) continue;
+        const text = this.cleanOcrText(ocrTexts[i] || '', { allowSingleCjk: usedVisionOcr });
+        if (!text || (!usedVisionOcr && text.length < 2)) continue;
 
         const sp = mergedSpans[i];
         const prev = rawCues[rawCues.length - 1];
         const sim = prev ? this.textSimilarity(prev.original, text) : 0;
-        const nearInTime = prev && (sp.start - prev.end <= 2.2 || Math.abs(sp.start - prev.start) <= 1.2);
-        if (prev && nearInTime && sim >= 0.6) {
-          // Keep the cleaner/longer reading and merge into a single cue (eliminates double 00:06 lines!)
+        const nearInTime = prev && (sp.start - prev.end <= 1.6 || Math.abs(sp.start - prev.start) <= 0.9);
+        if (prev && nearInTime && sim >= 0.72) {
           if (text.length > prev.original.length) prev.original = text;
           prev.end = Math.max(prev.end, sp.end);
         } else {
@@ -4734,8 +4769,8 @@ async function runTranslate(segments, opts = {}) {
     formal: 'Clear, polished formal Khmer suitable for documentaries, tutorials, or news.',
   }[state.settings.translationTone] || 'Natural spoken Khmer.';
 
-  // 45 lines/batch x 3 parallel workers -> 1,500 lines translated in ~20-40 seconds!
-  const batchSize = 45;
+  // 25 lines/batch x 3 parallel workers -> strict 1-to-1 alignment with zero skipped or shifted lines!
+  const batchSize = 25;
   const batches = [];
   for (let startIdx = 0; startIdx < segments.length; startIdx += batchSize) {
     batches.push({ startIdx, batch: segments.slice(startIdx, startIdx + batchSize) });
@@ -4776,13 +4811,14 @@ async function runTranslate(segments, opts = {}) {
         text: s.original,
       }));
 
-      const prompt = `Translate EVERY line below STRICTLY from its "text" field (on-screen subtitle) into accurate, natural spoken Khmer (ភាសាខ្មែរ) for drama/movie voice-over dubbing.
-STRICT QUALITY RULES:
-1. Follow 100% correct standard Khmer spelling (អក្ខរាវិរុទ្ធខ្មែរត្រឹមត្រូវតាមវចនានុក្រម) — zero misspellings, zero awkward literal phrasing.
-2. Translate the EXACT meaning of "text" faithfully into natural spoken Khmer. Silently ignore any stray OCR punctuation/gibberish artifacts in "text" so NO garbage symbols or stray English letters appear in the Khmer output.
-3. Style: ${toneGuide}
-4. Keep each Khmer line concise so it fits cleanly inside (end - start) without rushing or overlapping the next line.
-5. Return ONLY a valid JSON array matching exact indices:
+      const prompt = `Translate EVERY line below STRICTLY 1-to-1 from its own "text" field (on-screen subtitle) into accurate, natural spoken Khmer (ភាសាខ្មែរ) for drama/movie voice-over dubbing.
+STRICT ACCURACY RULES:
+1. Every input index "i" MUST translate ONLY its own "text" faithfully — NEVER merge lines, shift meaning to another index, or invent sentences not in "text".
+2. Follow 100% correct standard Khmer spelling (អក្ខរាវិរុទ្ធខ្មែរត្រឹមត្រូវតាមវចនានុក្រម) — zero misspellings, zero awkward literal phrasing.
+3. Silently ignore any stray OCR symbols/artifacts in "text" so NO garbage symbols or stray English letters appear in the Khmer output.
+4. Style: ${toneGuide}
+5. Keep each Khmer line concise so it fits cleanly inside (end - start) without rushing or overlapping the next line.
+6. Return ONLY a valid JSON array matching EVERY exact index from ${startIdx} to ${startIdx + batch.length - 1}:
 [{"i":${startIdx},"gender":"female","khmer":"អត្ថបទភាសាខ្មែរ..."}]
 
 Input:
@@ -4792,7 +4828,7 @@ ${JSON.stringify(compactInput)}`;
         const raw = await callGeminiWithRotation(() => ({
           contents: [{ parts: [{ text: prompt }] }],
           generationConfig: {
-            temperature: 0.2,
+            temperature: 0.1,
             responseMimeType: 'application/json',
           },
         }));
@@ -5258,13 +5294,13 @@ function extractCompactTrimmedClip(buf, targetSr) {
   const tail = Math.min(len, lastIdx + 1 + Math.floor(srcSr * 0.03));
   const srcSpan = Math.max(1, tail - lead);
 
-  // Measure clip peak for clean per-clip normalization (consistent loudness across 1–2h movie!)
+  // Measure clip peak for clean per-clip normalization (capped at 1.8x so quiet noise floor is never boosted!)
   let peak = 0;
   for (let i = lead; i < tail; i++) {
     const a = Math.abs(ch0[i]);
     if (a > peak) peak = a;
   }
-  const normGain = peak > 0.005 ? Math.min(3.5, 0.9 / peak) : 1.0;
+  const normGain = peak > 0.01 ? Math.min(1.8, 0.85 / peak) : 1.0;
 
   const ratio = srcSr / targetSr;
   const outLen = Math.max(1, Math.round(srcSpan / ratio));
@@ -5274,7 +5310,12 @@ function extractCompactTrimmedClip(buf, targetSr) {
     const p0 = Math.min(len - 1, Math.floor(pos));
     const p1 = Math.min(len - 1, p0 + 1);
     const frac = pos - p0;
-    const sample = (ch0[p0] + (ch0[p1] - ch0[p0]) * frac) * normGain;
+    let sVal = ch0[p0] + (ch0[p1] - ch0[p0]) * frac;
+    // Gentle 3-tap anti-aliasing filter when downsampling (e.g. 48kHz -> 24kHz/16kHz) prevents metallic hiss
+    if (ratio > 1.15 && p0 > 0 && p0 + 1 < len) {
+      sVal = ch0[p0 - 1] * 0.25 + sVal * 0.5 + ch0[p0 + 1] * 0.25;
+    }
+    const sample = sVal * normGain;
     const clamped = Math.max(-1, Math.min(1, sample));
     pcm[j] = clamped < 0 ? Math.round(clamped * 0x8000) : Math.round(clamped * 0x7fff);
   }
@@ -5340,21 +5381,21 @@ async function runVoiceSynthesis(segments) {
     let buf = null;
 
     if ((engine === 'auto' || engine === 'edge' || engine === 'kiri') && !edgeFailed) {
-      for (let attempt = 0; attempt < 2 && !buf; attempt++) {
+      for (let attempt = 0; attempt < 3 && !buf; attempt++) {
         if (state.dubAborted) throw new Error('__DUB_STOPPED__');
         try {
-          const tryEngine = attempt === 1 && state.settings.kiriEnabled ? 'edge' : engine;
+          const tryEngine = attempt >= 1 && state.settings.kiriEnabled ? 'edge' : engine;
           const res = await synthViaEdgeApi(speakableText, seg.speaker, tryEngine);
           buf = await audioCtx.decodeAudioData(res.arrayBuffer.slice(0));
           usedEngine = res.provider === 'kiri-tts' ? `Kiri TTS (${res.voiceUsed})` : 'Edge Neural (Piseth / Sreymom)';
           consecutiveEdgeFailures = 0;
         } catch {
-          if (attempt === 0) await sleep(160);
+          if (attempt < 2) await sleep(200 * (attempt + 1));
         }
       }
       if (!buf) {
         consecutiveEdgeFailures++;
-        if (consecutiveEdgeFailures >= 8) {
+        if (consecutiveEdgeFailures >= 12) {
           edgeFailed = true;
         }
       }
@@ -5371,13 +5412,7 @@ async function runVoiceSynthesis(segments) {
       }
     }
 
-    if (!buf) {
-      usedEngine = 'Offline Timeline Sync';
-      const approxDur = Math.max(0.8, Math.min(3.5, speakableText.length * 0.06));
-      buf = createSoftSynthPlaceholder(audioCtx, approxDur, seg.speaker === 'Sreymom');
-    }
-
-    // Immediately convert AudioBuffer -> compact trimmed Int16 PCM so RAM never balloons on 1-2h movies!
+    // NEVER inject buzzing synth placeholder tones on TTS failure — keep clean silence!
     compactClips[i] = buf ? extractCompactTrimmedClip(buf, sampleRate) : null;
   }
 
@@ -5467,8 +5502,9 @@ async function runVoiceSynthesis(segments) {
     const renderSamples = Math.min(totalSamples - startSample, Math.floor(renderedDur * sampleRate));
     const srcPcm = clip.pcm;
     const srcLen = srcPcm.length;
-    const fadeInSamples = Math.min(Math.floor(sampleRate * 0.01), Math.floor(renderSamples / 4));
-    const fadeOutSamples = Math.min(Math.floor(sampleRate * 0.025), Math.floor(renderSamples / 4));
+    const fadeInSamples = Math.min(Math.floor(sampleRate * 0.012), Math.floor(renderSamples / 4));
+    const fadeOutSamples = Math.min(Math.floor(sampleRate * 0.028), Math.floor(renderSamples / 4));
+    const needAA = playbackRate > 1.04;
 
     for (let k = 0; k < renderSamples; k++) {
       const srcPos = k * playbackRate;
@@ -5477,6 +5513,10 @@ async function runVoiceSynthesis(segments) {
       const s1 = Math.min(srcLen - 1, s0 + 1);
       const frac = srcPos - s0;
       let val = srcPcm[s0] + (srcPcm[s1] - srcPcm[s0]) * frac;
+      // 3-tap anti-aliasing smoothing when time-compressing eliminates metallic distortion noise!
+      if (needAA && s0 > 0 && s0 + 1 < srcLen) {
+        val = srcPcm[s0 - 1] * 0.25 + val * 0.5 + srcPcm[s0 + 1] * 0.25;
+      }
       if (k < fadeInSamples) val *= k / fadeInSamples;
       else if (k >= renderSamples - fadeOutSamples) val *= (renderSamples - k) / fadeOutSamples;
 
@@ -5495,7 +5535,7 @@ async function runVoiceSynthesis(segments) {
     if (i % 80 === 79) await bgYield();
   }
 
-  // Strictly enforce original actor speech = 0% after dubbing (keep only vocal-removed background music/SFX)
+  // Strictly enforce original actor speech = 0% after dubbing
   state.audioMix.charVoice = 0;
   if (els.charVoiceVolSlider) els.charVoiceVolSlider.value = '0';
   if (els.charVoiceVolVal) els.charVoiceVolVal.textContent = '0%';
@@ -10008,19 +10048,19 @@ const ApkSettingsModal = {
   getAppVersion() {
     try {
       if (window.AndroidBridge && typeof window.AndroidBridge.getAppVersion === 'function') {
-        return window.AndroidBridge.getAppVersion() || 'v0.0.12';
+        return window.AndroidBridge.getAppVersion() || 'v0.0.13';
       }
     } catch {}
-    return 'v0.0.12';
+    return 'v0.0.13';
   },
 
   getAppVersionCode() {
     try {
       if (window.AndroidBridge && typeof window.AndroidBridge.getAppVersionCode === 'function') {
-        return Number(window.AndroidBridge.getAppVersionCode()) || 8;
+        return Number(window.AndroidBridge.getAppVersionCode()) || 9;
       }
     } catch {}
-    return 8;
+    return 9;
   },
 
   latestApkUrl: 'https://github.com/umlork2021-stack/lk-doubbering/releases/download/v1.0.0-apk/LK-Doubbering.apk',
@@ -10072,7 +10112,7 @@ const ApkSettingsModal = {
       return true;
     }
     if (statusEl) {
-      statusEl.textContent = 'កម្មវិធី Web Studio កំពុងដំណើរការជំនាន់ថ្មីបំផុត (v0.0.12) ដោយស្វ័យប្រវត្តិរួចហើយ!';
+      statusEl.textContent = 'កម្មវិធី Web Studio កំពុងដំណើរការជំនាន់ថ្មីបំផុត (v0.0.13) ដោយស្វ័យប្រវត្តិរួចហើយ!';
     }
     return false;
   },
@@ -10124,16 +10164,16 @@ const ApkSettingsModal = {
 
     if (!meta) {
       meta = {
-        versionCode: 8,
-        versionName: '0.0.12',
+        versionCode: 9,
+        versionName: '0.0.13',
         apkUrl: this.latestApkUrl,
       };
     }
 
-    const latestCode = Number(meta.versionCode) || 8;
+    const latestCode = Number(meta.versionCode) || 9;
     const latestName = meta.versionName
       ? (String(meta.versionName).startsWith('v') ? meta.versionName : `v${meta.versionName}`)
-      : 'v0.0.12';
+      : 'v0.0.13';
     const apkUrl = meta.apkUrl || this.latestApkUrl;
     this.latestApkUrl = apkUrl;
 
