@@ -314,8 +314,9 @@ const LKAuth = {
     const badge = $('brandPlanBadge');
     const role = this.user?.role;
     const isDemo = role === 'demo';
-    // Auto (ប្រុស / ស្រី) is Pro & Admin ONLY — hidden for Demo users
+    // Auto (ប្រុស / ស្រី) and KiriTTS Human/Clone voices are Pro & Admin ONLY — hidden for Demo users
     $('voiceCardAuto')?.classList.toggle('hidden', isDemo);
+    $('kiriVoiceProBox')?.classList.toggle('hidden', isDemo);
 
     if (!badge) return;
     if (!role) {
