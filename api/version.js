@@ -5,10 +5,10 @@ export default function handler(req, res) {
   res.statusCode = 200;
   res.end(
     JSON.stringify({
-      versionCode: 7,
-      versionName: '0.0.11',
-      apkUrl: 'https://github.com/oneclick310/lk-doubbering/releases/download/v1.0.0-apk/LK-Doubbering.apk',
-      notes: 'បន្ថែមប្រអប់ Gemini API Key 5 ប្រឡោះ + បកប្រែដោយ Gemini + ត្រឡប់មក Online + Logo ថ្មី (v0.0.11)។',
+      versionCode: 8,
+      versionName: '0.0.12',
+      apkUrl: 'https://github.com/umlork2021-stack/lk-doubbering/releases/download/v1.0.0-apk/LK-Doubbering.apk',
+      notes: "អាប់ដេតប្រព័ន្ធ Version ស្វ័យប្រវត្តិ (v0.0.12) + Layout 3 ជួរ Computer + ភ្ជាប់ GitHub ថ្មី umlork2021-stack។",
     })
   );
 }

@@ -346,15 +346,37 @@ export default async function handler(req, res) {
         }
 
         const updatedAdmin = await saveAdminPassword(newPassword);
+        const curConfig = await getAppConfig();
         const newToken = signSessionToken({
           username: updatedAdmin.username,
           role: 'admin',
           passwordVersion: updatedAdmin.passwordHash,
+          sessionEpoch: curConfig.sessionEpoch,
         });
 
         sendJson(res, 200, {
           ok: true,
           token: newToken,
+          storageMode,
+          storageConfigured,
+        });
+        return;
+      }
+
+      if (action === 'clear_all_devices') {
+        const [curConfig, adminRec, usersMap] = await Promise.all([
+          getAppConfig(),
+          getAdminRecord(),
+          getUsersMap(),
+        ]);
+        const nextEpoch = Math.max(2, Number(curConfig.sessionEpoch || 2)) + 1;
+        await saveAppConfig({ sessionEpoch: nextEpoch });
+        await saveDemosMap({});
+
+        sendJson(res, 200, {
+          ok: true,
+          sessionEpoch: nextEpoch,
+          users: listAllAccounts(usersMap, {}, adminRec),
           storageMode,
           storageConfigured,
         });
