@@ -5719,9 +5719,205 @@ body.lk-dubbing-locked .panel-script .panel-header-actions {
   padding: 8px 10px;
 }
 
+/* ==========================================================================
+   DESKTOP 3-COLUMN STUDIO LAYOUT (Windows / Mac / Linux >= 1024px ONLY)
+   Left: Video Preview (9:16) | Center: Action Bar + Script Table | Right: 4-Tab Inspector
+   Mobile / Phone (< 1024px) layout remains 100% untouched above.
+   ========================================================================== */
+@media (min-width: 1024px) {
+  body:not(.lk-auth-locked) {
+    height: 100vh;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
 
+  .topbar-inner {
+    max-width: 100%;
+    padding: 8px 20px;
+  }
 
+  .studio-workspace {
+    max-width: 100%;
+    width: 100%;
+    height: calc(100vh - 56px);
+    min-height: 520px;
+    margin: 0;
+    padding: 12px 16px 14px;
+    display: grid;
+    grid-template-columns: 310px minmax(0, 1fr) 340px;
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas:
+      "video action inspector"
+      "video script inspector";
+    gap: 12px;
+    align-items: stretch;
+  }
 
+  /* --- LEFT COLUMN: Video Preview Panel (Full Viewport Height) --- */
+  .panel-video {
+    grid-area: video;
+    height: 100%;
+    min-height: 0;
+    padding-bottom: 12px;
+    display: flex;
+    flex-direction: column;
+  }
 
+  .panel-video .video-panel-header {
+    padding: 11px 12px 9px;
+    gap: 6px;
+  }
 
+  .panel-video .panel-header-actions {
+    gap: 5px;
+  }
 
+  .panel-video .panel-pill-btn {
+    font-size: 11.5px;
+    padding: 5px 9px;
+  }
+
+  .panel-video .folder-queue-bar {
+    flex-shrink: 0;
+    max-height: 112px;
+    overflow-y: auto;
+    margin: 8px 12px 0;
+  }
+
+  .panel-video .video-stage {
+    flex: 1 1 0 !important;
+    min-height: 220px !important;
+    width: calc(100% - 24px) !important;
+    max-width: calc(100% - 24px) !important;
+    min-width: 0 !important;
+    aspect-ratio: auto !important;
+    margin: 10px 12px !important;
+    border-radius: 12px;
+  }
+
+  .panel-video .player-controls {
+    flex-shrink: 0;
+    padding: 6px 12px 2px;
+  }
+
+  /* --- CENTER TOP: Translate / Stop Action Bar & Live Progress --- */
+  .dub-action-bar {
+    grid-area: action;
+    width: 100%;
+    background: transparent;
+    border: none;
+    padding: 0;
+    box-shadow: none;
+  }
+
+  .dub-action-bar .dub-btn-row {
+    gap: 10px;
+  }
+
+  .dub-action-bar .dub-main-single {
+    padding: 11px 18px;
+    font-size: 14px;
+    border-radius: 12px;
+  }
+
+  .dub-action-bar .dub-finish-btn {
+    padding: 11px 18px;
+    font-size: 13.5px;
+    border-radius: 12px;
+  }
+
+  .dub-action-bar .dub-inline-progress {
+    margin: 0;
+  }
+
+  /* --- CENTER MAIN: Script Table Panel (Full Remaining Height) --- */
+  .panel-script {
+    grid-area: script;
+    height: 100%;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .panel-script .panel-header {
+    padding: 11px 16px 10px;
+  }
+
+  .panel-script .script-table-header-wrap {
+    flex-shrink: 0;
+    padding: 8px 16px 4px;
+  }
+
+  .panel-script .script-table-header {
+    grid-template-columns: 74px 104px minmax(0, 1fr) minmax(0, 1.15fr) 30px;
+    gap: 10px;
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+
+  .panel-script .script-row {
+    grid-template-columns: 74px 104px minmax(0, 1fr) minmax(0, 1.15fr) 30px !important;
+    gap: 10px !important;
+    padding: 8px 10px !important;
+  }
+
+  .panel-script .script-panel-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none !important;
+    overflow-y: auto;
+    padding: 10px 16px 16px;
+  }
+
+  .panel-script .script-empty {
+    min-height: 100%;
+    padding: 40px 28px;
+  }
+
+  /* --- RIGHT COLUMN: 4-Tab Inspector Panel (Full Viewport Height) --- */
+  .panel-inspector {
+    grid-area: inspector;
+    height: 100%;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .panel-inspector .inspector-tabs {
+    flex-shrink: 0;
+  }
+
+  .panel-inspector .inspector-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 14px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+  }
+
+  .panel-inspector .inspector-body::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  .panel-inspector .inspector-body::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.45);
+    border-radius: 999px;
+  }
+}
+
+@media (min-width: 1320px) {
+  .studio-workspace {
+    grid-template-columns: 335px minmax(0, 1fr) 375px;
+    gap: 14px;
+    padding: 14px 18px 16px;
+  }
+}
+
+@media (min-width: 1600px) {
+  .studio-workspace {
+    grid-template-columns: 360px minmax(0, 1fr) 410px;
+    gap: 16px;
+    padding: 14px 22px 16px;
+  }
+}
