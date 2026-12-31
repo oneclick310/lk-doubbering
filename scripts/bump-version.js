@@ -106,7 +106,10 @@ html = html
   .replace(/(id="apkStVersionTag">)v[\d.]+(<\/span>)/g, `$1v${argVer}$2`)
   .replace(/(\.\/styles\.css\?v=)[^"]+/g, `$1${argVer}`)
   .replace(/(\.\/lk-auth\.js\?v=)[^"]+/g, `$1${argVer}`)
-  .replace(/(\.\/lk-studio\.js\?v=)[^"]+/g, `$1${argVer}`);
+  .replace(/(\.\/lk-studio\.js\?v=)[^"]+/g, `$1${argVer}`)
+  .replace(/(apple-touch-icon(?:-precomposed)?\.png\?v=)[^"]+/g, `$1${argVer}`)
+  .replace(/(favicon\.ico\?v=)[^"]+/g, `$1${argVer}`)
+  .replace(/(icons\/(?:logo|icon-192)\.png\?v=)[^"]+/g, `$1${argVer}`);
 writeFile('public/index.html', html);
 
 // 6. public/lk-studio.js

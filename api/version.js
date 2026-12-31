@@ -5,12 +5,12 @@ export default function handler(req, res) {
   res.statusCode = 200;
   res.end(
     JSON.stringify({
-      versionCode: 11,
-      versionName: '0.0.11',
+      versionCode: 12,
+      versionName: '0.0.12',
       apkUrl: 'https://github.com/umlork2021-stack/lk-doubbering/releases/download/v1.0.0-apk/LK-Dubber.apk',
       winUrl: 'https://github.com/umlork2021-stack/lk-doubbering/releases/download/v1.0.0-apk/LK-Dubber-Setup.exe',
       macUrl: 'https://github.com/umlork2021-stack/lk-doubbering/releases/download/v1.0.0-apk/LK-Dubber.dmg',
-      notes: "កែឡូហ្គោ Home Screen លើ iPhone/iOS (apple-touch-icon & favicon) សម្រាប់ LK Dubber v0.0.11។",
+      notes: "ដាក់ឡូហ្គោថ្មី LK Dubber លើ Website, Android (.apk), Windows (.exe), និង macOS (.dmg) — v0.0.12។",
     })
   );
 }

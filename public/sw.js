@@ -1,4 +1,4 @@
-// LK Doubbering — Online service worker (v0.0.11): no offline caching; clears old offline caches.
+// LK Doubbering — Online service worker (v0.0.12): no offline caching; clears old offline caches.
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => {
   event.waitUntil(

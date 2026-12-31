@@ -1,8 +1,8 @@
 {
   "name": "lk-dubber-desktop",
   "productName": "LK Dubber",
-  "version": "0.0.11",
-  "versionCode": 11,
+  "version": "0.0.12",
+  "versionCode": 12,
   "description": "LK Dubber — AI Khmer Video Dubbing Studio (Windows .exe & macOS .dmg)",
   "main": "main.js",
   "scripts": {
@@ -26,7 +26,8 @@
       "main.js",
       "preload.js",
       "package.json",
-      "build/icon.png"
+      "build/icon.png",
+      "build/icon.ico"
     ],
     "win": {
       "target": [
@@ -37,7 +38,7 @@
           ]
         }
       ],
-      "icon": "build/icon.png",
+      "icon": "build/icon.ico",
       "artifactName": "LK-Dubber-Setup.exe"
     },
     "nsis": {
