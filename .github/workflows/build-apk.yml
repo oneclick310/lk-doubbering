@@ -104,7 +104,7 @@ jobs:
 
   build-macos:
     name: Build macOS (.dmg)
-    runs-on: macos-15
+    runs-on: macos-15-intel
 
     steps:
       - name: Checkout repository
@@ -170,10 +170,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           ls -lh release-assets/
-          VER=$(node -e "console.log(require('./public/apk-version.json').versionName || '0.0.10')")
+          VER=$(node -e "console.log(require('./public/apk-version.json').versionName || '0.0.12')")
           TAG="v1.0.0-apk"
           TITLE="LK Dubber Apps (v${VER}) — APK · EXE · DMG"
-          NOTES="កម្មវិធីផ្លូវការ LK Dubber ជំនាន់ v${VER} សម្រាប់ Android (.apk), Windows (.exe), macOS (.dmg) និង Website (https://lk-doubbering-pv9n.vercel.app)។ គាំទ្រការ Update ផ្ទាល់ក្នុង App (Settings → Updates)។"
+          NOTES="កម្មវិធីផ្លូវការ LK Dubber ជំនាន់ v${VER} សម្រាប់ Android (.apk), Windows (.exe), macOS (.dmg) និង Website: https://lk-doubbering-pv9n.vercel.app — គាំទ្រការ Update ផ្ទាល់ក្នុង App (Settings → Updates)។"
 
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release edit "$TAG" --title "$TITLE" --notes "$NOTES"
