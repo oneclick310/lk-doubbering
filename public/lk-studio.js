@@ -10079,25 +10079,25 @@ const ApkSettingsModal = {
   getAppVersion() {
     try {
       if (window.AndroidBridge && typeof window.AndroidBridge.getAppVersion === 'function') {
-        return window.AndroidBridge.getAppVersion() || 'v0.0.10';
+        return window.AndroidBridge.getAppVersion() || 'v0.0.11';
       }
       if (window.DesktopBridge && typeof window.DesktopBridge.getAppVersion === 'function') {
-        return window.DesktopBridge.getAppVersion() || 'v0.0.10';
+        return window.DesktopBridge.getAppVersion() || 'v0.0.11';
       }
     } catch {}
-    return 'v0.0.10';
+    return 'v0.0.11';
   },
 
   getAppVersionCode() {
     try {
       if (window.AndroidBridge && typeof window.AndroidBridge.getAppVersionCode === 'function') {
-        return Number(window.AndroidBridge.getAppVersionCode()) || 10;
+        return Number(window.AndroidBridge.getAppVersionCode()) || 11;
       }
       if (window.DesktopBridge && typeof window.DesktopBridge.getAppVersionCode === 'function') {
-        return Number(window.DesktopBridge.getAppVersionCode()) || 10;
+        return Number(window.DesktopBridge.getAppVersionCode()) || 11;
       }
     } catch {}
-    return 10;
+    return 11;
   },
 
   latestApkUrl: 'https://github.com/umlork2021-stack/lk-doubbering/releases/download/v1.0.0-apk/LK-Dubber.apk',
@@ -10250,18 +10250,18 @@ const ApkSettingsModal = {
 
     if (!meta) {
       meta = {
-        versionCode: 10,
-        versionName: '0.0.10',
+        versionCode: 11,
+        versionName: '0.0.11',
         apkUrl: this.latestApkUrl,
         winUrl: this.latestWinUrl,
         macUrl: this.latestMacUrl,
       };
     }
 
-    const latestCode = Number(meta.versionCode) || 10;
+    const latestCode = Number(meta.versionCode) || 11;
     const latestName = meta.versionName
       ? (String(meta.versionName).startsWith('v') ? meta.versionName : `v${meta.versionName}`)
-      : 'v0.0.10';
+      : 'v0.0.11';
     this.latestApkUrl = meta.apkUrl || this.latestApkUrl;
     this.latestWinUrl = meta.winUrl || this.latestWinUrl;
     this.latestMacUrl = meta.macUrl || this.latestMacUrl;

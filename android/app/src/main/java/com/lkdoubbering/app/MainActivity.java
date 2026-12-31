@@ -667,7 +667,7 @@ public class MainActivity extends AppCompatActivity {
                     return name.startsWith("v") ? name : ("v" + name);
                 }
             } catch (Exception ignored) {}
-            return "v0.0.10";
+            return "v0.0.11";
         }
 
         @JavascriptInterface
@@ -682,7 +682,7 @@ public class MainActivity extends AppCompatActivity {
                     return code;
                 }
             } catch (Exception ignored) {}
-            return 10;
+            return 11;
         }
 
         @JavascriptInterface
@@ -784,7 +784,7 @@ public class MainActivity extends AppCompatActivity {
                 conn.setInstanceFollowRedirects(false);
                 conn.setConnectTimeout(15000);
                 conn.setReadTimeout(30000);
-                conn.setRequestProperty("User-Agent", "LK-Dubber-Android/0.0.10");
+                conn.setRequestProperty("User-Agent", "LK-Dubber-Android/0.0.11");
                 conn.setRequestProperty("Accept", "application/vnd.android.package-archive, application/octet-stream, */*");
                 int code = conn.getResponseCode();
                 if (code == HttpURLConnection.HTTP_MOVED_PERM

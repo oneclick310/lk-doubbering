@@ -1,8 +1,8 @@
 {
-  "versionCode": 10,
-  "versionName": "0.0.10",
+  "versionCode": 11,
+  "versionName": "0.0.11",
   "apkUrl": "https://github.com/umlork2021-stack/lk-doubbering/releases/download/v1.0.0-apk/LK-Dubber.apk",
   "winUrl": "https://github.com/umlork2021-stack/lk-doubbering/releases/download/v1.0.0-apk/LK-Dubber-Setup.exe",
   "macUrl": "https://github.com/umlork2021-stack/lk-doubbering/releases/download/v1.0.0-apk/LK-Dubber.dmg",
-  "notes": "LK Dubber v0.0.10 — ប្តូរឈ្មោះទៅ LK Dubber + ដំឡើងបានលើ Website, Android (.apk), Windows (.exe), macOS (.dmg) និងប៊ូតុង Update ក្នុង App។"
+  "notes": "កែឡូហ្គោ Home Screen លើ iPhone/iOS (apple-touch-icon & favicon) សម្រាប់ LK Dubber v0.0.11។"
 }
