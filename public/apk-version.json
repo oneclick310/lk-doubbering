@@ -1,6 +1,8 @@
 {
-  "versionCode": 9,
-  "versionName": "0.0.13",
-  "apkUrl": "https://github.com/umlork2021-stack/lk-doubbering/releases/download/v1.0.0-apk/LK-Doubbering.apk",
-  "notes": "កែអានអក្សរលើវីដេអូឱ្យត្រូវ ១០០% + បំបាត់សំឡេងរំខាន + កែ Background ទាំងអស់សម្រាប់ Light & Night Mode (v0.0.13)។"
+  "versionCode": 10,
+  "versionName": "0.0.10",
+  "apkUrl": "https://github.com/umlork2021-stack/lk-doubbering/releases/download/v1.0.0-apk/LK-Dubber.apk",
+  "winUrl": "https://github.com/umlork2021-stack/lk-doubbering/releases/download/v1.0.0-apk/LK-Dubber-Setup.exe",
+  "macUrl": "https://github.com/umlork2021-stack/lk-doubbering/releases/download/v1.0.0-apk/LK-Dubber.dmg",
+  "notes": "LK Dubber v0.0.10 — ប្តូរឈ្មោះទៅ LK Dubber + ដំឡើងបានលើ Website, Android (.apk), Windows (.exe), macOS (.dmg) និងប៊ូតុង Update ក្នុង App។"
 }

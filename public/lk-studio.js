@@ -6722,7 +6722,7 @@ function handleDownloadSrt() {
     .map((s, i) => `${i + 1}\n${formatSrtTime(s.start)} --> ${formatSrtTime(s.end)}\n${s.khmer.trim()}\n`)
     .join('\n');
   const blob = new Blob(['\uFEFF' + srtBody], { type: 'application/x-subrip;charset=utf-8' });
-  const baseName = (state.videoFilename || 'lk-doubbering').replace(/\.[^.]+$/, '');
+  const baseName = (state.videoFilename || 'lk-dubber').replace(/\.[^.]+$/, '');
   downloadBlob(blob, `${baseName}_khmer.srt`);
   addLog('success', 'voice', `Exported Khmer subtitles: ${baseName}_khmer.srt (${state.segments.length} lines).`);
   showToast('Downloaded Khmer .srt subtitles!');
@@ -6733,7 +6733,7 @@ function handleDownloadAudio() {
     showToast('Synthesize Khmer voice first (click 🔊 Voice or Dub to Khmer).');
     return;
   }
-  const baseName = (state.videoFilename || 'lk-doubbering').replace(/\.[^.]+$/, '');
+  const baseName = (state.videoFilename || 'lk-dubber').replace(/\.[^.]+$/, '');
   downloadBlob(state.dubbedWavBlob, `${baseName}_khmer_dub.wav`);
   addLog('success', 'voice', `Exported dubbed audio: ${baseName}_khmer_dub.wav.`);
   showToast('Downloaded Khmer dubbed audio (.wav)!');
@@ -7435,7 +7435,7 @@ async function exportSingleEpisodeToBlob({
     const finalMime = recorder.mimeType || chosenMime || 'video/mp4';
     const ext = finalMime.includes('mp4') ? 'mp4' : 'webm';
     const outBlob = new Blob(chunks, { type: finalMime });
-    const baseName = (videoFilename || 'lk-doubbering').replace(/\.[^.]+$/, '');
+    const baseName = (videoFilename || 'lk-dubber').replace(/\.[^.]+$/, '');
     const subPrefix = (state.exportOpts.subfolder || '').trim().replace(/[\\/:*?"<>|]/g, '_');
     const outFileName = subPrefix
       ? `${subPrefix}_${baseName}_LK_${selectedRes}.${ext}`
@@ -7899,7 +7899,7 @@ async function exportMergedEpisodesToBlob({
     const finalMime = recorder.mimeType || chosenMime || 'video/mp4';
     const ext = finalMime.includes('mp4') ? 'mp4' : 'webm';
     const outBlob = new Blob(chunks, { type: finalMime });
-    const folderBase = (state.folderName || 'LK_Doubbering').replace(/[\\/:*?"<>|]/g, '_');
+    const folderBase = (state.folderName || 'LK_Dubber').replace(/[\\/:*?"<>|]/g, '_');
     const subPrefix = (state.exportOpts.subfolder || '').trim().replace(/[\\/:*?"<>|]/g, '_');
     const outFileName = subPrefix
       ? `${subPrefix}_${folderBase}_Merged_${episodes.length}eps_LK_${selectedRes}.${ext}`
@@ -10038,32 +10038,71 @@ function bindEvents() {
 }
 
 // =========================================================================
-// SETTINGS MODAL CONTROLLER (2 Clean Tabs: Check Updates & About App)
+// SETTINGS MODAL CONTROLLER (Unified In-App Updater: Website, APK, EXE, DMG)
 // =========================================================================
+let deferredPwaInstallPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPwaInstallPrompt = e;
+});
+
+function compareSemverVersions(a, b) {
+  const pa = String(a || '').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+  const pb = String(b || '').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+  const len = Math.max(pa.length, pb.length, 3);
+  for (let i = 0; i < len; i++) {
+    const diff = (pa[i] || 0) - (pb[i] || 0);
+    if (diff !== 0) return diff;
+  }
+  return 0;
+}
+
 const ApkSettingsModal = {
   isOpen: false,
   activeTab: 'updates',
   bound: false,
 
+  getPlatformInfo() {
+    if (window.AndroidBridge) {
+      return { kind: 'android', label: 'Android App (.apk)', shortLabel: 'Android App' };
+    }
+    if (window.DesktopBridge) {
+      const plat = String(window.DesktopBridge.platform || '').toLowerCase();
+      if (plat === 'darwin') {
+        return { kind: 'macos', label: 'macOS App (.dmg)', shortLabel: 'macOS App' };
+      }
+      return { kind: 'windows', label: 'Windows App (.exe)', shortLabel: 'Windows App' };
+    }
+    return { kind: 'web', label: 'Website (PWA)', shortLabel: 'Web Studio' };
+  },
+
   getAppVersion() {
     try {
       if (window.AndroidBridge && typeof window.AndroidBridge.getAppVersion === 'function') {
-        return window.AndroidBridge.getAppVersion() || 'v0.0.13';
+        return window.AndroidBridge.getAppVersion() || 'v0.0.10';
+      }
+      if (window.DesktopBridge && typeof window.DesktopBridge.getAppVersion === 'function') {
+        return window.DesktopBridge.getAppVersion() || 'v0.0.10';
       }
     } catch {}
-    return 'v0.0.13';
+    return 'v0.0.10';
   },
 
   getAppVersionCode() {
     try {
       if (window.AndroidBridge && typeof window.AndroidBridge.getAppVersionCode === 'function') {
-        return Number(window.AndroidBridge.getAppVersionCode()) || 9;
+        return Number(window.AndroidBridge.getAppVersionCode()) || 10;
+      }
+      if (window.DesktopBridge && typeof window.DesktopBridge.getAppVersionCode === 'function') {
+        return Number(window.DesktopBridge.getAppVersionCode()) || 10;
       }
     } catch {}
-    return 9;
+    return 10;
   },
 
-  latestApkUrl: 'https://github.com/umlork2021-stack/lk-doubbering/releases/download/v1.0.0-apk/LK-Doubbering.apk',
+  latestApkUrl: 'https://github.com/umlork2021-stack/lk-doubbering/releases/download/v1.0.0-apk/LK-Dubber.apk',
+  latestWinUrl: 'https://github.com/umlork2021-stack/lk-doubbering/releases/download/v1.0.0-apk/LK-Dubber-Setup.exe',
+  latestMacUrl: 'https://github.com/umlork2021-stack/lk-doubbering/releases/download/v1.0.0-apk/LK-Dubber.dmg',
 
   handleUpdateProgress(info) {
     if (!info) return;
@@ -10098,23 +10137,70 @@ const ApkSettingsModal = {
     }
   },
 
-  startNativeApkInstall(apkUrl) {
-    const statusEl = $('stUpdateStatusText');
-    if (window.AndroidBridge && typeof window.AndroidBridge.startInAppApkUpdate === 'function') {
+  async startPlatformInAppUpdate(meta, latestName) {
+    const plat = this.getPlatformInfo();
+
+    // 1. Android APK (.apk) — Native In-App Downloader & Installer
+    if (plat.kind === 'android' && typeof window.AndroidBridge?.startInAppApkUpdate === 'function') {
       this.handleUpdateProgress({
         state: 'downloading',
         percent: 2,
         downloadedMB: '0.0',
         totalMB: '?',
-        message: 'កំពុងចាប់ផ្ដើមទាញយក APK ជំនាន់ថ្មីផ្ទាល់ក្នុងកម្មវិធី...',
+        message: `កំពុងទាញយក LK Dubber ${latestName} (.apk) ផ្ទាល់ក្នុង App...`,
       });
-      window.AndroidBridge.startInAppApkUpdate(apkUrl || this.latestApkUrl);
+      window.AndroidBridge.startInAppApkUpdate(meta.apkUrl || this.latestApkUrl);
       return true;
     }
-    if (statusEl) {
-      statusEl.textContent = 'កម្មវិធី Web Studio កំពុងដំណើរការជំនាន់ថ្មីបំផុត (v0.0.13) ដោយស្វ័យប្រវត្តិរួចហើយ!';
+
+    // 2. Windows (.exe) & macOS (.dmg) — Desktop In-App Downloader & Installer
+    if ((plat.kind === 'windows' || plat.kind === 'macos') && typeof window.DesktopBridge?.startInAppUpdate === 'function') {
+      const targetUrl = plat.kind === 'macos'
+        ? (meta.macUrl || this.latestMacUrl)
+        : (meta.winUrl || this.latestWinUrl);
+      const extLabel = plat.kind === 'macos' ? '.dmg' : '.exe';
+      this.handleUpdateProgress({
+        state: 'downloading',
+        percent: 2,
+        downloadedMB: '0.0',
+        totalMB: '?',
+        message: `កំពុងទាញយក LK Dubber ${latestName} (${extLabel}) ផ្ទាល់ក្នុង App...`,
+      });
+      await window.DesktopBridge.startInAppUpdate(targetUrl);
+      return true;
     }
-    return false;
+
+    // 3. Website (PWA) — Clear Service Worker & Cache then Reload In-Place
+    this.handleUpdateProgress({
+      state: 'downloading',
+      percent: 45,
+      downloadedMB: '',
+      totalMB: '?',
+      message: `កំពុង Update Website ទៅជំនាន់ ${latestName}...`,
+    });
+    try {
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+      if ('serviceWorker' in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.update().catch(() => {})));
+      }
+    } catch {}
+    this.handleUpdateProgress({
+      state: 'done',
+      percent: 100,
+      downloadedMB: '',
+      totalMB: '?',
+      message: `✅ បាន Update ទៅជំនាន់ ${latestName} រួចរាល់! កំពុងបើកឡើងវិញ...`,
+    });
+    setTimeout(() => {
+      const nextUrl = new URL(window.location.href);
+      nextUrl.searchParams.set('v', String(latestName).replace(/^v/i, ''));
+      window.location.replace(nextUrl.toString());
+    }, 650);
+    return true;
   },
 
   async checkForInAppUpdate(forceDownload = false) {
@@ -10130,9 +10216,9 @@ const ApkSettingsModal = {
     if (lastVerNote) lastVerNote.classList.add('hidden');
     if (statusEl) statusEl.textContent = 'កំពុងពិនិត្យជំនាន់ថ្មីក្នុងកម្មវិធី...';
 
-    const isApk = Boolean(window.AndroidBridge);
-    const hasNativeUpdater = Boolean(window.AndroidBridge && typeof window.AndroidBridge.startInAppApkUpdate === 'function');
+    const plat = this.getPlatformInfo();
     const installedVerName = this.getAppVersion();
+    const installedCode = this.getAppVersionCode();
     const isOfflineNow = !navigator.onLine || window.location.hostname === 'appassets.androidplatform.net';
 
     if (isOfflineNow && !forceDownload) {
@@ -10164,28 +10250,39 @@ const ApkSettingsModal = {
 
     if (!meta) {
       meta = {
-        versionCode: 9,
-        versionName: '0.0.13',
+        versionCode: 10,
+        versionName: '0.0.10',
         apkUrl: this.latestApkUrl,
+        winUrl: this.latestWinUrl,
+        macUrl: this.latestMacUrl,
       };
     }
 
-    const latestCode = Number(meta.versionCode) || 9;
+    const latestCode = Number(meta.versionCode) || 10;
     const latestName = meta.versionName
       ? (String(meta.versionName).startsWith('v') ? meta.versionName : `v${meta.versionName}`)
-      : 'v0.0.13';
-    const apkUrl = meta.apkUrl || this.latestApkUrl;
-    this.latestApkUrl = apkUrl;
+      : 'v0.0.10';
+    this.latestApkUrl = meta.apkUrl || this.latestApkUrl;
+    this.latestWinUrl = meta.winUrl || this.latestWinUrl;
+    this.latestMacUrl = meta.macUrl || this.latestMacUrl;
 
+    if ($('stDlApkBtn')) $('stDlApkBtn').href = this.latestApkUrl;
+    if ($('stDlWinBtn')) $('stDlWinBtn').href = this.latestWinUrl;
+    if ($('stDlMacBtn')) $('stDlMacBtn').href = this.latestMacUrl;
     if (latestEl) latestEl.textContent = latestName;
 
-    const installedCode = isApk ? (hasNativeUpdater ? this.getAppVersionCode() : 3) : latestCode;
+    const hasNewerVersion = latestCode > installedCode || compareSemverVersions(latestName, installedVerName) > 0;
 
-    if (isApk && (forceDownload || latestCode > installedCode)) {
+    if (forceDownload || hasNewerVersion) {
       if (statusEl) {
-        statusEl.textContent = `រកឃើញជំនាន់ថ្មី ${latestName}! កំពុងទាញយក និងដំឡើងផ្ទាល់ក្នុងកម្មវិធី...`;
+        statusEl.textContent = hasNewerVersion
+          ? `រកឃើញជំនាន់ថ្មី ${latestName}! កំពុង Update ផ្ទាល់ក្នុងកម្មវិធី (${plat.label})...`
+          : `កំពុងទាញយក និង Update ឡើងវិញ (${latestName}) ផ្ទាល់ក្នុងកម្មវិធី...`;
       }
-      this.startNativeApkInstall(apkUrl);
+      await this.startPlatformInAppUpdate(
+        { apkUrl: this.latestApkUrl, winUrl: this.latestWinUrl, macUrl: this.latestMacUrl },
+        latestName
+      );
     } else {
       if (wrap) wrap.classList.add('hidden');
       if (statusEl) {
@@ -10196,12 +10293,27 @@ const ApkSettingsModal = {
         lastVerNote.classList.remove('hidden');
       }
       if (forceBtn) {
-        forceBtn.classList.toggle('hidden', !hasNativeUpdater);
+        forceBtn.classList.remove('hidden');
       }
       if (checkBtn) checkBtn.disabled = false;
       if (forceBtn) forceBtn.disabled = false;
       showToast(`✅ Last Version (${latestName})`);
     }
+  },
+
+  async triggerPwaInstall() {
+    if (deferredPwaInstallPrompt) {
+      deferredPwaInstallPrompt.prompt();
+      try {
+        const res = await deferredPwaInstallPrompt.userChoice;
+        if (res?.outcome === 'accepted') {
+          showToast('✅ កំពុងដំឡើង LK Dubber លើឧបករណ៍របស់អ្នក!');
+        }
+      } catch {}
+      deferredPwaInstallPrompt = null;
+      return;
+    }
+    showToast('📲 ចុចម៉ឺនុយ Browser (⋮ ឬ Share) → "Add to Home Screen / Install App" ដើម្បីដំឡើង!');
   },
 
   renderLogs() {},
@@ -10251,20 +10363,26 @@ const ApkSettingsModal = {
 
   syncValues() {
     this.loadGeminiSlots();
+    const plat = this.getPlatformInfo();
     const ver = this.getAppVersion();
     const verTag = $('apkStVersionTag');
     const instVer = $('stInstalledVerVal');
     const aboutVer = $('stAboutVerVal');
+    const platEl = $('stPlatformVal');
     if (verTag) verTag.textContent = ver;
     if (instVer) instVer.textContent = ver;
-    if (aboutVer) aboutVer.textContent = `${window.AndroidBridge ? 'Android App' : 'Web Studio'} · ${ver}`;
+    if (platEl) platEl.textContent = plat.label;
+    if (aboutVer) aboutVer.textContent = `LK Dubber (${plat.shortLabel}) · ${ver}`;
 
     const bridgeEl = $('stBridgeStatusVal');
     if (bridgeEl) {
       bridgeEl.textContent = !navigator.onLine
         ? 'គ្មានអ៊ីនធឺណិត (No Internet)'
-        : window.AndroidBridge ? 'Android App · Online ✓' : 'Web Studio · Online ✓';
+        : `${plat.shortLabel} · Online ✓`;
     }
+
+    // Hide the "Website (PWA)" button when already running inside native Android/Windows/macOS app
+    $('stInstallPwaBtn')?.classList.toggle('hidden', plat.kind !== 'web');
   },
 
   open(initialTab = 'deadline') {
@@ -10285,6 +10403,9 @@ const ApkSettingsModal = {
     this.bound = true;
 
     window.onApkUpdateProgress = (info) => this.handleUpdateProgress(info);
+    if (window.DesktopBridge && typeof window.DesktopBridge.onUpdateProgress === 'function') {
+      window.DesktopBridge.onUpdateProgress((info) => this.handleUpdateProgress(info));
+    }
 
     const modal = $('apkSettingsModal');
     modal?.addEventListener('click', (e) => {
@@ -10311,6 +10432,7 @@ const ApkSettingsModal = {
       const url = 'https://aistudio.google.com/apikey';
       try {
         if (window.AndroidBridge?.openExternalUrl) window.AndroidBridge.openExternalUrl(url);
+        else if (window.DesktopBridge?.openExternalUrl) window.DesktopBridge.openExternalUrl(url);
         else window.open(url, '_blank', 'noopener');
       } catch {
         window.open(url, '_blank', 'noopener');
@@ -10323,6 +10445,10 @@ const ApkSettingsModal = {
 
     $('stForceUpdateBtn')?.addEventListener('click', () => {
       this.checkForInAppUpdate(true);
+    });
+
+    $('stInstallPwaBtn')?.addEventListener('click', () => {
+      this.triggerPwaInstall();
     });
 
     document.addEventListener('keydown', (e) => {

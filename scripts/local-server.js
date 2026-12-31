@@ -54,7 +54,7 @@ const server = http.createServer(async (req, res) => {
 
   if (url.pathname === '/api/health') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ status: 'ok', app: 'LK Doubbering' }));
+    res.end(JSON.stringify({ status: 'ok', app: 'LK Dubber' }));
     return;
   }
 
@@ -88,5 +88,5 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`LK Doubbering Studio running on http://localhost:${PORT}`);
+  console.log(`LK Dubber Studio running on http://localhost:${PORT}`);
 });

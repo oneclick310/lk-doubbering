@@ -75,7 +75,7 @@ public class MainActivity extends AppCompatActivity {
 
     private static final String APP_URL = "https://lk-doubbering-pv9n.vercel.app/";
     private static final String APP_HOST = "lk-doubbering-pv9n.vercel.app";
-    private static final String DEFAULT_APK_UPDATE_URL = "https://github.com/umlork2021-stack/lk-doubbering/releases/download/v1.0.0-apk/LK-Doubbering.apk";
+    private static final String DEFAULT_APK_UPDATE_URL = "https://github.com/umlork2021-stack/lk-doubbering/releases/download/v1.0.0-apk/LK-Dubber.apk";
     private static final int REQ_MEDIA_PERMS = 2001;
 
     private WebView webView;
@@ -364,7 +364,7 @@ public class MainActivity extends AppCompatActivity {
         box.setPadding(64, 64, 64, 64);
 
         TextView title = new TextView(this);
-        title.setText("LK Doubbering");
+        title.setText("LK Dubber");
         title.setTextColor(Color.parseColor("#38BDF8"));
         title.setTextSize(22f);
         title.setGravity(Gravity.CENTER);
@@ -549,7 +549,7 @@ public class MainActivity extends AppCompatActivity {
         public String beginFileSave(String fileName, String mimeType) {
             try {
                 String safeName = (fileName == null || fileName.trim().isEmpty())
-                        ? ("LK_Doubbering_" + System.currentTimeMillis() + ".mp4")
+                        ? ("LK_Dubber_" + System.currentTimeMillis() + ".mp4")
                         : fileName.replaceAll("[\\\\/:*?\"<>|]", "_");
                 String safeMime = (mimeType == null || mimeType.trim().isEmpty())
                         ? "video/mp4"
@@ -565,13 +565,13 @@ public class MainActivity extends AppCompatActivity {
 
                     Uri collection;
                     if (safeMime.startsWith("video/")) {
-                        values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/LK Doubbering");
+                        values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/LK Dubber");
                         collection = MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
                     } else if (safeMime.startsWith("audio/")) {
-                        values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_MUSIC + "/LK Doubbering");
+                        values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_MUSIC + "/LK Dubber");
                         collection = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
                     } else {
-                        values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/LK Doubbering");
+                        values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/LK Dubber");
                         collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
                     }
 
@@ -585,7 +585,7 @@ public class MainActivity extends AppCompatActivity {
                     String dirType = safeMime.startsWith("video/")
                             ? Environment.DIRECTORY_MOVIES
                             : Environment.DIRECTORY_DOWNLOADS;
-                    File parent = new File(Environment.getExternalStoragePublicDirectory(dirType), "LK Doubbering");
+                    File parent = new File(Environment.getExternalStoragePublicDirectory(dirType), "LK Dubber");
                     if (!parent.exists()) parent.mkdirs();
                     File outFile = new File(parent, safeName);
                     OutputStream os = new FileOutputStream(outFile);
@@ -667,7 +667,7 @@ public class MainActivity extends AppCompatActivity {
                     return name.startsWith("v") ? name : ("v" + name);
                 }
             } catch (Exception ignored) {}
-            return "v0.0.13";
+            return "v0.0.10";
         }
 
         @JavascriptInterface
@@ -682,7 +682,7 @@ public class MainActivity extends AppCompatActivity {
                     return code;
                 }
             } catch (Exception ignored) {}
-            return 9;
+            return 10;
         }
 
         @JavascriptInterface
@@ -772,8 +772,8 @@ public class MainActivity extends AppCompatActivity {
         try {
             File updateDir = new File(getCacheDir(), "apk_updates");
             if (!updateDir.exists()) updateDir.mkdirs();
-            File partFile = new File(updateDir, "LK-Doubbering-update.apk.part");
-            File finalFile = new File(updateDir, "LK-Doubbering-update.apk");
+            File partFile = new File(updateDir, "LK-Dubber-update.apk.part");
+            File finalFile = new File(updateDir, "LK-Dubber-update.apk");
             if (partFile.exists()) partFile.delete();
 
             String currentUrl = startUrl;
@@ -784,7 +784,7 @@ public class MainActivity extends AppCompatActivity {
                 conn.setInstanceFollowRedirects(false);
                 conn.setConnectTimeout(15000);
                 conn.setReadTimeout(30000);
-                conn.setRequestProperty("User-Agent", "LK-Doubbering-Android/1.0.3");
+                conn.setRequestProperty("User-Agent", "LK-Dubber-Android/0.0.10");
                 conn.setRequestProperty("Accept", "application/vnd.android.package-archive, application/octet-stream, */*");
                 int code = conn.getResponseCode();
                 if (code == HttpURLConnection.HTTP_MOVED_PERM

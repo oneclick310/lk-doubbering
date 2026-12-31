@@ -49,6 +49,10 @@ function openExternalLink(url) {
       window.AndroidBridge.openExternalUrl(cleanUrl);
       return true;
     }
+    if (window.DesktopBridge && typeof window.DesktopBridge.openExternalUrl === 'function') {
+      window.DesktopBridge.openExternalUrl(cleanUrl);
+      return true;
+    }
   } catch {
     // Fallback to window.open
   }
@@ -859,7 +863,7 @@ const LKAuth = {
       const created = res.data.user;
       const dlText = created?.lifetime ? 'គ្មានកំណត់ (Lifetime)' : formatDateKh(created?.expiresAt, true);
       const shareText =
-        `🔐 LK Doubbering Account\n` +
+        `🔐 LK Dubber Account\n` +
         `Username: ${created.username}\n` +
         `Password: ${password}\n` +
         `Deadline: ${dlText}\n` +

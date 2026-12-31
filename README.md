@@ -1,15 +1,22 @@
-# LK Doubbering — Free AI Khmer Video Dubbing Studio
+# LK Dubber — Free AI Khmer Video Dubbing Studio
 
-A 100% free-tier-friendly, browser-based AI Khmer video dubbing studio. Transcribe, translate, and synthesize natural Khmer voices (**Piseth ♂** & **Sreymom ♀**) right in your browser while keeping your video files 100% private on your device.
+A 100% free-tier-friendly, cross-platform AI Khmer video dubbing studio (**Website PWA**, **Android `.apk`**, **Windows `.exe`**, and **macOS `.dmg`**). Transcribe, translate, and synthesize natural Khmer voices (**Piseth ♂** & **Sreymom ♀**) while keeping your video files private on your device.
 
-## Features
-- **100% Local Video Privacy**: Video files (`MP4`, `MOV`, `WebM`) never leave your device.
-- **Multi-Key Google Gemini Rotation**: Add multiple free Google AI Studio keys stored locally with Web Crypto AES-GCM hardware-salted encryption, automatic rate-limit rotation, key verification (`✓ Check keys`), and live model loading (`↻ Load Models`).
-- **Natural Free Khmer Voices**: Built-in `/api/tts` serverless route for Microsoft Edge Neural Khmer voices (`km-KH-PisethNeural` & `km-KH-SreymomNeural`), with automatic fallback to Google Gemini Native TTS.
-- **Timeline Auto-Fit & Time-Compression**: Automatically synchronizes and time-compresses Khmer voice clips to match original video timing.
-- **Interactive Khmer Script Editor**: Click timestamps to seek, toggle between `♂ Piseth` and `♀ Sreymom`, edit Khmer text inline, add/delete lines.
-- **Exports**: Download `.srt` subtitles, `.wav` dubbed Khmer audio, or export a frame-accurate dubbed video with optional burned-in Khmer subtitles directly in the browser.
-- **System Diagnostics**: Live filterable terminal (`All`, `Gemini AI`, `Voice & Audio`, `Issues / Retries`) with Auto-scroll, Copy, and Clear.
+## Platforms & Installers
+- **Website (PWA)**: Deploy directly on Vercel or run locally (`npm start`) — installable directly from your browser.
+- **Android (`.apk`)**: Native WebView wrapper in [`android/`](android/) with in-app self-updater (`LK-Dubber.apk`).
+- **Windows (`.exe`)**: Electron NSIS installer in [`desktop/`](desktop/) with in-app self-updater (`LK-Dubber-Setup.exe`).
+- **macOS (`.dmg`)**: Universal (Apple Silicon + Intel) Electron DMG installer in [`desktop/`](desktop/) with in-app self-updater (`LK-Dubber.dmg`).
+
+All platforms share the same **Settings → Updates → Update App** flow right inside the app, synchronized via `/api/version` and `public/apk-version.json`.
+
+## Version Management (`0.0.10` → `0.0.11` → ...)
+Bump the version across Website, Android `.apk`, Windows `.exe`, and macOS `.dmg` in a single command:
+```bash
+npm run version:bump
+# or specify a version & notes:
+node scripts/bump-version.js 0.0.11 --notes "Release notes..."
+```
 
 ## Run Locally
 ```bash
@@ -17,5 +24,10 @@ npm start
 # Open http://localhost:3000
 ```
 
-## Deploy for Free on Vercel
-Push this folder to GitHub and import it on [Vercel](https://vercel.com) — zero build configuration required (`vercel.json` and `/api/tts.js` are ready out of the box).
+## Build Desktop Installers Locally
+```bash
+cd desktop
+npm install
+npm run build:win   # Windows (.exe)
+npm run build:mac   # macOS (.dmg)
+```

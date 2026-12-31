@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>LK Doubbering — AI Khmer Video Dubbing Studio</title>
-  <meta name="description" content="LK Doubbering: កម្មវិធីបញ្ចូលសំឡេងខ្មែរ AI (Piseth & Sreymom / Kiri TTS) 100% ក្នុង Browser ដោយឥតគិតថ្លៃ។" />
+  <title>LK Dubber — AI Khmer Video Dubbing Studio</title>
+  <meta name="description" content="LK Dubber: កម្មវិធីបញ្ចូលសំឡេងខ្មែរ AI (Piseth & Sreymom / Kiri TTS) 100% ក្នុង Browser ដោយឥតគិតថ្លៃ។" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Kantumruy+Pro:wght@400;500;600;700&family=Noto+Sans+Khmer:wght@400;500;600;700&family=Battambang:wght@400;700&display=swap" rel="stylesheet" />
@@ -13,10 +13,10 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="LK Doubbering" />
+  <meta name="apple-mobile-web-app-title" content="LK Dubber" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
-  <link rel="stylesheet" href="./styles.css?v=0.0.13" />
+  <link rel="stylesheet" href="./styles.css?v=0.0.10" />
 </head>
 <body class="lk-auth-locked">
   <!-- ====================================================================== -->
@@ -26,8 +26,8 @@
   <div class="lk-auth-gate" id="lkAuthGate" role="dialog" aria-modal="true" aria-labelledby="lkAuthTitle">
     <div class="lk-auth-card">
       <div class="lk-auth-brand">
-        <img src="./icons/logo.png" alt="LK Doubbering" class="lk-auth-logo" draggable="false" />
-        <h1 class="lk-auth-title" id="lkAuthTitle">LK <span>Doubbering</span></h1>
+        <img src="./icons/logo.png" alt="LK Dubber" class="lk-auth-logo" draggable="false" />
+        <h1 class="lk-auth-title" id="lkAuthTitle">LK <span>Dubber</span></h1>
         <p class="lk-auth-subtitle">ចូលប្រើប្រាស់កម្មវិធីបញ្ចូលសំឡេងខ្មែរ AI</p>
       </div>
 
@@ -97,13 +97,13 @@
   <!-- Clean Top Bar: Logo + Brand (Left) | EN/ខ្មែរ + Night🌙/Light☀️ + ⚙️ Setting (Right) -->
   <header class="topbar" id="topbar">
     <div class="topbar-inner">
-      <a href="#top" class="brand" id="brandLink" aria-label="LK Doubbering Home">
+      <a href="#top" class="brand" id="brandLink" aria-label="LK Dubber Home">
         <div class="brand-icon" aria-hidden="true">
-          <img src="./icons/logo.png" alt="LK Doubbering" width="34" height="34" class="brand-logo-img" draggable="false">
+          <img src="./icons/logo.png" alt="LK Dubber" width="34" height="34" class="brand-logo-img" draggable="false">
         </div>
         <div class="brand-text">
           <span class="brand-top">LK</span>
-          <span class="brand-mid">Doubbering</span>
+          <span class="brand-mid">Dubber</span>
         </div>
         <span class="brand-plan-badge hidden" id="brandPlanBadge" aria-label="Account plan"></span>
       </a>
@@ -403,7 +403,7 @@
           <div class="subtool-pane" id="subtool-pane-marquee">
             <div class="setting-field">
               <label for="marqueeTextInput" data-i18n="marqueeInputLabel">សរសេរអក្សររត់លើវីដេអូ</label>
-              <textarea id="marqueeTextInput" class="marquee-textarea khmer-text" rows="2" placeholder="វាយអក្សររត់លើវីដេអូ... (ឧ. LK Doubbering)"></textarea>
+              <textarea id="marqueeTextInput" class="marquee-textarea khmer-text" rows="2" placeholder="វាយអក្សររត់លើវីដេអូ... (ឧ. LK Dubber)"></textarea>
             </div>
 
             <div class="direction-grid" role="group" aria-label="Scrolling text direction">
@@ -594,7 +594,7 @@
 
           <div class="export-ready-bar hidden" id="expModalReadyBar">
             <button type="button" id="expModalSaveGalleryBtn" class="export-save-link" data-i18n="saveToGallery">📱 រក្សាទុកចូល Gallery / Photos</button>
-            <a id="expModalDownloadLink" class="export-dl-sublink" download="LK_Doubbering_video.mp4" data-i18n="directDownloadLink">⬇️ ទាញយកឯកសារ MP4 ផ្ទាល់</a>
+            <a id="expModalDownloadLink" class="export-dl-sublink" download="LK_Dubber_video.mp4" data-i18n="directDownloadLink">⬇️ ទាញយកឯកសារ MP4 ផ្ទាល់</a>
             <span class="export-ready-meta" id="expModalReadyMeta"></span>
             <div class="exp-batch-results hidden" id="expBatchResultsList"></div>
           </div>
@@ -687,7 +687,7 @@
       <div class="studio-modal-header apk-st-header">
         <div class="studio-modal-title-group">
           <span class="apk-st-hdr-badge" aria-hidden="true">⚙️</span>
-          <h3 id="apkSettingsHeading">ការកំណត់កម្មវិធី (LK Doubbering)</h3>
+          <h3 id="apkSettingsHeading">ការកំណត់កម្មវិធី (LK Dubber)</h3>
         </div>
         <button type="button" class="modal-x-btn" id="closeApkSettingsBtn" aria-label="Close">×</button>
       </div>
@@ -758,14 +758,15 @@
           </div>
         </div>
 
-        <!-- TAB 1: Check Updates (100% In-App Self-Updater, Zero Website Redirect!) -->
+        <!-- TAB 1: Check Updates (100% In-App Self-Updater for Website, APK, EXE, DMG) -->
         <div class="apk-st-pane active" data-st-pane="updates">
-          <div class="st-section-title">CHECK FOR UPDATES</div>
+          <div class="st-section-title">UPDATE APP (WEBSITE · APK · EXE · DMG)</div>
           <div class="st-card">
-            <div class="st-kv-row"><span>Installed Version</span><strong id="stInstalledVerVal">v0.0.13</strong></div>
-            <div class="st-kv-row"><span>Latest Version</span><strong id="stLatestVerVal" style="color:#38bdf8;">v0.0.13</strong></div>
+            <div class="st-kv-row"><span>Platform</span><strong id="stPlatformVal">Website (PWA)</strong></div>
+            <div class="st-kv-row"><span>Installed Version</span><strong id="stInstalledVerVal">v0.0.10</strong></div>
+            <div class="st-kv-row"><span>Latest Version</span><strong id="stLatestVerVal" style="color:#38bdf8;">v0.0.10</strong></div>
             <div class="st-kv-row"><span>Mode</span><strong id="stBridgeStatusVal" style="color:#34d399;">Online ✓</strong></div>
-            <p class="st-note-text" id="stUpdateStatusText">ចុចប៊ូតុងខាងក្រោមដើម្បីពិនិត្យ និង Update ផ្ទាល់ក្នុងកម្មវិធី ដោយមិនចាំបាច់លោតទៅ Website ឡើយ។</p>
+            <p class="st-note-text" id="stUpdateStatusText">ចុចប៊ូតុង Update ខាងក្រោមដើម្បីពិនិត្យ និងដំឡើងជំនាន់ថ្មីផ្ទាល់ក្នុង App (ដូចគ្នាលើ Website, APK, EXE, DMG)។</p>
 
             <div class="st-upd-progress-wrap hidden" id="stUpdateProgressWrap">
               <div class="st-upd-progress-top">
@@ -778,9 +779,19 @@
             </div>
           </div>
           <div class="st-btn-col">
-            <button type="button" class="st-primary-btn" id="stCheckUpdateBtn">🔄 ពិនិត្យ និង Update ក្នុង App</button>
+            <button type="button" class="st-primary-btn" id="stCheckUpdateBtn">⬆️ Update App (ពិនិត្យជំនាន់ថ្មី)</button>
             <div class="st-last-ver-note hidden" id="stLastVersionNote">✓ Last Version</div>
-            <button type="button" class="st-action-btn hidden" id="stForceUpdateBtn">⬇️ ទាញយក &amp; ដំឡើងឡើងវិញក្នុង App</button>
+            <button type="button" class="st-action-btn hidden" id="stForceUpdateBtn">🔄 ទាញយក &amp; Update ឡើងវិញក្នុង App</button>
+          </div>
+
+          <div class="st-card st-install-card" id="stInstallAppsBox">
+            <div class="st-install-title">📲 ដំឡើងកម្មវិធី LK Dubber (Install App)</div>
+            <div class="st-install-grid">
+              <button type="button" class="st-install-btn" id="stInstallPwaBtn">🌐 Website (PWA)</button>
+              <a class="st-install-btn" id="stDlApkBtn" href="https://github.com/umlork2021-stack/lk-doubbering/releases/download/v1.0.0-apk/LK-Dubber.apk" target="_blank" rel="noopener">🤖 Android (.apk)</a>
+              <a class="st-install-btn" id="stDlWinBtn" href="https://github.com/umlork2021-stack/lk-doubbering/releases/download/v1.0.0-apk/LK-Dubber-Setup.exe" target="_blank" rel="noopener">🪟 Windows (.exe)</a>
+              <a class="st-install-btn" id="stDlMacBtn" href="https://github.com/umlork2021-stack/lk-doubbering/releases/download/v1.0.0-apk/LK-Dubber.dmg" target="_blank" rel="noopener">🍎 macOS (.dmg)</a>
+            </div>
           </div>
         </div>
 
@@ -800,13 +811,13 @@
           </div>
         </div>
 
-        <!-- TAB 2: About LK Doubbering -->
+        <!-- TAB 2: About LK Dubber -->
         <div class="apk-st-pane" data-st-pane="about">
-          <div class="st-section-title">ABOUT LK DOUBBERING</div>
+          <div class="st-section-title">ABOUT LK DUBBER</div>
           <div class="st-about-card">
-            <img src="./icons/icon-192.png" alt="LK Doubbering Logo" class="st-about-logo" />
-            <h4>LK Doubbering</h4>
-            <span class="st-about-ver" id="stAboutVerVal">LK Doubbering · v0.0.13</span>
+            <img src="./icons/icon-192.png" alt="LK Dubber Logo" class="st-about-logo" />
+            <h4>LK Dubber</h4>
+            <span class="st-about-ver" id="stAboutVerVal">LK Dubber · v0.0.10</span>
             <p>កម្មវិធីបញ្ចូលសំឡេងខ្មែរ AI (ពិសិដ្ឋ &amp; ស្រីមុំ) 100% ឥតគិតថ្លៃ សម្រាប់វីដេអូ 9:16 និងរឿងភាគ អាចប្រើបានក្នុងលក្ខណៈ Online។</p>
           </div>
         </div>
@@ -953,7 +964,7 @@
       </div>
 
       <div class="apk-st-footer">
-        <span class="apk-st-ver-pill" id="apkStVersionTag">v0.0.13</span>
+        <span class="apk-st-ver-pill" id="apkStVersionTag">v0.0.10</span>
         <button type="button" class="exp-close-btn" id="doneApkSettingsBtn">បិទ</button>
       </div>
     </div>
@@ -966,7 +977,7 @@
   <!-- Toast Container -->
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
-  <script src="./lk-auth.js?v=0.0.13" type="module"></script>
-  <script src="./lk-studio.js?v=0.0.13" type="module"></script>
+  <script src="./lk-auth.js?v=0.0.10" type="module"></script>
+  <script src="./lk-studio.js?v=0.0.10" type="module"></script>
 </body>
 </html>

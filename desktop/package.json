@@ -1,0 +1,69 @@
+{
+  "name": "lk-dubber-desktop",
+  "productName": "LK Dubber",
+  "version": "0.0.10",
+  "versionCode": 10,
+  "description": "LK Dubber — AI Khmer Video Dubbing Studio (Windows .exe & macOS .dmg)",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build:win": "electron-builder --win nsis",
+    "build:mac": "electron-builder --mac dmg",
+    "build": "electron-builder"
+  },
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.lkdubber.app",
+    "productName": "LK Dubber",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "package.json",
+      "build/icon.png"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "artifactName": "LK-Dubber-Setup.exe"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "LK Dubber",
+      "uninstallDisplayName": "LK Dubber"
+    },
+    "mac": {
+      "category": "public.app-category.video",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "artifactName": "LK-Dubber.dmg",
+      "identity": null
+    },
+    "dmg": {
+      "title": "LK Dubber"
+    }
+  }
+}

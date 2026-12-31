@@ -24,14 +24,22 @@ function bumpPatch(ver) {
 const currentMeta = readJson('public/apk-version.json');
 const argVer = process.argv[2] && !process.argv[2].startsWith('--')
   ? process.argv[2].replace(/^v/, '')
-  : bumpPatch(currentMeta.versionName || '0.0.11');
+  : bumpPatch(currentMeta.versionName || '0.0.10');
 const notesArgIdx = process.argv.indexOf('--notes');
 const customNotes = notesArgIdx >= 0 && process.argv[notesArgIdx + 1]
   ? process.argv[notesArgIdx + 1]
-  : `អាប់ដេត LK Doubbering ជំនាន់ v${argVer} (Website & Android App)។`;
+  : `អាប់ដេត LK Dubber ជំនាន់ v${argVer} (Website, APK, EXE, DMG)។`;
 
-const nextCode = (Number(currentMeta.versionCode) || 7) + 1;
-const apkUrl = currentMeta.apkUrl || 'https://github.com/umlork2021-stack/lk-doubbering/releases/download/v1.0.0-apk/LK-Doubbering.apk';
+const codeArgIdx = process.argv.indexOf('--code');
+const explicitCode = codeArgIdx >= 0 ? parseInt(process.argv[codeArgIdx + 1], 10) : NaN;
+const nextCode = Number.isFinite(explicitCode) && explicitCode > 0
+  ? explicitCode
+  : (Number(currentMeta.versionCode) || 9) + 1;
+
+const RELEASE_BASE = 'https://github.com/umlork2021-stack/lk-doubbering/releases/download/v1.0.0-apk';
+const apkUrl = `${RELEASE_BASE}/LK-Dubber.apk`;
+const winUrl = `${RELEASE_BASE}/LK-Dubber-Setup.exe`;
+const macUrl = `${RELEASE_BASE}/LK-Dubber.dmg`;
 
 // 1. public/apk-version.json
 writeFile(
@@ -41,6 +49,8 @@ writeFile(
       versionCode: nextCode,
       versionName: argVer,
       apkUrl,
+      winUrl,
+      macUrl,
       notes: customNotes,
     },
     null,
@@ -61,6 +71,8 @@ writeFile(
       versionCode: ${nextCode},
       versionName: '${argVer}',
       apkUrl: '${apkUrl}',
+      winUrl: '${winUrl}',
+      macUrl: '${macUrl}',
       notes: ${JSON.stringify(customNotes)},
     })
   );
@@ -71,55 +83,67 @@ writeFile(
 // 3. package.json
 const pkg = readJson('package.json');
 pkg.version = argVer;
+pkg.description = 'LK Dubber — Free Browser-Based AI Khmer Video Dubbing Studio';
 pkg.scripts = pkg.scripts || {};
 pkg.scripts['version:bump'] = 'node scripts/bump-version.js';
 writeFile('package.json', JSON.stringify(pkg, null, 2) + '\n');
 
-// 4. public/index.html
+// 4. desktop/package.json (Windows .exe & macOS .dmg)
+const desktopPkgPath = path.join(rootDir, 'desktop/package.json');
+if (fs.existsSync(desktopPkgPath)) {
+  const desktopPkg = readJson('desktop/package.json');
+  desktopPkg.version = argVer;
+  desktopPkg.versionCode = nextCode;
+  writeFile('desktop/package.json', JSON.stringify(desktopPkg, null, 2) + '\n');
+}
+
+// 5. public/index.html
 let html = fs.readFileSync(path.join(rootDir, 'public/index.html'), 'utf8');
 html = html
   .replace(/(id="stInstalledVerVal">)v[\d.]+(<\/strong>)/g, `$1v${argVer}$2`)
   .replace(/(id="stLatestVerVal"[^>]*>)v[\d.]+(<\/strong>)/g, `$1v${argVer}$2`)
-  .replace(/(id="stAboutVerVal">LK Doubbering · )v[\d.]+(<\/span>)/g, `$1v${argVer}$2`)
+  .replace(/(id="stAboutVerVal">LK Dubber · )v[\d.]+(<\/span>)/g, `$1v${argVer}$2`)
   .replace(/(id="apkStVersionTag">)v[\d.]+(<\/span>)/g, `$1v${argVer}$2`)
   .replace(/(\.\/styles\.css\?v=)[^"]+/g, `$1${argVer}`)
   .replace(/(\.\/lk-auth\.js\?v=)[^"]+/g, `$1${argVer}`)
   .replace(/(\.\/lk-studio\.js\?v=)[^"]+/g, `$1${argVer}`);
 writeFile('public/index.html', html);
 
-// 5. public/lk-studio.js
+// 6. public/lk-studio.js
 let studioJs = fs.readFileSync(path.join(rootDir, 'public/lk-studio.js'), 'utf8');
 studioJs = studioJs
   .replace(/(getAppVersion\(\) \|\| ')v[\d.]+(')/g, `$1v${argVer}$2`)
   .replace(/(return ')v[\d.]+(';\s*\n\s*\},\s*\n\s*getAppVersionCode)/g, `$1v${argVer}$2`)
-  .replace(/(Number\(window\.AndroidBridge\.getAppVersionCode\(\)\) \|\| )\d+/g, `$1${nextCode}`)
+  .replace(/(Number\(window\.(?:AndroidBridge|DesktopBridge)\.getAppVersionCode\(\)\) \|\| )\d+/g, `$1${nextCode}`)
   .replace(/(return )\d+(;\s*\n\s*\},\s*\n\s*latestApkUrl)/g, `$1${nextCode}$2`)
   .replace(/(latestApkUrl:\s*')[^']+(')/g, `$1${apkUrl}$2`)
-  .replace(/(ជំនាន់ថ្មីបំផុត \()v[\d.]+(\))/g, `$1v${argVer}$2`)
+  .replace(/(latestWinUrl:\s*')[^']+(')/g, `$1${winUrl}$2`)
+  .replace(/(latestMacUrl:\s*')[^']+(')/g, `$1${macUrl}$2`)
   .replace(/(versionCode:\s*)\d+(,\s*\n\s*versionName:\s*')[\d.]+(')/g, `$1${nextCode}$2${argVer}$3`)
   .replace(/(const latestCode = Number\(meta\.versionCode\) \|\| )\d+/g, `$1${nextCode}`)
-  .replace(/(: ')v[\d.]+(';\s*\n\s*const apkUrl = meta\.apkUrl)/g, `$1v${argVer}$2`);
+  .replace(/(: ')v[\d.]+(';\s*\n\s*this\.latestApkUrl)/g, `$1v${argVer}$2`);
 writeFile('public/lk-studio.js', studioJs);
 
-// 6. public/sw.js
+// 7. public/sw.js
 let sw = fs.readFileSync(path.join(rootDir, 'public/sw.js'), 'utf8');
 sw = sw.replace(/\(v[\d.]+\)/, `(v${argVer})`);
 writeFile('public/sw.js', sw);
 
-// 7. android/app/build.gradle
+// 8. android/app/build.gradle
 let gradle = fs.readFileSync(path.join(rootDir, 'android/app/build.gradle'), 'utf8');
 gradle = gradle
   .replace(/(versionCode\s+)\d+/, `$1${nextCode}`)
   .replace(/(versionName\s+")[\d.]+(")/, `$1${argVer}$2`);
 writeFile('android/app/build.gradle', gradle);
 
-// 8. android/app/src/main/java/com/lkdoubbering/app/MainActivity.java
+// 9. android/app/src/main/java/com/lkdoubbering/app/MainActivity.java
 const javaPath = 'android/app/src/main/java/com/lkdoubbering/app/MainActivity.java';
 let javaSrc = fs.readFileSync(path.join(rootDir, javaPath), 'utf8');
 javaSrc = javaSrc
   .replace(/(DEFAULT_APK_UPDATE_URL = ")[^"]+(")/, `$1${apkUrl}$2`)
   .replace(/(return ")v[\d.]+(";\s*\n\s*\}\s*\n\s*@JavascriptInterface\s*\n\s*public int getAppVersionCode)/, `$1v${argVer}$2`)
-  .replace(/(return )\d+(;\s*\n\s*\}\s*\n\s*@JavascriptInterface\s*\n\s*public boolean startInAppApkUpdate)/, `$1${nextCode}$2`);
+  .replace(/(return )\d+(;\s*\n\s*\}\s*\n\s*@JavascriptInterface\s*\n\s*public boolean startInAppApkUpdate)/, `$1${nextCode}$2`)
+  .replace(/(LK-Dubber-Android\/)[\d.]+/, `$1${argVer}`);
 writeFile(javaPath, javaSrc);
 
-console.log(`✅ Bumped LK Doubbering cleanly to v${argVer} (versionCode ${nextCode})`);
+console.log(`✅ Bumped LK Dubber cleanly to v${argVer} (versionCode ${nextCode}) across Website, Android (.apk), Windows (.exe), and macOS (.dmg)`);
